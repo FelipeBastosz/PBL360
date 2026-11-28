@@ -122,7 +122,7 @@ describe('Problem attachments (e2e)', () => {
 
     const list = (await api(app, coTutor).get(attachmentsPath()).expect(200))
       .body as AttachmentBody[];
-    expect(list.map((item) => item.id)).toEqual([tutorFile.id, studentFile.id]);
+    expect(list.map((item) => item.id)).toEqual([studentFile.id, tutorFile.id]);
     const download = await api(app, student)
       .get(`${attachmentsPath()}/${tutorFile.id}/arquivo`)
       .expect(200);
