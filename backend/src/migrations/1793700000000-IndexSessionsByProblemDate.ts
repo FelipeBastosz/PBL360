@@ -5,7 +5,7 @@ export class IndexSessionsByProblemDate1793700000000 implements MigrationInterfa
 
   async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
-      'CREATE INDEX idx_sessions_problem_date ON sessions(problem_id, date, order_index);',
+      'CREATE INDEX IF NOT EXISTS idx_sessions_problem_date ON sessions(problem_id, date, order_index);',
     );
   }
 

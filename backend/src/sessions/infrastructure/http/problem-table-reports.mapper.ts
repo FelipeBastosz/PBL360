@@ -13,7 +13,6 @@ export const toProblemTableReportResponse = (
   categoria: AttachmentCategoryPayload.RELATORIO_MESA,
   enviadoPor: { id: report.uploader.id, nome: report.uploader.name },
   enviadoEm: report.createdAt,
-  sessaoId: report.session.id,
   sessao: {
     id: report.session.id,
     titulo: report.session.title,

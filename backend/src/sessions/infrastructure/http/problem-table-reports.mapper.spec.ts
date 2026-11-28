@@ -30,7 +30,6 @@ describe('toProblemTableReportResponse', () => {
       categoria: AttachmentCategoryPayload.RELATORIO_MESA,
       enviadoPor: { id: 'user-1', nome: 'Ana Souza' },
       enviadoEm: createdAt,
-      sessaoId: 'sess-1',
       sessao: {
         id: 'sess-1',
         titulo: 'Sessão de Fechamento',
