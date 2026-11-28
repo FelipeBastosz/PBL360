@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mockAuthenticatedShell } from './helpers/terms';
 
-async function openProblemFeedbacks(page: Page, nota: number | null) {
+async function openProblemFeedbacks(page: Page, payload: Record<string, unknown>) {
   await page.addInitScript(() => {
     localStorage.setItem(
       'pbl360.session',
@@ -25,21 +25,7 @@ async function openProblemFeedbacks(page: Page, nota: number | null) {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        notaFinal: null,
-        feedbacks: [],
-        individual: {
-          id: 'fb-ind',
-          autor: { id: 'prof-1', nome: 'Prof. Silva' },
-          texto: 'Seu feedback individual está disponível.',
-          criadoEm: '2026-04-10T10:00:00Z',
-          editadoEm: null,
-          novo: false,
-          nota,
-        },
-        geral: null,
-        sessoes: [],
-      }),
+      body: JSON.stringify(payload),
     });
   });
 
@@ -47,72 +33,96 @@ async function openProblemFeedbacks(page: Page, nota: number | null) {
 }
 
 test.describe('Problem feedback scores', () => {
-  test('shows the individual score with one decimal place', async ({ page }) => {
-    await openProblemFeedbacks(page, 9.54);
+  test('shows final, collective general, and session feedback without individual problem feedback', async ({
+    page,
+  }) => {
+    await openProblemFeedbacks(page, {
+      notaFinal: 8.75,
+      feedbacks: [],
+      geral: {
+        id: 'fb-geral',
+        autor: { id: 'prof-1', nome: 'Prof. Silva' },
+        texto: 'Feedback coletivo da turma.',
+        criadoEm: '2026-04-10T10:00:00Z',
+        editadoEm: null,
+        novo: false,
+        nota: null,
+      },
+      sessoes: [
+        {
+          sessaoId: 'session-1',
+          rotulo: 'Sessão 1',
+          data: '2026-04-10',
+          feedback: {
+            id: 'fb-session',
+            autor: { id: 'prof-1', nome: 'Prof. Silva' },
+            texto: 'Boa participação na sessão.',
+            criadoEm: '2026-04-10T10:00:00Z',
+            editadoEm: null,
+            novo: false,
+            nota: 9.25,
+          },
+        },
+      ],
+    });
 
-    await expect(page.getByTestId('feedback-nota')).toHaveText('Nota 9,5');
-    await expect(page.getByText('Seu feedback individual está disponível.')).toBeVisible();
+    await expect(page.getByTestId('feedback-nota-final')).toHaveText('Nota final 8,8');
+    await expect(page.getByText('Feedback coletivo da turma.')).toBeVisible();
+    await expect(page.getByTestId('feedback-nota')).toHaveText('Nota 9,3');
+    await expect(page.getByRole('heading', { name: 'Feedback Individual' })).toHaveCount(0);
   });
 
-  test('keeps feedback visible when the score is unreleased', async ({ page }) => {
-    await openProblemFeedbacks(page, null);
+  test('keeps session feedback visible when the score is unreleased', async ({ page }) => {
+    await openProblemFeedbacks(page, {
+      notaFinal: null,
+      feedbacks: [],
+      geral: null,
+      sessoes: [
+        {
+          sessaoId: 'session-1',
+          rotulo: 'Sessão 1',
+          data: '2026-04-10',
+          feedback: {
+            id: 'fb-session',
+            autor: { id: 'prof-1', nome: 'Prof. Silva' },
+            texto: 'Boa participação na sessão.',
+            criadoEm: '2026-04-10T10:00:00Z',
+            editadoEm: null,
+            novo: false,
+            nota: null,
+          },
+        },
+      ],
+    });
 
-    await expect(page.getByText('Seu feedback individual está disponível.')).toBeVisible();
+    await expect(page.getByText('Boa participação na sessão.')).toBeVisible();
     await expect(page.getByTestId('feedback-nota')).toHaveCount(0);
   });
 
-  test('shows final and session scores when no individual feedback exists', async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        'pbl360.session',
-        JSON.stringify({
-          token: 'mock-auth-token',
-          expiraEm: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-          usuario: {
-            id: 'student-1',
-            nome: 'Aluno Teste',
-            email: 'aluno@discente.edu.br',
-            tipo: 'ALUNO',
-            ativo: true,
-          },
-        }),
-      );
-    });
-    await mockAuthenticatedShell(page);
-
-    await page.route('**/api/salas/sala-1/problemas/prob-1/meus-feedbacks', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          notaFinal: 8.75,
-          feedbacks: [],
-          individual: null,
-          geral: null,
-          sessoes: [
-            {
-              sessaoId: 'session-1',
-              rotulo: 'Sessão 1',
-              data: '2026-04-10',
-              feedback: {
-                id: 'fb-session',
-                autor: { id: 'prof-1', nome: 'Prof. Silva' },
-                texto: 'Boa participação na sessão.',
-                criadoEm: '2026-04-10T10:00:00Z',
-                editadoEm: null,
-                novo: false,
-                nota: 9.25,
-              },
-            },
-          ],
-        }),
-      });
+  test('ignores legacy individual feedback payloads without rendering individual cards', async ({
+    page,
+  }) => {
+    await openProblemFeedbacks(page, {
+      notaFinal: null,
+      feedbacks: [],
+      individual: {
+        id: 'fb-ind',
+        autor: { id: 'prof-1', nome: 'Prof. Silva' },
+        texto: 'Seu feedback individual legado.',
+        criadoEm: '2026-04-10T10:00:00Z',
+        editadoEm: null,
+        novo: false,
+        nota: 9.5,
+      },
+      geral: null,
+      sessoes: [],
     });
 
-    await page.goto('/turmas/sala-1/problemas/prob-1/feedbacks');
-
-    await expect(page.getByTestId('feedback-nota-final')).toHaveText('Nota final 8,8');
-    await expect(page.getByTestId('feedback-nota')).toHaveText('Nota 9,3');
+    await expect(
+      page.getByText('Nenhum feedback disponível para este problema ainda.'),
+    ).toBeVisible();
+    await expect(page.getByText('Seu feedback individual legado.')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Feedback Individual' })).toHaveCount(0);
   });
 
   test('shows released general feedback in read-only mode to student and hides edit controls everywhere', async ({
@@ -176,7 +186,6 @@ test.describe('Problem feedback scores', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           notaFinal: null,
-          individual: null,
           geral: {
             id: 'fb-geral-1',
             autor: { id: 'prof-1', nome: 'Prof. Silva' },
@@ -206,9 +215,29 @@ test.describe('Problem feedback scores', () => {
   });
 
   test('hides general feedback section when unreleased for the student', async ({ page }) => {
-    await openProblemFeedbacks(page, null);
+    await openProblemFeedbacks(page, {
+      notaFinal: null,
+      feedbacks: [],
+      geral: null,
+      sessoes: [
+        {
+          sessaoId: 'session-1',
+          rotulo: 'Sessão 1',
+          data: '2026-04-10',
+          feedback: {
+            id: 'fb-session',
+            autor: { id: 'prof-1', nome: 'Prof. Silva' },
+            texto: 'Feedback de sessão disponível.',
+            criadoEm: '2026-04-10T10:00:00Z',
+            editadoEm: null,
+            novo: false,
+            nota: null,
+          },
+        },
+      ],
+    });
 
-    await expect(page.getByText('Seu feedback individual está disponível.')).toBeVisible();
+    await expect(page.getByText('Feedback de sessão disponível.')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Geral da Turma' })).toHaveCount(0);
     await expect(page.getByRole('textbox')).toHaveCount(0);
   });
@@ -261,7 +290,6 @@ test.describe('Problem feedback scores', () => {
         body: JSON.stringify({
           notaFinal: 8.5,
           feedbacks: [],
-          individual: null,
           geral: null,
           sessoes: [
             {

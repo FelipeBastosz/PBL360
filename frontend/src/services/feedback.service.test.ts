@@ -51,16 +51,15 @@ describe('feedbackService', () => {
   it('fetches problem feedbacks for the student', async () => {
     const mockData = {
       notaFinal: 8.5,
-      individual: {
-        id: 'fb-ind',
+      geral: {
+        id: 'fb-geral',
         autor: { id: 'tutor-1', nome: 'Prof. Silva' },
         texto: 'Bom progresso geral.',
         criadoEm: '2026-03-21T10:00:00Z',
         editadoEm: null,
         novo: false,
-        nota: 8.5,
+        nota: null,
       },
-      geral: null,
       sessoes: [],
     };
     vi.mocked(api.get).mockResolvedValueOnce({ data: mockData });
