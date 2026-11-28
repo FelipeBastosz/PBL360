@@ -59,4 +59,33 @@ describe('Received feedback responses', () => {
       sessoes: [],
     });
   });
+
+  it('maps session component grades when no tutor feedback is available', () => {
+    const components = {
+      modalidade: 'PARES' as const,
+      autoavaliacao: { nota: 7, situacao: 'AVALIADA' },
+      pares: { nota: null, situacao: 'PENDENTE', origem: 'PLANNING_POKER' as const },
+    };
+    const result = toReceivedProblemResponse({
+      finalScore: 7,
+      general: null,
+      sessions: [
+        {
+          sessionId: 'session-2',
+          label: 'Sessão 2',
+          date: '2026-10-02',
+          feedback: null,
+          score: null,
+          components,
+        },
+      ],
+    });
+
+    expect(result.sessoes[0]).toMatchObject({
+      feedback: null,
+      nota: null,
+      avaliacoes: components,
+    });
+    expect(result.feedbacks).toEqual([]);
+  });
 });
