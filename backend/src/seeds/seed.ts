@@ -162,9 +162,11 @@ export async function runSeed(
   logger.log('Database seed completed successfully.');
 }
 
+export function handleSeedError(error: unknown): never {
+  logger.error('Error seeding database', error instanceof Error ? error.stack : error);
+  process.exit(1);
+}
+
 if (require.main === module) {
-  runSeed().catch((error: unknown) => {
-    logger.error('Error seeding database', error instanceof Error ? error.stack : error);
-    process.exit(1);
-  });
+  runSeed().catch(handleSeedError);
 }
