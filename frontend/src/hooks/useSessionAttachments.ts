@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toApiError } from '@/services/apiError';
 import { sessionService } from '@/services/session.service';
-import type { SessionAttachment } from '@/types/session';
+import type { SessionAttachment, SessionAttachmentCategory } from '@/types/session';
 
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
@@ -36,21 +36,26 @@ function useAttachmentList(sessionId: string) {
 
 export function useSessionAttachments(sessionId: string) {
   const { attachments, setAttachments, isLoading } = useAttachmentList(sessionId);
-  const [isUploading, setIsUploading] = useState(false);
+  const [uploadingCategory, setUploadingCategory] = useState<SessionAttachmentCategory | null>(
+    null,
+  );
 
   const upload = useCallback(
-    async (file: File): Promise<string | null> => {
+    async (
+      file: File,
+      category: SessionAttachmentCategory = 'ANEXO_SESSAO',
+    ): Promise<string | null> => {
       const invalid = validateAttachment(file);
       if (invalid) return invalid;
-      setIsUploading(true);
+      setUploadingCategory(category);
       try {
-        const saved = await sessionService.uploadAttachment(sessionId, file);
+        const saved = await sessionService.uploadAttachment(sessionId, file, category);
         setAttachments((current) => [saved, ...current]);
         return null;
       } catch (caught) {
         return toApiError(caught).message;
       } finally {
-        setIsUploading(false);
+        setUploadingCategory(null);
       }
     },
     [sessionId, setAttachments],
@@ -79,5 +84,5 @@ export function useSessionAttachments(sessionId: string) {
     [sessionId, setAttachments],
   );
 
-  return { attachments, isLoading, isUploading, upload, download, remove };
+  return { attachments, isLoading, uploadingCategory, upload, download, remove };
 }

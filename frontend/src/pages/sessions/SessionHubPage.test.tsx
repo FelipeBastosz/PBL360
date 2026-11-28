@@ -195,6 +195,22 @@ describe('SessionHubPage', () => {
     expect(await screen.findByText('Página do Relatório da Sessão')).toBeInTheDocument();
   });
 
+  it('renders Relatório de Mesa above Anexos da Sessão with upload buttons for the tutor', async () => {
+    renderPage();
+
+    const tableReportHeading = await screen.findByRole('heading', { name: 'Relatório de Mesa' });
+    const attachmentsHeading = screen.getByRole('heading', { name: 'Anexos da Sessão' });
+
+    expect(
+      Boolean(
+        tableReportHeading.compareDocumentPosition(attachmentsHeading) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+    ).toBe(true);
+    expect(screen.getByRole('button', { name: /Adicionar Relatório/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Adicionar Documento/ })).toBeInTheDocument();
+  });
+
   it('renders Autoavaliação e pares card with toggle switches', async () => {
     renderPage();
 
@@ -219,7 +235,9 @@ describe('SessionHubPage', () => {
 
       expect(await screen.findByText(/Sessão 1 · 12 ago/i)).toBeInTheDocument();
       expect(screen.getByText('Problema 01 - Diagnóstico')).toBeInTheDocument();
-      expect(await screen.findByRole('heading', { name: 'Anexos da Sessão' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Relatório de Mesa' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Adicionar Relatório/ })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Anexos da Sessão' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Adicionar Documento/ })).toBeInTheDocument();
       expect(screen.getByRole('heading', { name: 'Central de Avaliações' })).toBeInTheDocument();
       expect(screen.getByText('Autoavaliação')).toBeInTheDocument();

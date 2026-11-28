@@ -144,14 +144,16 @@ describe('sessionService', () => {
     expect(sent(rooms)).toMatchObject({ method: 'get', url: '/salas/r1/sessoes' });
   });
 
-  it('uploads a PDF as multipart form data in the arquivo field', async () => {
+  it('uploads a PDF as multipart form data with arquivo and categoria fields', async () => {
     const adapter = respondWith({ id: 'a1' }, 201);
     const file = new File(['%PDF-1.7'], 'Relatório.pdf', { type: 'application/pdf' });
 
-    await sessionService.uploadAttachment('s1', file);
+    await sessionService.uploadAttachment('s1', file, 'RELATORIO_MESA');
 
     expect(sent(adapter)).toMatchObject({ method: 'post', url: '/sessoes/s1/anexos' });
-    expect((sent(adapter).data as FormData).get('arquivo')).toBeInstanceOf(File);
+    const form = sent(adapter).data as FormData;
+    expect(form.get('arquivo')).toBeInstanceOf(File);
+    expect(form.get('categoria')).toBe('RELATORIO_MESA');
   });
 
   it('lists and downloads attachments', async () => {
