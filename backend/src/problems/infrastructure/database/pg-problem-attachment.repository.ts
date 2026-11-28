@@ -26,8 +26,10 @@ const SUMMARY_COLUMNS = `
 
 const INSERT_SQL = `
   WITH inserted AS (
-    INSERT INTO problem_attachments (problem_id, uploaded_by, file_name, mime_type, size_bytes, content)
-    VALUES ($1, $2, $3, $4, $5, $6)
+    INSERT INTO problem_attachments (
+      problem_id, uploaded_by, file_name, mime_type, size_bytes, content, created_at
+    )
+    VALUES ($1, $2, $3, $4, $5, $6, clock_timestamp())
     RETURNING *
   )
   SELECT ${SUMMARY_COLUMNS} FROM inserted a JOIN users u ON u.id = a.uploaded_by;`;
@@ -37,7 +39,7 @@ const LIST_SQL = `
   FROM problem_attachments a
   JOIN users u ON u.id = a.uploaded_by
   WHERE a.problem_id = $1
-  ORDER BY a.created_at DESC;`;
+  ORDER BY a.created_at DESC, a.id DESC;`;
 
 const FILE_SQL = `
   SELECT file_name AS "fileName", mime_type AS "mimeType", content

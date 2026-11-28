@@ -353,6 +353,7 @@ describe('Problem deliveries (e2e)', () => {
         feedbacks: 0,
         avaliacoes: 0,
         entregas: 1,
+        anexosGerais: 0,
       });
 
       const conflict = await api(app, ownerTutor)
@@ -368,6 +369,7 @@ describe('Problem deliveries (e2e)', () => {
           feedbacks: 0,
           avaliacoes: 0,
           entregas: 1,
+          anexosGerais: 0,
         },
       });
 
