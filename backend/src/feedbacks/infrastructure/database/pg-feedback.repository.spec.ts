@@ -66,46 +66,18 @@ describe('PgFeedbackRepository', () => {
     ]);
   });
 
-  it('maps revisions, enrollment, student feedbacks, and detailed feedbacks', async () => {
+  it('maps feedback revision history', async () => {
     const date = new Date('2026-01-03T10:00:00Z');
-    const query = jest
-      .fn()
-      .mockResolvedValueOnce([
-        { score: '7.25', text: 'Versão anterior', editedBy: 'Docente', editedAt: date },
-        {
-          score: null,
-          text: 'Sem nota',
-          editedBy: 'Professor',
-          editedAt: date,
-          justification: null,
-        },
-      ])
-      .mockResolvedValueOnce([{ '?column?': 1 }])
-      .mockResolvedValueOnce([
-        {
-          studentId: 'student-1',
-          studentName: 'Ana',
-          feedbackId: 'feedback-1',
-          ...feedbackRow,
-        },
-        { studentId: 'student-2', studentName: 'Bia', feedbackId: null },
-      ])
-      .mockResolvedValueOnce([
-        {
-          id: 'feedback-1',
-          scope: FeedbackScope.STUDENT,
-          authorId: 'teacher-1',
-          authorName: 'Docente',
-          recipientId: 'student-1',
-          recipientName: 'Ana',
-          sessionId: null,
-          sessionTitle: null,
-          score: '9',
-          text: 'Ótimo',
-          createdAt: date,
-          editedAt: null,
-        },
-      ]);
+    const query = jest.fn().mockResolvedValue([
+      { score: '7.25', text: 'Versão anterior', editedBy: 'Docente', editedAt: date },
+      {
+        score: null,
+        text: 'Sem nota',
+        editedBy: 'Professor',
+        editedAt: date,
+        justification: null,
+      },
+    ]);
     const repository = new PgFeedbackRepository({ query } as never);
 
     await expect(repository.findRevisionsByFeedbackId('feedback-1')).resolves.toEqual([
@@ -118,13 +90,55 @@ describe('PgFeedbackRepository', () => {
       },
       { score: null, text: 'Sem nota', editedBy: 'Professor', editedAt: date, justification: null },
     ]);
+  });
+
+  it('checks whether a student is enrolled in a room', async () => {
+    const query = jest.fn().mockResolvedValue([{ '?column?': 1 }]);
+    const repository = new PgFeedbackRepository({ query } as never);
+
     await expect(repository.isStudentEnrolledInRoom('room-1', 'student-1')).resolves.toBe(true);
+  });
+
+  it('maps students with and without problem feedbacks', async () => {
+    const query = jest.fn().mockResolvedValue([
+      {
+        studentId: 'student-1',
+        studentName: 'Ana',
+        feedbackId: 'feedback-1',
+        ...feedbackRow,
+      },
+      { studentId: 'student-2', studentName: 'Bia', feedbackId: null },
+    ]);
+    const repository = new PgFeedbackRepository({ query } as never);
+
     await expect(
       repository.listStudentsWithProblemFeedbacks('room-1', 'problem-1'),
     ).resolves.toMatchObject([
       { studentId: 'student-1', feedback: { id: 'feedback-1', score: 8.5 } },
       { studentId: 'student-2', feedback: null },
     ]);
+  });
+
+  it('maps detailed problem feedbacks', async () => {
+    const date = new Date('2026-01-03T10:00:00Z');
+    const query = jest.fn().mockResolvedValue([
+      {
+        id: 'feedback-1',
+        scope: FeedbackScope.STUDENT,
+        authorId: 'teacher-1',
+        authorName: 'Docente',
+        recipientId: 'student-1',
+        recipientName: 'Ana',
+        sessionId: null,
+        sessionTitle: null,
+        score: '9',
+        text: 'Ótimo',
+        createdAt: date,
+        editedAt: null,
+      },
+    ]);
+    const repository = new PgFeedbackRepository({ query } as never);
+
     await expect(repository.findProblemFeedbacksWithDetails('problem-1')).resolves.toMatchObject([
       { id: 'feedback-1', score: 9, authorName: 'Docente' },
     ]);

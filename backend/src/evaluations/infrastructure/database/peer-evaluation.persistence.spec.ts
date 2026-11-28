@@ -61,10 +61,18 @@ function createManager(options: ManagerOptions = {}) {
     if (sql.includes('SELECT id, status FROM evaluations')) {
       return Promise.resolve(options.existing ? [options.existing] : []);
     }
+    if (sql === UPDATE_PEER_DRAFT || sql === UPDATE_PEER_SUBMISSION) return Promise.resolve([]);
+    if (sql === 'DELETE FROM evaluation_items WHERE evaluation_id = $1;')
+      return Promise.resolve([]);
+    if (
+      sql ===
+      'INSERT INTO evaluation_items (evaluation_id, criterion_id, score) VALUES ($1, $2, $3);'
+    )
+      return Promise.resolve([]);
     if (sql === INSERT_INITIAL_PEER_EVALUATION)
       return Promise.resolve(options.inserted ?? [{ id: 'evaluation-1' }]);
     if (sql.includes('SELECT id FROM evaluations')) return Promise.resolve(options.fallback ?? []);
-    return Promise.resolve([]);
+    throw new Error(`Unexpected SQL query in test: ${sql}`);
   });
   const tx = { query };
   const manager = {

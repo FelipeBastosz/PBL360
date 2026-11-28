@@ -103,4 +103,20 @@ describe('PgEvaluationRepository', () => {
     await expect(repository.isEnrolled('room-1', 'student-1')).resolves.toBe(false);
     await expect(repository.hasActivePoker('session-1')).resolves.toBe(false);
   });
+
+  it('returns whether the session has a recorded roll call', async () => {
+    const query = jest.fn().mockResolvedValue([{ recorded: true }]);
+    const repository = new PgEvaluationRepository({ query } as never);
+
+    await expect(repository.isRollCallRecorded('session-1')).resolves.toBe(true);
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns false when the roll-call query has no row', async () => {
+    const repository = new PgEvaluationRepository({
+      query: jest.fn().mockResolvedValue([]),
+    } as never);
+
+    await expect(repository.isRollCallRecorded('session-1')).resolves.toBe(false);
+  });
 });

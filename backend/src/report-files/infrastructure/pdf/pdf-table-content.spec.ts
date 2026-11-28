@@ -48,21 +48,25 @@ describe('PDF table content', () => {
     ]);
   });
 
-  it('styles table header, alternating groups, repeated cells, missing values and results', () => {
+  it('keeps configured rows together and styles the table header', () => {
     const content = tableContent(section({ keepRowsTogether: true })) as {
       table: {
         dontBreakRows: boolean;
         widths: unknown[];
         body: Array<Array<Record<string, unknown>>>;
       };
-      layout: {
-        fillColor: (rowIndex: number) => string;
-      };
     };
 
     expect(content.table.dontBreakRows).toBe(true);
     expect(content.table.widths).toEqual(['*', 'auto', 'auto']);
     expect(content.table.body[0]![0]).toMatchObject({ text: 'Grupo', style: 'tableHeader' });
+  });
+
+  it('styles repeated cells and missing values', () => {
+    const content = tableContent(section()) as {
+      table: { body: Array<Array<Record<string, unknown>>> };
+    };
+
     expect(content.table.body[1]![0]).toMatchObject({
       text: 'A',
       style: 'rowLead',
@@ -72,16 +76,32 @@ describe('PDF table content', () => {
       text: MISSING_VALUE_LABEL,
       style: 'missing',
     });
+  });
+
+  it('styles status and numeric result cells', () => {
+    const content = tableContent(section()) as {
+      table: { body: Array<Array<Record<string, unknown>>> };
+    };
+
     expect(content.table.body[3]![1]).toMatchObject({ text: 'Pendente', style: 'status' });
     expect(content.table.body[3]![2]).toMatchObject({
       text: '4,0',
       style: 'result',
       color: '#B42318',
     });
+  });
+
+  it('alternates background colors between groups', () => {
+    const content = tableContent(section()) as {
+      layout: { fillColor: (rowIndex: number) => string };
+    };
+
     expect(content.layout.fillColor(0)).toBe(BRAND_900);
     expect(content.layout.fillColor(1)).toBe(CARD);
     expect(content.layout.fillColor(3)).toBe(STRIPE);
+  });
 
+  it('alternates standalone layout rows', () => {
     const standaloneLayout = tableLayout([CARD, STRIPE]);
     expect(standaloneLayout.fillColor(2)).toBe(STRIPE);
     expect(standaloneLayout.fillColor(3)).toBe(CARD);

@@ -41,19 +41,35 @@ describe('configureApp', () => {
 
   beforeEach(() => jest.clearAllMocks());
 
-  it('configures the API, health rewrite, validation, websocket adapter and Swagger outside production', () => {
-    const { app, config, healthMiddleware } = createApp('development', 'v1', true);
+  it('reads configuration from the app', () => {
+    const { app, config } = createApp('development', 'v1', true);
     configureApp(app as never);
 
     expect(app.get).toHaveBeenCalledWith(ConfigService);
+    expect(config.getOrThrow).toHaveBeenCalledWith('app.corsOrigin');
+  });
+
+  it('configures proxy trust and the API prefix from configuration', () => {
+    const { app } = createApp('development', 'v1', true);
+    configureApp(app as never);
+
     expect(app.set).toHaveBeenCalledWith('trust proxy', true);
     expect(app.setGlobalPrefix).toHaveBeenCalledWith('v1');
+  });
+
+  it('configures CORS, websocket adapter, validation and global filters', () => {
+    const { app } = createApp('development', 'v1');
+    configureApp(app as never);
+
     expect(app.enableCors).toHaveBeenCalledWith({ origin: ['https://pbl360.example.test'] });
     expect(app.useWebSocketAdapter).toHaveBeenCalledTimes(1);
     expect(app.useGlobalPipes).toHaveBeenCalledTimes(1);
     expect(app.useGlobalFilters).toHaveBeenCalledTimes(1);
-    expect(setupSwagger).toHaveBeenCalledWith(app, 'v1/docs');
-    expect(config.getOrThrow).toHaveBeenCalledWith('app.corsOrigin');
+  });
+
+  it('rewrites health checks with the configured API prefix and leaves other paths unchanged', () => {
+    const { app, healthMiddleware } = createApp('development', 'v1');
+    configureApp(app as never);
 
     const rewrite = healthMiddleware();
     const next = jest.fn();
@@ -61,9 +77,17 @@ describe('configureApp', () => {
     rewrite?.(healthRequest, {}, next);
     expect(healthRequest.url).toBe('/v1/saude');
     expect(next).toHaveBeenCalledTimes(1);
+
     const otherRequest = { url: '/outro' };
     rewrite?.(otherRequest, {}, next);
     expect(otherRequest.url).toBe('/outro');
+  });
+
+  it('sets up Swagger outside production', () => {
+    const { app } = createApp('development', 'v1');
+    configureApp(app as never);
+
+    expect(setupSwagger).toHaveBeenCalledWith(app, 'v1/docs');
   });
 
   it('uses defaults and omits Swagger in production', () => {
