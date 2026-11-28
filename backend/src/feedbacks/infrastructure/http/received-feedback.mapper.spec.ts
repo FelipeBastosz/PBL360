@@ -60,7 +60,7 @@ describe('Received feedback responses', () => {
     });
   });
 
-  it('maps optional component grades for feedback and sessions, including null scores', () => {
+  it('maps session component grades when no tutor feedback is available', () => {
     const components = {
       modalidade: 'PARES' as const,
       autoavaliacao: { nota: 7, situacao: 'AVALIADA' },
@@ -68,7 +68,6 @@ describe('Received feedback responses', () => {
     };
     const result = toReceivedProblemResponse({
       finalScore: 7,
-      individual: { ...feedback, components },
       general: null,
       sessions: [
         {
@@ -82,12 +81,11 @@ describe('Received feedback responses', () => {
       ],
     });
 
-    expect(result.individual).toMatchObject({ avaliacoes: components });
     expect(result.sessoes[0]).toMatchObject({
       feedback: null,
       nota: null,
       avaliacoes: components,
     });
-    expect(result.feedbacks).toMatchObject([{ tipo: 'INDIVIDUAL', avaliacoes: components }]);
+    expect(result.feedbacks).toEqual([]);
   });
 });

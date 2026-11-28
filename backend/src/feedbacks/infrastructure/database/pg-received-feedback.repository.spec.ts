@@ -79,19 +79,6 @@ describe('PgReceivedFeedbackRepository', () => {
     const createdAt = new Date('2026-01-02T10:00:00Z');
     const rows = [
       {
-        id: 'individual',
-        authorId: 'teacher-1',
-        authorName: 'Docente',
-        text: 'Individual',
-        createdAt,
-        editedAt: null,
-        scope: 'ALUNO' as const,
-        sessionId: null,
-        problemId: 'problem-1',
-        roomId: 'room-1',
-        score: '6',
-      },
-      {
         id: 'general',
         authorId: 'teacher-1',
         authorName: 'Docente',
@@ -134,7 +121,6 @@ describe('PgReceivedFeedbackRepository', () => {
     await expect(repository.readProblem('problem-1', 'student-1', 'room-1')).resolves.toMatchObject(
       {
         finalScore: 8.5,
-        individual: { id: 'individual', score: 6, isNew: false },
         general: { id: 'general', score: 8.5, isNew: true },
         sessions: [
           { sessionId: 'session-1', feedback: { id: 'session-feedback', score: 9, isNew: true } },
@@ -143,7 +129,7 @@ describe('PgReceivedFeedbackRepository', () => {
     );
     expect(managerQuery).toHaveBeenCalledTimes(4);
     expect(managerQuery).toHaveBeenNthCalledWith(3, expect.any(String), [
-      ['individual', 'general', 'session-feedback'],
+      ['general', 'session-feedback'],
       'student-1',
     ]);
     expect(readReceivedFeedbackGrades).toHaveBeenCalledWith(
@@ -169,7 +155,6 @@ describe('PgReceivedFeedbackRepository', () => {
 
     await expect(repository.readProblem('problem-1', 'student-1', 'room-1')).resolves.toEqual({
       finalScore: null,
-      individual: null,
       general: null,
       sessions: [],
     });

@@ -8,7 +8,6 @@ describe('MyProblemFeedbacksController', () => {
     await expect(controller.get('r1', 'p1', 's1')).resolves.toEqual({
       notaFinal: 8,
       feedbacks: [],
-      individual: null,
       geral: null,
       sessoes: [],
     });

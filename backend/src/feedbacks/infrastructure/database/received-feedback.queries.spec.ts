@@ -11,7 +11,7 @@ describe('received feedback SQL contracts', () => {
     expect(READ_SESSION_FEEDBACK).toContain("f.escopo = 'SESSAO'");
     expect(READ_SESSION_FEEDBACK).toContain("e.status = 'SUBMITTED'");
     expect(READ_PROBLEM_FEEDBACKS).toContain("f.escopo = 'PROBLEMA'");
-    expect(READ_PROBLEM_FEEDBACKS).toContain("f.escopo = 'ALUNO'");
+    expect(READ_PROBLEM_FEEDBACKS).toContain("f.escopo = 'SESSAO'");
     expect(READ_PROBLEM_FEEDBACKS).toContain('ORDER BY f.criado_em DESC');
     expect(READ_PROBLEM_SESSIONS).toContain('ORDER BY date ASC, order_index ASC');
   });
