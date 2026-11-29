@@ -34,9 +34,20 @@ export type ProblemPerformanceTable = {
   tabela: { id: string; nome: string };
 };
 
+export type ProblemAttachment = {
+  id: string;
+  nomeArquivo: string;
+  tipo: string;
+  tamanho: number;
+  enviadoPor: { id: string; nome: string };
+  enviadoEm: string;
+};
+
 export type ProblemDeletionImpact = {
   sessoes: number;
   notas: number;
   feedbacks: number;
   avaliacoes: number;
+  entregas?: number;
+  anexosGerais?: number;
 };
