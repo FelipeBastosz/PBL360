@@ -20,7 +20,6 @@ interface ProblemTableReportBody {
   categoria: string;
   enviadoPor: { id: string; nome: string };
   enviadoEm: string;
-  sessaoId: string;
   sessao: {
     id: string;
     titulo: string;
@@ -228,7 +227,6 @@ describe('Problem table reports consolidated query (e2e)', () => {
           tamanho: content1.length,
           categoria: 'RELATORIO_MESA',
           enviadoPor: { id: student.id, nome: 'Ana Souza' },
-          sessaoId: session1,
           sessao: {
             id: session1,
             titulo: 'Abertura',
@@ -246,7 +244,6 @@ describe('Problem table reports consolidated query (e2e)', () => {
           tamanho: content2.length,
           categoria: 'RELATORIO_MESA',
           enviadoPor: { id: ownerTutor.id, nome: 'Carlos Professor' },
-          sessaoId: session2,
           sessao: {
             id: session2,
             titulo: 'Fechamento',
@@ -506,7 +503,6 @@ describe('Problem table reports consolidated query (e2e)', () => {
         'categoria',
         'enviadoPor',
         'enviadoEm',
-        'sessaoId',
         'sessao',
         'urlDownload',
       ]);

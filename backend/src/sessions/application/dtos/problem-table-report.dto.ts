@@ -45,9 +45,6 @@ export class ProblemTableReportResponseDto {
   @ApiProperty({ format: 'date-time' })
   enviadoEm: Date;
 
-  @ApiProperty({ format: 'uuid', description: 'Identificador UUID da sessão de origem.' })
-  sessaoId: string;
-
   @ApiProperty({
     type: ProblemTableReportSessionDto,
     description: 'Contexto da sessão à qual o relatório de mesa pertence.',
