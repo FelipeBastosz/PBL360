@@ -112,7 +112,6 @@ const tableReport: ProblemTableReport = {
   categoria: 'RELATORIO_MESA',
   enviadoPor: { id: '2', nome: 'Ana Souza' },
   enviadoEm: '2026-08-12T10:00:00.000Z',
-  sessaoId: 'sess-1',
   sessao: {
     id: 'sess-1',
     titulo: 'Primeira sessão',

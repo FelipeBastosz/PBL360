@@ -165,7 +165,13 @@ describe('sessionService', () => {
   });
 
   it('lists consolidated table reports of a problem', async () => {
-    const reports = [{ id: 'att-1', sessaoId: 'sess-1', categoria: 'RELATORIO_MESA' }];
+    const reports = [
+      {
+        id: 'att-1',
+        categoria: 'RELATORIO_MESA',
+        sessao: { id: 'sess-1', titulo: 'Sessão 1', data: '15-10-2026', ordem: 1 },
+      },
+    ];
     const adapter = respondWith(reports);
 
     await expect(sessionService.listProblemTableReports('room-1', 'prob-1')).resolves.toEqual(

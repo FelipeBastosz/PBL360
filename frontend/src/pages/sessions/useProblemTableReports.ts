@@ -35,9 +35,9 @@ function groupReportsBySession(
 ): SessionTableReportsGroup[] {
   const reportsBySession = new Map<string, ProblemTableReport[]>();
   for (const report of reports) {
-    const list = reportsBySession.get(report.sessaoId) ?? [];
+    const list = reportsBySession.get(report.sessao.id) ?? [];
     list.push(report);
-    reportsBySession.set(report.sessaoId, list);
+    reportsBySession.set(report.sessao.id, list);
   }
   return [...sessions].sort(compareSessions).map((session) => ({
     session,
@@ -95,7 +95,7 @@ export function useProblemTableReports(roomId: string, problemId: string, isProf
   const downloadReport = useCallback(
     async (report: ProblemTableReport) => {
       try {
-        const blob = await sessionService.downloadAttachment(report.sessaoId, report.id);
+        const blob = await sessionService.downloadAttachment(report.sessao.id, report.id);
         triggerBlobDownload(blob, report.nomeArquivo);
       } catch {
         notify({ tone: 'error', message: 'Não foi possível baixar o relatório de mesa.' });

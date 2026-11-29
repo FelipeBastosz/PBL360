@@ -111,7 +111,6 @@ export type ProblemTableReportSession = {
 
 export type ProblemTableReport = SessionAttachment & {
   categoria: 'RELATORIO_MESA';
-  sessaoId: string;
   sessao: ProblemTableReportSession;
   urlDownload: string;
 };
