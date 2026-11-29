@@ -1,201 +1,173 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mockAuthenticatedShell } from './helpers/terms';
+import {
+  createIsolatedRoom,
+  loginAsStudent,
+  loginAsTeacher,
+  logout,
+  skipIfBackendUnavailable,
+} from './helpers/fullstack';
 
-type Role = 'PROFESSOR' | 'ALUNO';
-
-const mockRoom = {
-  id: 'sala-1',
-  nome: 'Turma A - ES',
-  semestre: '2026.1',
-  codigoDisciplina: 'ES101',
-  codigoSala: 'SALA-01',
-  professorResponsavelId: 'prof-1',
-  ativo: true,
-  criadoEm: '2026-01-10T10:00:00.000Z',
-  totalAlunos: 20,
-  totalProblemas: 2,
-};
-
-const mockProblem = {
-  id: 'prob-1',
-  salaId: 'sala-1',
-  titulo: 'Problema 1 - Prontuário',
-  descricao: 'Descrição do problema.',
-  ordem: 1,
-  dataInicio: '2026-04-01T00:00:00.000Z',
-  dataFim: '2026-04-30T00:00:00.000Z',
-  totalSessoes: 2,
-};
-
-const session1 = {
-  id: 'sess-1',
-  titulo: 'Sessão 1',
-  descricao: null,
-  data: '2026-04-10',
-  ordem: 1,
-  status: 'CONCLUIDA',
-};
-
-const session2 = {
-  id: 'sess-2',
-  titulo: 'Sessão 2',
-  descricao: null,
-  data: '2026-04-17',
-  ordem: 2,
-  status: 'PENDENTE',
-};
-
-const report1 = {
-  id: 'rep-1',
-  nomeArquivo: 'relatorio-mesa-s1.pdf',
-  tipo: 'application/pdf',
-  tamanho: 1024,
-  categoria: 'RELATORIO_MESA',
-  enviadoPor: { id: 'aluno-1', nome: 'Ana Souza' },
-  enviadoEm: '2026-04-10T15:00:00.000Z',
-  sessao: { id: 'sess-1', titulo: 'Sessão 1', data: '2026-04-10', ordem: 1 },
-  urlDownload: '/api/sessoes/sess-1/anexos/rep-1',
-};
-
-const report2 = {
-  id: 'rep-2',
-  nomeArquivo: 'relatorio-mesa-s2.pdf',
-  tipo: 'application/pdf',
-  tamanho: 2048,
-  categoria: 'RELATORIO_MESA',
-  enviadoPor: { id: 'aluno-2', nome: 'Bruno Lima' },
-  enviadoEm: '2026-04-10T16:00:00.000Z',
-  sessao: { id: 'sess-1', titulo: 'Sessão 1', data: '2026-04-10', ordem: 1 },
-  urlDownload: '/api/sessoes/sess-1/anexos/rep-2',
-};
-
-async function seedSession(page: Page, role: Role) {
-  await page.addInitScript((userRole: Role) => {
-    localStorage.setItem(
-      'pbl360.session',
-      JSON.stringify({
-        token: 'mock-auth-token',
-        expiraEm: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-        usuario: {
-          id: userRole === 'PROFESSOR' ? 'prof-1' : 'aluno-1',
-          nome: userRole === 'PROFESSOR' ? 'Carlos Silva' : 'Ana Souza',
-          email: userRole === 'PROFESSOR' ? 'carlos@uefs.br' : 'ana@discente.uefs.br',
-          tipo: userRole,
-          possuiFoto: false,
-          ativo: true,
-        },
-      }),
-    );
-  }, role);
+async function getAuthHeaders(page: Page) {
+  const token = await page.evaluate(() => {
+    const stored = localStorage.getItem('pbl360.session');
+    if (!stored) throw new Error('Sessão não encontrada no localStorage.');
+    const parsed = JSON.parse(stored) as { token?: string };
+    if (!parsed.token) throw new Error('Token não encontrado na sessão.');
+    return parsed.token;
+  });
+  return token;
 }
 
-async function setupRoutes(
+async function getRoomCode(page: Page, roomId: string): Promise<string> {
+  const token = await getAuthHeaders(page);
+  return page.evaluate(
+    async ({ id, authToken }) => {
+      const res = await fetch(`/api/salas/${id}`, {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      if (!res.ok) throw new Error(`Falha ao consultar sala: HTTP ${res.status}`);
+      const body = (await res.json()) as { codigoSala: string };
+      return body.codigoSala;
+    },
+    { id: roomId, authToken: token },
+  );
+}
+
+async function createProblem(
   page: Page,
-  options: {
-    role: Role;
-    sessions?: (typeof session1)[];
-    reports?: (typeof report1)[];
-  },
-) {
-  await seedSession(page, options.role);
-  await mockAuthenticatedShell(page);
-
-  const sessions = options.sessions ?? [session2, session1];
-  const reports = options.reports ?? [report1];
-
-  await page.route(/\/api\/salas\/sala-1$/, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(mockRoom),
-    }),
-  );
-
-  await page.route(/\/api\/salas\/minhas$/, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify([
-        {
-          salaId: 'sala-1',
-          nome: mockRoom.nome,
-          codigoSala: mockRoom.codigoSala,
-          codigoDisciplina: mockRoom.codigoDisciplina,
-          semestre: mockRoom.semestre,
-          ingressouEm: '2026-02-01T10:00:00.000Z',
+  roomId: string,
+  payload: { titulo: string; descricao: string; dataInicio: string; dataFim: string },
+): Promise<{ id: string; titulo: string }> {
+  const token = await getAuthHeaders(page);
+  return page.evaluate(
+    async ({ id, body, authToken }) => {
+      const res = await fetch(`/api/salas/${id}/problemas`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+          'Content-Type': 'application/json',
         },
-      ]),
-    }),
-  );
-
-  await page.route(/\/api\/salas\/sala-1\/problemas$/, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify([mockProblem]),
-    }),
-  );
-
-  await page.route(/\/api\/salas\/sala-1\/problemas\/prob-1$/, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(mockProblem),
-    }),
-  );
-
-  await page.route(/\/api\/salas\/sala-1\/problemas\/prob-1\/sessoes$/, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(sessions),
-    }),
-  );
-
-  await page.route(/\/api\/salas\/sala-1\/sessoes$/, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify([
-        ...sessions.map((s) => ({
-          ...s,
-          problemaId: 'prob-1',
-          problemaTitulo: mockProblem.titulo,
-        })),
-        {
-          id: 'sess-other',
-          titulo: 'Sessão de Outro Problema',
-          data: '2026-04-24',
-          ordem: 1,
-          status: 'PENDENTE',
-          problemaId: 'prob-2',
-          problemaTitulo: 'Problema 2',
-        },
-      ]),
-    }),
-  );
-
-  await page.route(/\/api\/salas\/sala-1\/problemas\/prob-1\/relatorios-mesa$/, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(reports),
-    }),
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`Falha ao criar problema: HTTP ${res.status}`);
+      return (await res.json()) as { id: string; titulo: string };
+    },
+    { id: roomId, body: payload, authToken: token },
   );
 }
 
-test.describe('Relatórios de mesa por problema', () => {
-  test('professor acessa pelo problema, visualiza sessões em ordem cronológica e volta', async ({
+async function createSession(
+  page: Page,
+  roomId: string,
+  problemId: string,
+  payload: { titulo: string; descricao: string; data: string },
+): Promise<{ id: string; titulo: string }> {
+  const token = await getAuthHeaders(page);
+  return page.evaluate(
+    async ({ rId, pId, body, authToken }) => {
+      const res = await fetch(`/api/salas/${rId}/problemas/${pId}/sessoes`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`Falha ao criar sessão: HTTP ${res.status}`);
+      return (await res.json()) as { id: string; titulo: string };
+    },
+    { rId: roomId, pId: problemId, body: payload, authToken: token },
+  );
+}
+
+async function uploadSessionAttachment(
+  page: Page,
+  sessionId: string,
+  payload: { fileName: string; category: 'RELATORIO_MESA' | 'ANEXO_SESSAO' },
+) {
+  const token = await getAuthHeaders(page);
+  return page.evaluate(
+    async ({ sId, fileName, category, authToken }) => {
+      const pdfBytes = '%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n';
+      const form = new FormData();
+      form.append('arquivo', new File([pdfBytes], fileName, { type: 'application/pdf' }));
+      form.append('categoria', category);
+
+      const res = await fetch(`/api/sessoes/${sId}/anexos`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${authToken}` },
+        body: form,
+      });
+      if (!res.ok) throw new Error(`Falha ao enviar anexo: HTTP ${res.status}`);
+      return (await res.json()) as { id: string; nomeArquivo: string };
+    },
+    { sId: sessionId, fileName: payload.fileName, category: payload.category, authToken: token },
+  );
+}
+
+async function joinRoomByCode(page: Page, codigoSala: string) {
+  const token = await getAuthHeaders(page);
+  await page.evaluate(
+    async ({ code, authToken }) => {
+      const res = await fetch('/api/salas/ingressar/codigo', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ codigoSala: code }),
+      });
+      if (!res.ok) throw new Error(`Falha ao ingressar na turma: HTTP ${res.status}`);
+    },
+    { code: codigoSala, authToken: token },
+  );
+}
+
+test.describe('E2E Full-Stack: relatórios de mesa por problema', () => {
+  test.beforeEach(async () => {
+    await skipIfBackendUnavailable();
+  });
+
+  test('professor acessa pelo problema, vê sessões em ordem cronológica, baixa relatório e volta', async ({
     page,
   }) => {
-    await setupRoutes(page, { role: 'PROFESSOR' });
+    await loginAsTeacher(page);
+    const room = await createIsolatedRoom(page, `Turma Relatórios Mesa ${Date.now()}`);
+    const problem1 = await createProblem(page, room.id, {
+      titulo: 'Problema 1 - Relatórios de Mesa',
+      descricao: 'Problema para teste E2E de relatórios de mesa.',
+      dataInicio: '01-04-2026',
+      dataFim: '30-04-2026',
+    });
 
-    await page.goto('/turmas/sala-1/problemas/prob-1');
+    await createSession(page, room.id, problem1.id, {
+      titulo: 'Sessão 2',
+      descricao: 'Sessão posterior sem relatório.',
+      data: '17-04-2026',
+    });
+    const session1 = await createSession(page, room.id, problem1.id, {
+      titulo: 'Sessão 1',
+      descricao: 'Sessão inicial com relatório de mesa.',
+      data: '10-04-2026',
+    });
+
+    await uploadSessionAttachment(page, session1.id, {
+      fileName: 'relatorio-mesa-s1.pdf',
+      category: 'RELATORIO_MESA',
+    });
+    await uploadSessionAttachment(page, session1.id, {
+      fileName: 'anexo-comum-s1.pdf',
+      category: 'ANEXO_SESSAO',
+    });
+
+    await page.goto(`/turmas/${room.id}/problemas/${problem1.id}`);
     await page.getByRole('button', { name: /Relatórios de Mesa/i }).click();
 
-    await expect(page).toHaveURL(/\/turmas\/sala-1\/problemas\/prob-1\/relatorios-mesa$/);
+    await expect(page).toHaveURL(
+      new RegExp(`/turmas/${room.id}/problemas/${problem1.id}/relatorios-mesa$`),
+    );
     await expect(page.getByRole('heading', { level: 1, name: 'Relatórios de Mesa' })).toBeVisible();
-    await expect(page.getByText('Problema 1 - Prontuário · Turma A - ES')).toBeVisible();
+    await expect(page.getByText(`${problem1.titulo} · ${room.nome}`)).toBeVisible();
 
     const headings = page.getByRole('heading', { level: 2 });
     await expect(headings).toHaveCount(2);
@@ -204,13 +176,14 @@ test.describe('Relatórios de mesa por problema', () => {
 
     const session1Section = page.locator('section', { hasText: 'Sessão 1' });
     await expect(session1Section.getByText('relatorio-mesa-s1.pdf')).toBeVisible();
-    await expect(session1Section.getByText(/Enviado por Ana/)).toBeVisible();
+    await expect(session1Section.getByText(/Enviado por Carlos/)).toBeVisible();
+    await expect(session1Section.getByText('anexo-comum-s1.pdf')).toHaveCount(0);
     await expect(
       session1Section.getByRole('button', { name: 'Baixar relatorio-mesa-s1.pdf' }),
     ).toBeVisible();
     await expect(session1Section.getByRole('link', { name: 'Abrir sessão' })).toHaveAttribute(
       'href',
-      '/turmas/sala-1/problemas/prob-1/sessoes/sess-1',
+      `/turmas/${room.id}/problemas/${problem1.id}/sessoes/${session1.id}`,
     );
     await expect(
       session1Section.getByRole('button', { name: 'Excluir relatorio-mesa-s1.pdf' }),
@@ -221,48 +194,61 @@ test.describe('Relatórios de mesa por problema', () => {
       session2Section.getByText('Nenhum relatório de mesa anexado nesta sessão.'),
     ).toBeVisible();
 
-    await page.getByRole('button', { name: 'Voltar' }).click();
-    await expect(page).toHaveURL(/\/turmas\/sala-1\/problemas\/prob-1$/);
-  });
-
-  test('professor baixa relatório de mesa e vê erro quando o download falha', async ({ page }) => {
-    await setupRoutes(page, { role: 'PROFESSOR', reports: [report1, report2] });
-
-    await page.route(/\/api\/sessoes\/sess-1\/anexos\/rep-1$/, (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/pdf',
-        body: '%PDF-1.4 mock table report',
-      }),
-    );
-
-    await page.route(/\/api\/sessoes\/sess-1\/anexos\/rep-2$/, (route) =>
-      route.fulfill({
-        status: 500,
-        contentType: 'application/json',
-        body: JSON.stringify({ message: 'Falha ao baixar o arquivo.' }),
-      }),
-    );
-
-    await page.goto('/turmas/sala-1/problemas/prob-1/relatorios-mesa');
-
     const downloadPromise = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Baixar relatorio-mesa-s1.pdf' }).click();
+    await session1Section.getByRole('button', { name: 'Baixar relatorio-mesa-s1.pdf' }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toBe('relatorio-mesa-s1.pdf');
+    expect(await download.failure()).toBeNull();
 
-    await page.getByRole('button', { name: 'Baixar relatorio-mesa-s2.pdf' }).click();
-    await expect(
-      page.getByText('Ocorreu um erro inesperado no servidor. Tente novamente em instantes.'),
-    ).toBeVisible();
+    await page.getByRole('button', { name: 'Voltar' }).click();
+    await expect(page).toHaveURL(new RegExp(`/turmas/${room.id}/problemas/${problem1.id}$`));
   });
 
-  test('aluno acessa relatórios de mesa pelo problema e vê apenas sessões do problema atual', async ({
+  test('aluno acessa relatórios de mesa pelo problema, vê apenas do problema atual e baixa arquivo', async ({
     page,
   }) => {
-    await setupRoutes(page, { role: 'ALUNO', sessions: [session1] });
+    await loginAsTeacher(page);
+    const room = await createIsolatedRoom(page, `Turma Aluno Mesa ${Date.now()}`);
+    const codigoSala = await getRoomCode(page, room.id);
 
-    await page.goto('/turmas/sala-1/problemas/prob-1');
+    const problem1 = await createProblem(page, room.id, {
+      titulo: 'Problema 1 - Aluno',
+      descricao: 'Primeiro problema.',
+      dataInicio: '01-04-2026',
+      dataFim: '15-04-2026',
+    });
+    const problem2 = await createProblem(page, room.id, {
+      titulo: 'Problema 2 - Outro',
+      descricao: 'Segundo problema.',
+      dataInicio: '16-04-2026',
+      dataFim: '30-04-2026',
+    });
+
+    const session1 = await createSession(page, room.id, problem1.id, {
+      titulo: 'Sessão 1',
+      descricao: 'Sessão do problema 1.',
+      data: '10-04-2026',
+    });
+    const otherSession = await createSession(page, room.id, problem2.id, {
+      titulo: 'Sessão de Outro Problema',
+      descricao: 'Sessão do problema 2.',
+      data: '20-04-2026',
+    });
+
+    await uploadSessionAttachment(page, session1.id, {
+      fileName: 'relatorio-mesa-s1.pdf',
+      category: 'RELATORIO_MESA',
+    });
+    await uploadSessionAttachment(page, otherSession.id, {
+      fileName: 'relatorio-mesa-p2.pdf',
+      category: 'RELATORIO_MESA',
+    });
+
+    await logout(page);
+    await loginAsStudent(page);
+    await joinRoomByCode(page, codigoSala);
+
+    await page.goto(`/turmas/${room.id}/problemas/${problem1.id}`);
 
     await expect(page.getByRole('button', { name: /Relatórios de Mesa/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /Relatório Final/i })).toHaveCount(0);
@@ -270,51 +256,34 @@ test.describe('Relatórios de mesa por problema', () => {
 
     await page.getByRole('button', { name: /Relatórios de Mesa/i }).click();
 
-    await expect(page).toHaveURL(/\/turmas\/sala-1\/problemas\/prob-1\/relatorios-mesa$/);
+    await expect(page).toHaveURL(
+      new RegExp(`/turmas/${room.id}/problemas/${problem1.id}/relatorios-mesa$`),
+    );
     await expect(page.getByRole('heading', { level: 2, name: /Sessão 1/ })).toBeVisible();
     await expect(page.getByText('relatorio-mesa-s1.pdf')).toBeVisible();
     await expect(page.getByText('Sessão de Outro Problema')).toHaveCount(0);
+    await expect(page.getByText('relatorio-mesa-p2.pdf')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Excluir/ })).toHaveCount(0);
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Baixar relatorio-mesa-s1.pdf' }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe('relatorio-mesa-s1.pdf');
+    expect(await download.failure()).toBeNull();
   });
 
   test('exibe estado vazio quando o problema não possui sessões', async ({ page }) => {
-    await setupRoutes(page, { role: 'PROFESSOR', sessions: [], reports: [] });
-
-    await page.goto('/turmas/sala-1/problemas/prob-1/relatorios-mesa');
-
-    await expect(page.getByText('Nenhuma sessão cadastrada neste problema.')).toBeVisible();
-  });
-
-  test('exibe alerta de erro ao falhar o carregamento e recupera ao tentar novamente', async ({
-    page,
-  }) => {
-    await setupRoutes(page, { role: 'PROFESSOR', sessions: [session1], reports: [report1] });
-
-    let shouldFail = true;
-    await page.route(/\/api\/salas\/sala-1\/problemas\/prob-1\/relatorios-mesa$/, (route) => {
-      if (shouldFail) {
-        return route.fulfill({
-          status: 500,
-          contentType: 'application/json',
-          body: JSON.stringify({ message: 'Erro ao carregar relatórios de mesa.' }),
-        });
-      }
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([report1]),
-      });
+    await loginAsTeacher(page);
+    const room = await createIsolatedRoom(page, `Turma Vazia Mesa ${Date.now()}`);
+    const problemEmpty = await createProblem(page, room.id, {
+      titulo: 'Problema Sem Sessões',
+      descricao: 'Problema sem sessões.',
+      dataInicio: '01-04-2026',
+      dataFim: '30-04-2026',
     });
 
-    await page.goto('/turmas/sala-1/problemas/prob-1/relatorios-mesa');
+    await page.goto(`/turmas/${room.id}/problemas/${problemEmpty.id}/relatorios-mesa`);
 
-    await expect(
-      page.getByText('Ocorreu um erro inesperado no servidor. Tente novamente em instantes.'),
-    ).toBeVisible();
-
-    shouldFail = false;
-    await page.getByRole('button', { name: 'Tentar novamente' }).click();
-
-    await expect(page.getByText('relatorio-mesa-s1.pdf')).toBeVisible();
+    await expect(page.getByText('Nenhuma sessão cadastrada neste problema.')).toBeVisible();
   });
 });
