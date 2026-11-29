@@ -66,7 +66,10 @@ describe('Session attachments (e2e)', () => {
 
   const assignTableSecretary = (member: TestUser = student) =>
     api(app, tutor)
-      .put(`/sessoes/${sessionId}/papeis/${member.id}`, { papel: 'SECRETARIO_MESA' })
+      .put(`/sessoes/${sessionId}/papeis/${member.id}`, {
+        papel: 'SECRETARIO_MESA',
+        transferir: true,
+      })
       .expect(200);
 
   beforeAll(async () => {
