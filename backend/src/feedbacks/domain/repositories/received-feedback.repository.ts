@@ -12,6 +12,11 @@ export interface ReceivedSessionComponents {
   pares: ReceivedComponentGrade | null;
 }
 
+export interface ReceivedGradeChange {
+  justification: string | null;
+  changedAt: Date;
+}
+
 export interface ReceivedFeedback {
   id: string;
   author: { id: string; name: string };
@@ -20,6 +25,7 @@ export interface ReceivedFeedback {
   editedAt: Date | null;
   isNew: boolean;
   score: number | null;
+  gradeChange?: ReceivedGradeChange | null;
   components?: ReceivedSessionComponents;
 }
 
@@ -32,6 +38,7 @@ export interface ReceivedProblemFeedbacks {
     date: string;
     feedback: ReceivedFeedback | null;
     score?: number | null;
+    gradeChange?: ReceivedGradeChange | null;
     components?: ReceivedSessionComponents;
   }[];
 }

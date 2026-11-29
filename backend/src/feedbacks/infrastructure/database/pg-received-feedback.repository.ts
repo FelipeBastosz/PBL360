@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 import { readReceivedFeedbackGrades } from './received-feedback-grades.reads';
+import { readReceivedGradeChanges } from './received-grade-changes.reads';
 import type {
   ReceivedFeedbackRepository,
   ReceivedProblemFeedbacks,
@@ -17,6 +18,7 @@ import {
   type ReceivedSessionRow,
   toReceivedFeedback,
   toReceivedProblem,
+  visibleGradeChange,
 } from './received-feedback-row.mapper';
 
 @Injectable()
@@ -32,9 +34,11 @@ export class PgReceivedFeedbackRepository implements ReceivedFeedbackRepository 
       if (!row) return null;
       const { roomId, problemId } = row;
       const grades = await readReceivedFeedbackGrades(manager, roomId, problemId, studentId);
+      const changes = await readReceivedGradeChanges(manager, problemId, studentId);
       const newlyRead = await this.recordViews(manager, [row.id], studentId);
       const score = grades.sessions.get(sessionId) ?? null;
-      return toReceivedFeedback(row, newlyRead, score, grades.components?.get(sessionId));
+      const feedback = toReceivedFeedback(row, newlyRead, score, grades.components?.get(sessionId));
+      return { ...feedback, gradeChange: visibleGradeChange(changes, sessionId, score) };
     });
   }
 
@@ -48,7 +52,8 @@ export class PgReceivedFeedbackRepository implements ReceivedFeedbackRepository 
         studentId,
       ]);
       const grades = await readReceivedFeedbackGrades(manager, roomId, problemId, studentId);
-      const result = toReceivedProblem(rows, sessions, new Set(), grades);
+      const changes = await readReceivedGradeChanges(manager, problemId, studentId);
+      const result = toReceivedProblem(rows, sessions, new Set(), grades, changes);
       return this.recordProblemViews(manager, result, studentId);
     });
   }

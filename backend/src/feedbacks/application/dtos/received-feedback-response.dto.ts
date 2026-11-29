@@ -30,6 +30,18 @@ export class ReceivedSessionComponentsDto {
   pares!: ReceivedComponentGradeDto | null;
 }
 
+export class ReceivedGradeChangeDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Justificativa registrada pelo tutor ao alterar a nota.',
+  })
+  justificativa!: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time', description: 'Data da alteração da nota.' })
+  alteradaEm!: Date;
+}
+
 export class ReceivedFeedbackResponseDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -58,6 +70,14 @@ export class ReceivedFeedbackResponseDto {
       'Nota associada, disponível após o envio da avaliação do tutor para o aluno. Nula antes da liberação ou quando não houver nota.',
   })
   nota!: number | null;
+
+  @ApiPropertyOptional({
+    type: ReceivedGradeChangeDto,
+    nullable: true,
+    description:
+      'Somente no feedback de sessão: alteração mais recente da nota da sessão feita pelo tutor (ajuste de critério, autoavaliação, pares ou Planning Poker). Nula quando a nota não foi alterada ou ainda não foi liberada. O histórico completo não é exposto.',
+  })
+  alteracaoNota?: ReceivedGradeChangeDto | null;
 
   @ApiPropertyOptional({
     type: ReceivedSessionComponentsDto,

@@ -1,5 +1,6 @@
 import type {
   ReceivedFeedback,
+  ReceivedGradeChange,
   ReceivedProblemFeedbacks,
   ReceivedSessionComponents,
 } from '../../domain/repositories/received-feedback.repository';
@@ -48,12 +49,15 @@ export function toReceivedProblem(
   sessions: ReceivedSessionRow[],
   newlyRead: Set<string>,
   grades: ReceivedFeedbackGrades,
+  gradeChanges: Map<string, ReceivedGradeChange> = new Map(),
 ): ReceivedProblemFeedbacks {
   const general = rows.find((row) => row.scope === 'PROBLEMA');
   return {
     finalScore: grades.finalScore,
     general: general ? toReceivedFeedback(general, newlyRead, grades.finalScore) : null,
-    sessions: sessions.map((session) => toSessionFeedback(session, rows, newlyRead, grades)),
+    sessions: sessions.map((session) =>
+      toSessionFeedback(session, rows, newlyRead, grades, gradeChanges),
+    ),
   };
 }
 
@@ -62,6 +66,7 @@ function toSessionFeedback(
   rows: ReceivedFeedbackRow[],
   newlyRead: Set<string>,
   grades: ReceivedFeedbackGrades,
+  gradeChanges: Map<string, ReceivedGradeChange>,
 ) {
   const row = rows.find((item) => item.scope === 'SESSAO' && item.sessionId === session.sessionId);
   const score = grades.sessions.get(session.sessionId) ?? null;
@@ -69,6 +74,16 @@ function toSessionFeedback(
   return {
     ...session,
     feedback: row ? toReceivedFeedback(row, newlyRead, score, components) : null,
+    gradeChange: visibleGradeChange(gradeChanges, session.sessionId, score),
     ...(components ? { score, components } : {}),
   };
+}
+
+// A change is shown only alongside a grade the student can already see.
+export function visibleGradeChange(
+  gradeChanges: Map<string, ReceivedGradeChange>,
+  sessionId: string,
+  score: number | null,
+): ReceivedGradeChange | null {
+  return score === null ? null : (gradeChanges.get(sessionId) ?? null);
 }

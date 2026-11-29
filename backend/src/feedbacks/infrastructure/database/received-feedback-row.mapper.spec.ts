@@ -64,4 +64,22 @@ describe('Received feedback grade mapping', () => {
     expect(result.general).toBeNull();
     expect(result.sessions[0]?.feedback?.score).toBeNull();
   });
+
+  it('keeps the latest grade change only on sessions whose grade is visible', () => {
+    const changedAt = new Date('2026-10-02T20:30:00.000Z');
+    const change = { justification: 'Revisão da participação.', changedAt };
+    const twoSessions = [...sessions, { sessionId: 'hidden', label: 'S2', date: '2026-10-02' }];
+    const result = toReceivedProblem(
+      rows,
+      twoSessions,
+      new Set(),
+      grades,
+      new Map([
+        ['session', change],
+        ['hidden', change],
+      ]),
+    );
+    expect(result.sessions[0]?.gradeChange).toEqual(change);
+    expect(result.sessions[1]?.gradeChange).toBeNull();
+  });
 });
