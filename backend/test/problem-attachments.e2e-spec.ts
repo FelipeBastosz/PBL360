@@ -40,8 +40,10 @@ describe('Problem attachments (e2e)', () => {
   let otherStudent: TestUser;
   let outsider: TestUser;
   let roomId: string;
+  let secondRoomId: string;
   let problemId: string;
   let secondProblemId: string;
+  let secondRoomProblemId: string;
 
   const attachmentsPath = (room = roomId, problem = problemId) =>
     `/salas/${room}/problemas/${problem}/anexos`;
@@ -51,9 +53,11 @@ describe('Problem attachments (e2e)', () => {
     content: Buffer,
     fileName = 'Material de apoio.pdf',
     field = 'arquivo',
+    room = roomId,
+    problem = problemId,
   ) =>
     request(app.getHttpServer() as Server)
-      .post(`/api${attachmentsPath()}`)
+      .post(`/api${attachmentsPath(room, problem)}`)
       .set('Authorization', `Bearer ${user.token}`)
       .attach(field, content, { filename: fileName, contentType: 'application/pdf' });
 
@@ -83,6 +87,14 @@ describe('Problem attachments (e2e)', () => {
       })
       .expect(201);
     roomId = (createdRoom.body as { id: string }).id;
+    const createdSecondRoom = await api(app, tutor)
+      .post('/salas', {
+        nome: 'MI Programação - TP02',
+        codigoDisciplina: 'EXA864',
+        semestre: '2026.2',
+      })
+      .expect(201);
+    secondRoomId = (createdSecondRoom.body as { id: string }).id;
     await insertDefaultPerformanceTable(dataSource, tutor.id);
     await dataSource.query('INSERT INTO room_tutors (room_id, tutor_id) VALUES ($1, $2);', [
       roomId,
@@ -104,6 +116,10 @@ describe('Problem attachments (e2e)', () => {
       .post(`/salas/${roomId}/problemas`, { titulo: 'Outro problema' })
       .expect(201);
     secondProblemId = (second.body as { id: string }).id;
+    const secondRoomProblem = await api(app, tutor)
+      .post(`/salas/${secondRoomId}/problemas`, { titulo: 'Problema em outra sala' })
+      .expect(201);
+    secondRoomProblemId = (secondRoomProblem.body as { id: string }).id;
   });
 
   it('stores, lists, and downloads PDFs for members of the problem room', async () => {
@@ -141,9 +157,15 @@ describe('Problem attachments (e2e)', () => {
     const attachment = (await upload(tutor, pdf()).expect(201)).body as AttachmentBody;
 
     await api(app, outsider).get(attachmentsPath()).expect(403);
+    await upload(outsider, pdf()).expect(403);
+    await api(app, outsider).get(`${attachmentsPath()}/${attachment.id}/arquivo`).expect(403);
+    await api(app, outsider).delete(`${attachmentsPath()}/${attachment.id}`).expect(403);
     await api(app, otherStudent).get(attachmentsPath(roomId, secondProblemId)).expect(200, []);
     await api(app, student)
       .get(`${attachmentsPath(roomId, secondProblemId)}/${attachment.id}/arquivo`)
+      .expect(404);
+    await api(app, student)
+      .get(`${attachmentsPath(roomId, secondRoomProblemId)}/${attachment.id}/arquivo`)
       .expect(404);
     await api(app, otherStudent)
       .get(attachmentsPath('00000000-0000-4000-8000-000000000001', problemId))
@@ -151,6 +173,10 @@ describe('Problem attachments (e2e)', () => {
     await api(app, otherStudent).get(`${attachmentsPath()}/${attachment.id}/arquivo`).expect(200);
     await api(app, otherStudent).get(attachmentsPath()).expect(200);
     await api(app, otherStudent).delete(`${attachmentsPath()}/${attachment.id}`).expect(403);
+
+    await dataSource.query('UPDATE rooms SET deleted_at = now() WHERE id = $1;', [roomId]);
+    await api(app, student).get(attachmentsPath()).expect(404);
+    await upload(tutor, pdf()).expect(404);
   });
 
   it('lets a student remove their own attachment and co-tutors manage any attachment', async () => {
