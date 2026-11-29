@@ -7,6 +7,7 @@ import { formatGrade } from '@/utils/formatGrade';
 import { EvaluationComponentGrades } from './EvaluationComponentGrades';
 import { FeedbackCard } from './FeedbackCard';
 import { FeedbackEmptyState } from './FeedbackEmptyState';
+import { GradeChangeNotice } from './GradeChangeNotice';
 import { GeneralFeedbackSection } from './ProblemFeedbackSections';
 import { useProblemFeedbacks } from './useProblemFeedbacks';
 import type { ReceivedProblemFeedbacksResponse, ReceivedSessionFeedback } from '@/types/feedback';
@@ -19,6 +20,7 @@ function SessionItem({ item }: { item: ReceivedSessionFeedback }) {
         <span className="text-xs font-semibold text-muted uppercase tracking-wider">
           {item.rotulo}
         </span>
+        <GradeChangeNotice alteracao={item.alteracaoNota} />
         <EvaluationComponentGrades avaliacoes={item.avaliacoes} />
       </div>
     );
@@ -43,7 +45,9 @@ function SessionItem({ item }: { item: ReceivedSessionFeedback }) {
       nota={item.feedback.nota}
       tag={item.rotulo}
       avaliacoes={item.feedback.avaliacoes}
-    />
+    >
+      <GradeChangeNotice alteracao={item.alteracaoNota ?? item.feedback.alteracaoNota} />
+    </FeedbackCard>
   );
 }
 

@@ -8,6 +8,7 @@ import type { ReceivedFeedbackResponse, ReceivedSessionFeedback } from '@/types/
 import type { SessionGeneralEvaluation } from '@/types/session';
 import { FeedbackCard } from './FeedbackCard';
 import { FeedbackEmptyState } from './FeedbackEmptyState';
+import { GradeChangeNotice } from './GradeChangeNotice';
 import { EvaluationComponentGrades } from './EvaluationComponentGrades';
 import { useProblemFeedbacks } from './useProblemFeedbacks';
 import { useSessionFeedback } from './useSessionFeedback';
@@ -35,7 +36,9 @@ function IndividualFeedbackSection({ feedback, sessionGrades }: IndividualFeedba
           novo={feedback.novo}
           nota={feedback.nota}
           avaliacoes={feedback.avaliacoes}
-        />
+        >
+          <GradeChangeNotice alteracao={feedback.alteracaoNota ?? sessionGrades?.alteracaoNota} />
+        </FeedbackCard>
       </section>
     );
   }
@@ -47,6 +50,7 @@ function IndividualFeedbackSection({ feedback, sessionGrades }: IndividualFeedba
           INDIVIDUAL
         </h2>
         <div className="flex flex-col gap-2 rounded-2xl border border-border-subtle bg-elevated p-5 shadow-sm">
+          <GradeChangeNotice alteracao={sessionGrades.alteracaoNota} />
           <EvaluationComponentGrades avaliacoes={sessionGrades.avaliacoes} />
         </div>
       </section>

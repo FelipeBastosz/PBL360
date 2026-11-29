@@ -67,6 +67,12 @@ export interface ReceivedSessionComponents {
   pares: ReceivedComponentGrade | null;
 }
 
+// Only the most recent grade change is exposed by the API, never the full history.
+export interface ReceivedGradeChange {
+  justificativa: string | null;
+  alteradaEm: string;
+}
+
 export interface ReceivedFeedbackResponse {
   id: string;
   autor: FeedbackAuthor;
@@ -75,6 +81,7 @@ export interface ReceivedFeedbackResponse {
   editadoEm: string | null;
   novo: boolean;
   nota: number | null;
+  alteracaoNota?: ReceivedGradeChange | null;
   avaliacoes?: ReceivedSessionComponents;
 }
 
@@ -84,6 +91,7 @@ export interface ReceivedSessionFeedback {
   data: string;
   feedback: ReceivedFeedbackResponse | null;
   nota?: number | null;
+  alteracaoNota?: ReceivedGradeChange | null;
   avaliacoes?: ReceivedSessionComponents;
 }
 

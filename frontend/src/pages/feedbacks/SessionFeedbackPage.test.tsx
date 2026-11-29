@@ -1,13 +1,16 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/services/apiError';
 import { feedbackService } from '@/services/feedback.service';
+import type { ReceivedFeedbackResponse } from '@/types/feedback';
 import { sessionService } from '@/services/session.service';
 import SessionFeedbackPage from './SessionFeedbackPage';
 
 vi.mock('@/services/feedback.service', () => ({
   feedbackService: {
     getMySessionFeedback: vi.fn(),
+    getMyProblemFeedbacks: vi.fn(),
   },
 }));
 
@@ -137,5 +140,116 @@ describe('SessionFeedbackPage', () => {
     expect(screen.getByText('Individual feedback content.')).toBeInTheDocument();
     expect(screen.getByText(/editado em 12\/04\/2026/i)).toBeInTheDocument();
     expect(screen.getByTestId('feedback-nota')).toHaveTextContent('Nota 9,0');
+  });
+
+  describe('grade change justification', () => {
+    const feedback = (
+      change: Partial<ReceivedFeedbackResponse> = {},
+    ): ReceivedFeedbackResponse => ({
+      id: 'fb-1',
+      autor: { id: 'prof-1', nome: 'Prof. Carlos' },
+      texto: 'Reforçar a leitura prévia.',
+      criadoEm: '2026-11-04T10:00:00Z',
+      editadoEm: null,
+      novo: false,
+      nota: 6.2,
+      alteracaoNota: null,
+      ...change,
+    });
+    const changed = (justificativa: string | null) =>
+      feedback({ alteracaoNota: { justificativa, alteradaEm: '2026-11-27T15:30:00.000Z' } });
+
+    it('shows no change notice when the grade was never changed', async () => {
+      vi.mocked(feedbackService.getMySessionFeedback).mockResolvedValueOnce(feedback());
+
+      renderPage();
+
+      expect(await screen.findByText('Nota 6,2')).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Alteração da nota' })).not.toBeInTheDocument();
+    });
+
+    it('shows the justification and the date next to the changed grade', async () => {
+      vi.mocked(feedbackService.getMySessionFeedback).mockResolvedValueOnce(
+        changed('Participação revisada após a sessão.'),
+      );
+
+      renderPage();
+
+      const notice = await screen.findByRole('region', { name: 'Alteração da nota' });
+      expect(notice).toHaveTextContent('Nota alterada pelo professor em 27/11/2026');
+      expect(notice).toHaveTextContent('Justificativa: Participação revisada após a sessão.');
+    });
+
+    it('distinguishes a change without justification from a loading error', async () => {
+      vi.mocked(feedbackService.getMySessionFeedback).mockResolvedValueOnce(changed(null));
+
+      renderPage();
+
+      expect(
+        await screen.findByText('O professor não registrou justificativa para esta alteração.'),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('shows the loading error instead of a missing justification when the request fails', async () => {
+      vi.mocked(feedbackService.getMySessionFeedback).mockRejectedValueOnce(
+        new ApiError(500, ['Não foi possível carregar o feedback.']),
+      );
+
+      renderPage();
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Não foi possível carregar o feedback.',
+      );
+      expect(screen.queryByRole('region', { name: 'Alteração da nota' })).not.toBeInTheDocument();
+    });
+
+    it('shows the justification of a grade that has components but no written feedback', async () => {
+      vi.mocked(feedbackService.getMySessionFeedback).mockResolvedValueOnce(null);
+      vi.mocked(feedbackService.getMyProblemFeedbacks).mockResolvedValueOnce({
+        notaFinal: 8,
+        geral: null,
+        sessoes: [
+          {
+            sessaoId: 'sess-1',
+            rotulo: 'Sessão 1',
+            data: '01-11-2026',
+            feedback: null,
+            nota: 8,
+            alteracaoNota: {
+              justificativa: 'Ajuste da nota de pares.',
+              alteradaEm: '2026-11-27T15:30:00.000Z',
+            },
+            avaliacoes: {
+              modalidade: 'PARES',
+              autoavaliacao: null,
+              pares: { nota: 8, situacao: 'AVALIADA', origem: 'FORMULARIO' },
+            },
+          },
+        ],
+      });
+
+      renderPage();
+
+      expect(await screen.findByRole('region', { name: 'Alteração da nota' })).toHaveTextContent(
+        'Justificativa: Ajuste da nota de pares.',
+      );
+    });
+
+    it('shows the latest justification after the page is reloaded', async () => {
+      vi.mocked(feedbackService.getMySessionFeedback)
+        .mockResolvedValueOnce(changed('Primeira revisão da nota.'))
+        .mockResolvedValueOnce(changed('Segunda revisão da nota.'));
+
+      const { unmount } = renderPage();
+      expect(await screen.findByText(/Primeira revisão da nota\./)).toBeInTheDocument();
+      unmount();
+
+      renderPage();
+
+      expect(await screen.findByText(/Segunda revisão da nota\./)).toBeInTheDocument();
+      expect(screen.queryByText(/Primeira revisão da nota\./)).not.toBeInTheDocument();
+      expect(feedbackService.getMySessionFeedback).toHaveBeenCalledTimes(2);
+    });
   });
 });

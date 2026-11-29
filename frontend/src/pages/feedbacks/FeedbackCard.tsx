@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { formatDayShortMonth, formatDate } from '@/utils/date';
 import { formatGrade } from '@/utils/formatGrade';
@@ -15,6 +16,7 @@ export type FeedbackCardProps = {
   nota?: number | null;
   tag?: string;
   avaliacoes?: ReceivedSessionComponents;
+  children?: ReactNode;
 };
 
 type FeedbackCardHeaderProps = {
@@ -70,10 +72,13 @@ export function FeedbackCard({
   nota,
   tag,
   avaliacoes,
+  children,
 }: FeedbackCardProps) {
   return (
     <article className="flex flex-col gap-3 rounded-2xl border border-border-subtle bg-elevated p-5 shadow-sm">
       <FeedbackCardHeader autor={autor} criadoEm={criadoEm} tag={tag} nota={nota} novo={novo} />
+
+      {children}
 
       <EvaluationComponentGrades avaliacoes={avaliacoes} />
 
