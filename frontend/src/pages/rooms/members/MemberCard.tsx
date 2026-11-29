@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { InformationCircleIcon } from '@heroicons/react/20/solid';
 import { INTERACTIVE_CARD_CLASS } from '@/components/ui/cardStyles';
 import { cn } from '@/utils/cn';
 import { firstName } from '@/utils/members';
@@ -8,17 +9,32 @@ type MemberCardProps = {
   name: string;
   photoUserId?: string;
   badge?: string;
+  // Signals that the card opens more details (student data and evolution).
+  showDetailsHint?: boolean;
   onSelect: () => void;
 };
 
-export function MemberCard({ name, photoUserId, badge, onSelect }: MemberCardProps) {
+export function MemberCard({
+  name,
+  photoUserId,
+  badge,
+  showDetailsHint = false,
+  onSelect,
+}: MemberCardProps) {
   return (
     <button
       type="button"
       onClick={onSelect}
       aria-label={`Ver detalhes de ${name}`}
-      className={cn(INTERACTIVE_CARD_CLASS, 'items-center gap-2 px-2 py-4 text-center')}
+      className={cn(INTERACTIVE_CARD_CLASS, 'relative items-center gap-2 px-2 py-4 text-center')}
     >
+      {showDetailsHint && (
+        <InformationCircleIcon
+          aria-hidden
+          data-testid="member-details-hint"
+          className="absolute top-2 right-2 size-5 text-muted/60 transition-colors duration-200 group-hover:text-brand-accent"
+        />
+      )}
       <MemberAvatar name={name} photoUserId={photoUserId} className="size-14 text-xl" />
       <span className="w-full truncate font-semibold text-brand-accent">{firstName(name)}</span>
       {badge && (
