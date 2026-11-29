@@ -1,0 +1,106 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  DEFAULT_PREFERENCES_CONTEXT,
+  PreferencesContext,
+  type PreferencesContextValue,
+} from '@/contexts/preferencesContext';
+import { applyPreferencesToDom, resetPreferencesDom } from '@/utils/themeDom';
+import { AppearanceModal } from './AppearanceModal';
+
+function renderModal(
+  props: { isOpen?: boolean; onClose?: () => void } = {},
+  contextOverrides: Partial<PreferencesContextValue> = {},
+) {
+  const onClose = props.onClose ?? vi.fn();
+  const value: PreferencesContextValue = {
+    ...DEFAULT_PREFERENCES_CONTEXT,
+    setTheme: vi.fn().mockResolvedValue(true),
+    setColor: vi.fn().mockResolvedValue(true),
+    resetColor: vi.fn().mockResolvedValue(true),
+    clearError: vi.fn(),
+    ...contextOverrides,
+  };
+
+  const result = render(
+    <PreferencesContext.Provider value={value}>
+      <AppearanceModal isOpen={props.isOpen ?? true} onClose={onClose} />
+    </PreferencesContext.Provider>,
+  );
+
+  return { ...result, onClose, value };
+}
+
+afterEach(() => {
+  resetPreferencesDom();
+  vi.restoreAllMocks();
+});
+
+describe('AppearanceModal', () => {
+  it('focuses the dialog on open and clears errors on open and close', () => {
+    const { rerender, value } = renderModal();
+
+    expect(screen.getByRole('dialog')).toHaveFocus();
+    expect(value.clearError).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <PreferencesContext.Provider value={value}>
+        <AppearanceModal isOpen={false} onClose={vi.fn()} />
+      </PreferencesContext.Provider>,
+    );
+
+    expect(value.clearError).toHaveBeenCalledTimes(2);
+  });
+
+  it('closes on Escape key and on backdrop click', async () => {
+    const user = userEvent.setup();
+    const { onClose } = renderModal();
+
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    const dialog = screen.getByRole('dialog');
+    const backdrop = dialog.querySelector('button[aria-hidden="true"]');
+    expect(backdrop).not.toBeNull();
+    fireEvent.click(backdrop!);
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('reverts DOM preview to persisted preferences if closed mid-drag', () => {
+    applyPreferencesToDom({ tema: 'CLARO', cor: '#166534' });
+    const { rerender, value } = renderModal(
+      { isOpen: true },
+      { preferences: { tema: 'CLARO', cor: '#166534' } },
+    );
+
+    const spectrum = screen.getByRole('slider', { name: 'Saturação e brilho' });
+    vi.spyOn(spectrum, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 100,
+      bottom: 100,
+      width: 100,
+      height: 100,
+      toJSON: () => ({}),
+    });
+
+    fireEvent.pointerDown(spectrum, { clientX: 100, clientY: 0, pointerId: 1 });
+    expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).not.toBe(
+      '#166534',
+    );
+
+    // Close modal before pointerUp (e.g. pressing Escape mid-drag)
+    rerender(
+      <PreferencesContext.Provider value={value}>
+        <AppearanceModal isOpen={false} onClose={vi.fn()} />
+      </PreferencesContext.Provider>,
+    );
+
+    expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).toBe(
+      '#166534',
+    );
+  });
+});

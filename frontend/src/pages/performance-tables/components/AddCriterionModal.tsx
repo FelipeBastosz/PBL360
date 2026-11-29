@@ -62,7 +62,7 @@ function ModalActions({ onClose }: { onClose: () => void }) {
       </button>
       <button
         type="submit"
-        className="rounded-full bg-brand-primary px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-primary-hover"
+        className="rounded-full border border-brand-primary-border bg-brand-primary px-5 py-2 text-xs font-bold text-brand-on-primary shadow-sm hover:bg-brand-primary-hover"
       >
         Adicionar
       </button>

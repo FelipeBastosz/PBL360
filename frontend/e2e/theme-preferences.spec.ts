@@ -203,6 +203,10 @@ async function setupStatefulApi(
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   );
 
+  await page.route('**/api/salas/sala-1/conversas**', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+  );
+
   await page.route('**/api/tabelas-desempenho**', (route) =>
     route.fulfill({
       status: 200,

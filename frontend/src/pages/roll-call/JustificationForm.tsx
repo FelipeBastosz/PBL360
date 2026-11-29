@@ -78,7 +78,7 @@ export function JustificationForm({ initialValue, onCancel, onConfirm }: Justifi
         </Button>
         <button
           type="submit"
-          className="flex h-12 flex-1 items-center justify-center rounded-xl bg-brand-primary px-4 text-base font-semibold text-white shadow-sm transition-[background-color,scale] duration-200 hover:bg-brand-primary-hover active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-brand-accent"
+          className="flex h-12 flex-1 items-center justify-center rounded-xl border border-brand-primary-border bg-brand-primary px-4 text-base font-semibold text-brand-on-primary shadow-sm transition-[background-color,scale] duration-200 hover:bg-brand-primary-hover active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-brand-accent"
         >
           Justificar falta
         </button>

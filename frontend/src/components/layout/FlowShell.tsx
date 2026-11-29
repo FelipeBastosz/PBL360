@@ -29,13 +29,15 @@ export function FlowShell({
             <Link
               to={backTo}
               aria-label={backLabel}
-              className="-ml-1 shrink-0 rounded-full p-2 transition-[background-color,scale] duration-200 hover:bg-white/10 active:scale-90 focus-visible:outline-2 focus-visible:outline-white"
+              className="-ml-1 shrink-0 rounded-full p-2 transition-[background-color,scale] duration-200 hover:bg-brand-on-primary/10 active:scale-90 focus-visible:outline-2 focus-visible:outline-brand-on-primary"
             >
               <ChevronLeftIcon className="size-6" aria-hidden />
             </Link>
             <div className="flex min-w-0 flex-col animate-slide-down">
               <h1 className="truncate text-base font-semibold leading-tight sm:text-lg">{title}</h1>
-              {subtitle && <span className="truncate text-xs text-white/70">{subtitle}</span>}
+              {subtitle && (
+                <span className="truncate text-xs text-brand-on-primary/70">{subtitle}</span>
+              )}
             </div>
           </div>
           {trailing && <div className="shrink-0 animate-pop-in">{trailing}</div>}

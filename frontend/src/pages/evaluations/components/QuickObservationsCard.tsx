@@ -33,7 +33,7 @@ function ActiveTagRow({
         >
           −
         </button>
-        <span className="flex size-5 items-center justify-center rounded-full bg-brand-primary text-[11px] font-bold text-white">
+        <span className="flex size-5 items-center justify-center rounded-full border border-brand-primary-border bg-brand-primary text-[11px] font-bold text-brand-on-primary">
           {count}
         </span>
         <button

@@ -63,7 +63,7 @@ function EvaluationActionButton({
       <button
         type="button"
         disabled
-        className="w-24 shrink-0 cursor-not-allowed rounded-[10px] bg-brand-primary/40 py-2 text-center text-sm font-semibold text-white"
+        className="w-24 shrink-0 cursor-not-allowed rounded-[10px] bg-brand-primary/40 py-2 text-center text-sm font-semibold text-brand-on-primary"
       >
         Avaliar
       </button>
@@ -76,7 +76,7 @@ function EvaluationActionButton({
       className={`w-24 shrink-0 rounded-[10px] py-2 text-center text-sm font-semibold transition ${
         isEnviada
           ? 'border border-brand-accent bg-elevated text-brand-accent hover:bg-brand-soft'
-          : 'bg-brand-primary text-white hover:bg-brand-primary-hover'
+          : 'border border-brand-primary-border bg-brand-primary text-brand-on-primary hover:bg-brand-primary-hover'
       }`}
     >
       {isEnviada ? 'Editar' : isRascunho ? 'Continuar' : 'Avaliar'}
@@ -97,7 +97,7 @@ export function StudentEvaluationCard({ student, evaluationUrl, disabled }: Stud
             nome: student.nome,
             possuiFoto: true,
           }}
-          className="size-11 bg-brand-primary-hover text-white"
+          className="size-11 bg-brand-primary-hover text-brand-on-primary"
         />
 
         <div className="flex min-w-0 flex-col">

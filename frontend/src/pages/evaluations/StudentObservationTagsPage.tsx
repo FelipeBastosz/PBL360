@@ -32,7 +32,7 @@ function TagRowActions({
         >
           −
         </button>
-        <span className="rounded-full bg-brand-primary px-3 py-1 text-xs font-bold text-white shadow-xs">
+        <span className="rounded-full border border-brand-primary-border bg-brand-primary px-3 py-1 text-xs font-bold text-brand-on-primary shadow-xs">
           {count} marcações
         </span>
         <button
@@ -126,7 +126,7 @@ function CreateTagSection({ onCreate }: { onCreate: (nome: string) => void }) {
       />
       <button
         type="submit"
-        className="rounded-xl bg-brand-primary px-4 text-xs font-bold text-white hover:bg-brand-primary-hover"
+        className="rounded-xl border border-brand-primary-border bg-brand-primary px-4 text-xs font-bold text-brand-on-primary hover:bg-brand-primary-hover"
       >
         Salvar
       </button>
@@ -236,7 +236,7 @@ export function StudentObservationTagsPage() {
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="mt-4 w-full rounded-2xl bg-brand-primary py-3.5 text-base font-bold text-white shadow-lg hover:bg-brand-primary-hover"
+              className="mt-4 w-full rounded-2xl border border-brand-primary-border bg-brand-primary py-3.5 text-base font-bold text-brand-on-primary shadow-lg hover:bg-brand-primary-hover"
             >
               Concluir
             </button>

@@ -33,7 +33,7 @@ function TagFormFields({
         <button
           type="submit"
           disabled={!nome.trim()}
-          className="h-11 rounded-xl bg-brand-primary px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-primary-hover active:scale-95 disabled:opacity-50"
+          className="h-11 rounded-xl border border-brand-primary-border bg-brand-primary px-5 text-sm font-semibold text-brand-on-primary shadow-sm transition hover:bg-brand-primary-hover active:scale-95 disabled:opacity-50"
         >
           Salvar
         </button>

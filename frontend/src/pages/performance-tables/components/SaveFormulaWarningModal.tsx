@@ -62,7 +62,7 @@ export function SaveFormulaWarningModal({ isOpen, isLoading, onConfirm, onCancel
               type="button"
               isLoading={isLoading}
               onClick={onConfirm}
-              className="bg-brand-primary hover:bg-brand-primary-hover text-white border-transparent"
+              className="bg-brand-primary hover:bg-brand-primary-hover text-brand-on-primary border-brand-primary-border"
             >
               Confirmar e salvar
             </Button>

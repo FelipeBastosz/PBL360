@@ -15,8 +15,7 @@ export function HorizontalLogo({ className }: BrandLogoHorizontalProps) {
   return (
     <div className={cn('flex items-center gap-2.5', className)}>
       <svg viewBox={LOGO_VIEW_BOX} className="size-9 shrink-0" aria-hidden="true">
-        {/* Círculo de fundo branco */}
-        <path d={LOGO_DISC_PATH} className="fill-white" />
+        <path d={LOGO_DISC_PATH} className="fill-brand-on-primary" />
 
         {LOGO_FIGURE_PATHS.map((path, index) => (
           <path
@@ -31,7 +30,7 @@ export function HorizontalLogo({ className }: BrandLogoHorizontalProps) {
 
       <svg
         viewBox={WORDMARK_VIEW_BOX}
-        className="h-5 w-auto fill-white shrink-0"
+        className="h-5 w-auto fill-brand-on-primary shrink-0"
         role="img"
         aria-label="PBL360"
       >

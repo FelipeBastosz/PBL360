@@ -18,7 +18,7 @@ export function WaitingCenter({ title, subtitle }: { title: string; subtitle?: s
 export function EvaluatedCenter({ student }: { student: PokerStudent }) {
   return (
     <div className="flex w-full flex-col overflow-hidden rounded-[14px] border border-border-subtle bg-elevated shadow-[0_14px_28px_-14px_var(--color-brand-shadow)] animate-pop-in">
-      <div className="h-1 bg-brand-primary" />
+      <div className="h-1 bg-brand-stripe" />
       <div className="flex flex-col items-center gap-1.5 px-2 py-3">
         <StudentAvatar
           student={student}

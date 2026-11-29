@@ -1,4 +1,11 @@
-import { type ComponentType, type KeyboardEvent, type SVGProps, useCallback, useRef } from 'react';
+import {
+  type ComponentType,
+  type KeyboardEvent,
+  type SVGProps,
+  useCallback,
+  useEffect,
+  useRef,
+} from 'react';
 import { ArrowPathIcon, MoonIcon, SunIcon } from '@heroicons/react/24/outline';
 import { Alert } from '@/components/ui/Alert';
 import { Spinner } from '@/components/ui/Spinner';
@@ -143,17 +150,61 @@ function ResetColorButton({ disabled, onClick }: { disabled: boolean; onClick: (
   );
 }
 
+function useColorPreviewSync(preferences: { tema: ThemePreference; cor: string }) {
+  const isPreviewingRef = useRef(false);
+  const preferencesRef = useRef(preferences);
+
+  useEffect(() => {
+    preferencesRef.current = preferences;
+  }, [preferences]);
+
+  useEffect(() => {
+    return () => {
+      if (isPreviewingRef.current) {
+        isPreviewingRef.current = false;
+        applyPreferencesToDom(preferencesRef.current);
+      }
+    };
+  }, []);
+
+  const previewColor = useCallback((hex: string) => {
+    isPreviewingRef.current = true;
+    applyPreferencesToDom({ tema: preferencesRef.current.tema, cor: hex });
+  }, []);
+
+  const cancelPreview = useCallback(() => {
+    if (!isPreviewingRef.current) return;
+    isPreviewingRef.current = false;
+    applyPreferencesToDom(preferencesRef.current);
+  }, []);
+
+  const clearPreviewFlag = useCallback(() => {
+    isPreviewingRef.current = false;
+  }, []);
+
+  return { previewColor, cancelPreview, clearPreviewFlag };
+}
+
 export function AppearanceSection({ showHeader = true }: { showHeader?: boolean }) {
   const { preferences, isSaving, errorMessage, setTheme, setColor, resetColor } =
     useUserPreferences();
+  const { previewColor, cancelPreview, clearPreviewFlag } = useColorPreviewSync(preferences);
   const isDefaultColor = preferences.cor === DEFAULT_SYSTEM_COLOR;
 
-  const handlePreviewColor = useCallback(
-    (hex: string) => {
-      applyPreferencesToDom({ tema: preferences.tema, cor: hex });
-    },
-    [preferences.tema],
-  );
+  const handleSelectTheme = (next: ThemePreference) => {
+    clearPreviewFlag();
+    void setTheme(next);
+  };
+
+  const handleCommitColor = (hex: string) => {
+    clearPreviewFlag();
+    void setColor(hex);
+  };
+
+  const handleResetColor = () => {
+    clearPreviewFlag();
+    void resetColor();
+  };
 
   return (
     <section
@@ -162,14 +213,15 @@ export function AppearanceSection({ showHeader = true }: { showHeader?: boolean 
       className={cn(showHeader && 'mt-4 border-t border-border-subtle px-3 pt-4 pb-3')}
     >
       {showHeader && <AppearanceHeader isSaving={isSaving} />}
-      <ThemeSelector theme={preferences.tema} onSelect={(next) => void setTheme(next)} />
+      <ThemeSelector theme={preferences.tema} onSelect={handleSelectTheme} />
       <ColorPicker
         selectedHex={preferences.cor}
-        onPreview={handlePreviewColor}
-        onCommit={(hex) => void setColor(hex)}
+        onPreview={previewColor}
+        onCommit={handleCommitColor}
+        onCancelPreview={cancelPreview}
       />
-      <ColorSwatchGrid selectedHex={preferences.cor} onSelect={(hex) => void setColor(hex)} />
-      <ResetColorButton disabled={isDefaultColor} onClick={() => void resetColor()} />
+      <ColorSwatchGrid selectedHex={preferences.cor} onSelect={handleCommitColor} />
+      <ResetColorButton disabled={isDefaultColor} onClick={handleResetColor} />
       {errorMessage && (
         <Alert tone="error" className="mt-3 py-2 text-xs">
           {errorMessage}

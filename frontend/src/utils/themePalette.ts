@@ -1,6 +1,7 @@
 import type { SystemColorPreset, ThemePreference, UserPreferences } from '@/types/preferences';
 import {
   clamp,
+  getBestContrastColor,
   getContrastRatio,
   hexToRgb,
   hslToRgb,
@@ -94,14 +95,17 @@ export function getColorDisplayName(hex: string): string {
   return getSystemColorPreset(normalized)?.name ?? normalized;
 }
 
+const LIGHT_PRIMARY_BORDER_THRESHOLD = 1.8;
+const DARK_PRIMARY_BORDER_THRESHOLD = 1.5;
+
 function isNeutralColor(hex: string): boolean {
   return rgbToHsl(hexToRgb(hex)).s < 0.12;
 }
 
-function ensureLightModeAccent(baseHex: string): string {
+function ensureMinLightContrast(baseHex: string, minRatio: number): string {
   let candidate = baseHex;
-  for (let step = 1; step <= 10; step += 1) {
-    if (getContrastRatio(candidate, LIGHT_SURFACE_HEX) >= 4.5) return candidate;
+  for (let step = 1; step <= 12; step += 1) {
+    if (getContrastRatio(candidate, LIGHT_SURFACE_HEX) >= minRatio) return candidate;
     candidate = mixHex(baseHex, '#000000', step * 0.08);
   }
   return candidate;
@@ -120,76 +124,118 @@ function deriveDarkModeAccent(baseHex: string): string {
   return candidate;
 }
 
-function resolveOnPrimary(primaryHex: string): string {
-  return getContrastRatio(primaryHex, '#FFFFFF') >= 4.5 ? '#FFFFFF' : '#0F172A';
+function buildLightScale(baseHex: string, tintBase: string, primaryHover: string): BrandScale {
+  return {
+    50: mixHex(tintBase, '#FFFFFF', 0.92),
+    100: mixHex(tintBase, '#FFFFFF', 0.84),
+    200: mixHex(tintBase, '#FFFFFF', 0.7),
+    300: mixHex(tintBase, '#FFFFFF', 0.48),
+    400: mixHex(tintBase, '#FFFFFF', 0.3),
+    500: mixHex(tintBase, '#FFFFFF', 0.16),
+    600: mixHex(tintBase, '#FFFFFF', 0.08),
+    700: primaryHover,
+    800: mixHex(baseHex, '#000000', 0.2),
+    900: baseHex,
+    950: mixHex(baseHex, '#000000', 0.4),
+  };
 }
 
 function deriveLightTokens(baseHex: string): DerivedBrandTokens {
   const hsl = rgbToHsl(hexToRgb(baseHex));
+  const isLightPrimary =
+    getContrastRatio(baseHex, LIGHT_SURFACE_HEX) < LIGHT_PRIMARY_BORDER_THRESHOLD;
   const primaryHover =
     hsl.l < 0.28 ? mixHex(baseHex, '#FFFFFF', 0.14) : mixHex(baseHex, '#000000', 0.14);
-  const accent = ensureLightModeAccent(baseHex);
-  const soft = mixHex(baseHex, '#FFFFFF', 0.92);
-  const softHover = mixHex(baseHex, '#FFFFFF', 0.85);
-  const border = mixHex(baseHex, '#FFFFFF', 0.72);
+  const accent = ensureMinLightContrast(baseHex, 4.5);
+  const stripe = ensureMinLightContrast(baseHex, 3.0);
+  const tintBase = isLightPrimary ? accent : baseHex;
+  const soft = mixHex(tintBase, '#FFFFFF', 0.92);
+  const softHover = mixHex(tintBase, '#FFFFFF', 0.85);
+  const border = mixHex(tintBase, '#FFFFFF', 0.72);
 
   return {
-    scale: {
-      50: soft,
-      100: mixHex(baseHex, '#FFFFFF', 0.84),
-      200: mixHex(baseHex, '#FFFFFF', 0.7),
-      300: mixHex(baseHex, '#FFFFFF', 0.48),
-      400: mixHex(baseHex, '#FFFFFF', 0.3),
-      500: mixHex(baseHex, '#FFFFFF', 0.16),
-      600: mixHex(baseHex, '#FFFFFF', 0.08),
-      700: primaryHover,
-      800: mixHex(baseHex, '#000000', 0.2),
-      900: baseHex,
-      950: mixHex(baseHex, '#000000', 0.4),
-    },
+    scale: buildLightScale(baseHex, tintBase, primaryHover),
     primary: baseHex,
     primaryHover,
-    primaryBorder: 'transparent',
-    onPrimary: resolveOnPrimary(baseHex),
+    primaryBorder: isLightPrimary ? mixHex(accent, LIGHT_SURFACE_HEX, 0.62) : 'transparent',
+    onPrimary: getBestContrastColor(baseHex),
     accent,
-    stripe: baseHex,
+    stripe,
     soft,
     softHover,
     border,
     ring: `rgb(${toRgbChannels(accent)} / 0.16)`,
-    shadow: `rgb(${toRgbChannels(baseHex)} / 0.45)`,
+    shadow: `rgb(${toRgbChannels(tintBase)} / ${isLightPrimary ? 0.22 : 0.45})`,
     themeColorMeta: baseHex,
   };
 }
 
+function resolveDarkPrimaryHover(
+  primary: string,
+  isDarkNeutral: boolean,
+  lightness: number,
+): string {
+  if (isDarkNeutral) return '#3F3F46';
+  return lightness > 0.72 ? mixHex(primary, '#000000', 0.14) : mixHex(primary, '#FFFFFF', 0.14);
+}
+
+function resolveDarkPrimaryBorder(primary: string, accent: string, neutral: boolean): string {
+  if (neutral) return '#52525B';
+  const opacity =
+    getContrastRatio(primary, DARK_ELEVATED_HEX) < DARK_PRIMARY_BORDER_THRESHOLD ? 0.5 : 0.32;
+  return `rgb(${toRgbChannels(accent)} / ${opacity})`;
+}
+
+type DarkScaleInputs = {
+  primary: string;
+  primaryHover: string;
+  accent: string;
+  soft: string;
+  softHover: string;
+  border: string;
+};
+
+function buildDarkScale({
+  primary,
+  primaryHover,
+  accent,
+  soft,
+  softHover,
+  border,
+}: DarkScaleInputs): BrandScale {
+  return {
+    50: soft,
+    100: softHover,
+    200: border,
+    300: mixHex(accent, '#9CA8BD', 0.35),
+    400: mixHex(accent, DARK_ELEVATED_HEX, 0.45),
+    500: mixHex(accent, DARK_ELEVATED_HEX, 0.3),
+    600: accent,
+    700: primaryHover,
+    800: mixHex(primary, '#000000', 0.22),
+    900: primary,
+    950: mixHex(primary, '#000000', 0.42),
+  };
+}
+
 function deriveDarkTokens(baseHex: string): DerivedBrandTokens {
+  const hsl = rgbToHsl(hexToRgb(baseHex));
   const neutral = isNeutralColor(baseHex);
+  const isDarkNeutral = neutral && hsl.l < 0.2;
   const accent = deriveDarkModeAccent(baseHex);
-  const primary = neutral ? '#27272A' : baseHex;
-  const primaryHover = neutral ? '#3F3F46' : mixHex(baseHex, '#FFFFFF', 0.14);
-  const primaryBorder = neutral ? '#52525B' : `rgb(${toRgbChannels(accent)} / 0.32)`;
+  const primary = isDarkNeutral ? '#27272A' : baseHex;
+  const primaryHover = resolveDarkPrimaryHover(primary, isDarkNeutral, hsl.l);
+  const primaryBorder = resolveDarkPrimaryBorder(primary, accent, neutral);
   const soft = neutral ? '#27272A' : mixHex(accent, DARK_ELEVATED_HEX, 0.84);
   const softHover = neutral ? '#32323A' : mixHex(accent, DARK_ELEVATED_HEX, 0.76);
   const border = neutral ? '#3F3F46' : mixHex(accent, DARK_ELEVATED_HEX, 0.66);
 
   return {
-    scale: {
-      50: soft,
-      100: softHover,
-      200: border,
-      300: mixHex(accent, '#9CA8BD', 0.35),
-      400: mixHex(accent, DARK_ELEVATED_HEX, 0.45),
-      500: mixHex(accent, DARK_ELEVATED_HEX, 0.3),
-      600: accent,
-      700: primaryHover,
-      800: mixHex(primary, '#000000', 0.22),
-      900: primary,
-      950: mixHex(primary, '#000000', 0.42),
-    },
+    scale: buildDarkScale({ primary, primaryHover, accent, soft, softHover, border }),
     primary,
     primaryHover,
     primaryBorder,
-    onPrimary: resolveOnPrimary(primary),
+    onPrimary: getBestContrastColor(primary),
     accent,
     stripe: accent,
     soft,

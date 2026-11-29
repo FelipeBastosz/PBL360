@@ -68,7 +68,7 @@ function OwnerBlockedBody({ roomName, onClose }: { roomName: string; onClose: ()
         <Button
           type="button"
           onClick={onClose}
-          className="w-full bg-brand-primary text-brand-on-primary hover:bg-brand-primary-hover"
+          className="w-full border border-brand-primary-border bg-brand-primary text-brand-on-primary hover:bg-brand-primary-hover"
         >
           Entendi
         </Button>

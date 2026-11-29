@@ -26,7 +26,7 @@ function ManageRoomCard({
 }) {
   return (
     <div className={CARD_CLASS}>
-      <div className="h-1 w-full bg-brand-primary" />
+      <div className="h-1 w-full bg-brand-stripe" />
       <div className="flex flex-col gap-3 p-4">
         <h3 className="line-clamp-2 text-base font-bold text-brand-accent">{room.nome}</h3>
         <div className="mt-1 flex items-center justify-between">

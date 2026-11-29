@@ -39,7 +39,7 @@ export function MyFormulasFabMenu({ onOpenCreateModal }: { onOpenCreateModal: ()
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
-          'flex size-14 items-center justify-center rounded-full bg-brand-primary text-white shadow-lg transition-transform',
+          'flex size-14 items-center justify-center rounded-full border border-brand-primary-border bg-brand-primary text-brand-on-primary shadow-lg transition-transform',
           isOpen ? 'rotate-45 bg-danger-solid' : '',
         )}
         aria-label="Ações de fórmula"

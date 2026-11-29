@@ -32,7 +32,7 @@ export function ProblemGradesActions({
           isLoading={isExportingPDF}
           disabled={isAnyExporting}
           onClick={() => onExport?.('PDF')}
-          className="h-12 w-full rounded-2xl bg-brand-primary font-semibold text-white shadow-md transition disabled:cursor-not-allowed disabled:opacity-60"
+          className="h-12 w-full rounded-2xl border border-brand-primary-border bg-brand-primary font-semibold text-brand-on-primary shadow-md transition disabled:cursor-not-allowed disabled:opacity-60"
         >
           Exportar em PDF
         </Button>
@@ -41,7 +41,7 @@ export function ProblemGradesActions({
           isLoading={isExportingExcel}
           disabled={isAnyExporting}
           onClick={() => onExport?.('XLSX')}
-          className="h-12 w-full rounded-2xl bg-brand-primary font-semibold text-white shadow-md transition disabled:cursor-not-allowed disabled:opacity-60"
+          className="h-12 w-full rounded-2xl border border-brand-primary-border bg-brand-primary font-semibold text-brand-on-primary shadow-md transition disabled:cursor-not-allowed disabled:opacity-60"
         >
           Exportar em Excel
         </Button>
