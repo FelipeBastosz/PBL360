@@ -21,6 +21,7 @@ import { SessionFormModal } from './components/SessionFormModal';
 import { SessionCard } from './components/SessionCard';
 import { ProblemSessionsHeader } from './components/ProblemSessionsHeader';
 import { ProblemAttachmentsSection } from './components/ProblemAttachmentsSection';
+import { ProblemDeliverySection } from './components/ProblemDeliverySection';
 import { ProblemTopActions } from './ProblemTopActions';
 
 function SessionsSearch({ query, setQuery }: { query: string; setQuery: (v: string) => void }) {
@@ -80,6 +81,7 @@ function ProblemSessionsMain({
       {error && <Alert tone="error">{error.message}</Alert>}
       <ProblemTopActions isProfessor={isProfessor} roomId={roomId} problemId={problemId} />
       <ProblemAttachmentsSection roomId={roomId} problemId={problemId} />
+      <ProblemDeliverySection roomId={roomId} problemId={problemId} isProfessor={isProfessor} />
       <SessionsSearch query={query} setQuery={setQuery} />
       {isLoading ? (
         <div className="mt-10 flex justify-center">
