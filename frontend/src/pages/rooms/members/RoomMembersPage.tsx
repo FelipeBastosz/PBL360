@@ -41,6 +41,7 @@ function StudentsSection({ members, query, canSeePhotoOf, onSelect }: MembersLis
             key={student.id}
             name={student.nome}
             photoUserId={photoUserId}
+            showDetailsHint
             onSelect={() => onSelect({ kind: 'student', student, photoUserId })}
           />
         );

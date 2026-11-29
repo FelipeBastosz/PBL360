@@ -100,6 +100,15 @@ describe('RoomMembersPage', () => {
     ).toBeTruthy();
   });
 
+  it('marks only the student cards with the details hint', async () => {
+    renderPage();
+
+    const studentsSection = await screen.findByRole('region', { name: 'Alunos' });
+    const tutorsSection = screen.getByRole('region', { name: 'Professores' });
+    expect(within(studentsSection).getAllByTestId('member-details-hint')).toHaveLength(2);
+    expect(within(tutorsSection).queryByTestId('member-details-hint')).not.toBeInTheDocument();
+  });
+
   it('shows the student details in a popup', async () => {
     const user = userEvent.setup();
     renderPage();
