@@ -38,6 +38,7 @@ describe('Session attachments (e2e)', () => {
   let dataSource: DataSource;
   let tutor: TestUser;
   let student: TestUser;
+  let colleague: TestUser;
   let stranger: TestUser;
   let roomId: string;
   let sessionId: string;
@@ -63,6 +64,11 @@ describe('Session attachments (e2e)', () => {
     return categoria === null ? req : req.field('categoria', categoria);
   };
 
+  const assignTableSecretary = (member: TestUser = student) =>
+    api(app, tutor)
+      .put(`/sessoes/${sessionId}/papeis/${member.id}`, { papel: 'SECRETARIO_MESA' })
+      .expect(200);
+
   beforeAll(async () => {
     const testApp = await createTestApp();
     app = testApp.app;
@@ -78,6 +84,7 @@ describe('Session attachments (e2e)', () => {
     await cleanDatabase(dataSource);
     tutor = await insertUser(app, dataSource, 'carlos@uefs.br');
     student = await insertUser(app, dataSource, '20240101@discente.uefs.br', UserType.STUDENT);
+    colleague = await insertUser(app, dataSource, '20240103@discente.uefs.br', UserType.STUDENT);
     stranger = await insertUser(app, dataSource, '20240102@discente.uefs.br', UserType.STUDENT);
     await dataSource.query("UPDATE users SET name = 'Ana Souza' WHERE id = $1;", [student.id]);
     const room = await api(app, tutor)
@@ -89,10 +96,10 @@ describe('Session attachments (e2e)', () => {
       .expect(201);
     roomId = (room.body as { id: string }).id;
     await insertDefaultPerformanceTable(dataSource, tutor.id);
-    await dataSource.query('INSERT INTO room_students (room_id, student_id) VALUES ($1, $2);', [
-      roomId,
-      student.id,
-    ]);
+    await dataSource.query(
+      'INSERT INTO room_students (room_id, student_id) VALUES ($1, $2), ($1, $3);',
+      [roomId, student.id, colleague.id],
+    );
     const problem = await api(app, tutor)
       .post(`/salas/${roomId}/problemas`, { titulo: 'Sistema de biblioteca' })
       .expect(201);
@@ -138,12 +145,15 @@ describe('Session attachments (e2e)', () => {
   });
 
   describe('uploading and listing', () => {
-    it('stores a PDF sent by an enrolled student and by the tutor with explicit categories, newest first', async () => {
+    it('stores and lists session attachments and a secretary table report, newest first', async () => {
       const fromStudent = (
         await upload(student, pdf(), 'Relatório Parcial.pdf', 'arquivo', 'ANEXO_SESSAO').expect(201)
       ).body as AttachmentBody;
-      const fromTutor = (
-        await upload(tutor, pdf(64), 'Roteiro.pdf', 'arquivo', 'RELATORIO_MESA').expect(201)
+      await assignTableSecretary();
+      const fromSecretary = (
+        await upload(student, pdf(64), 'Relatório Mesa.pdf', 'arquivo', 'RELATORIO_MESA').expect(
+          201,
+        )
       ).body as AttachmentBody;
 
       expect(fromStudent).toMatchObject({
@@ -153,17 +163,54 @@ describe('Session attachments (e2e)', () => {
         categoria: 'ANEXO_SESSAO',
         enviadoPor: { id: student.id, nome: 'Ana Souza' },
       });
-      expect(fromTutor).toMatchObject({
-        nomeArquivo: 'Roteiro.pdf',
+      expect(fromSecretary).toMatchObject({
+        nomeArquivo: 'Relatório Mesa.pdf',
         categoria: 'RELATORIO_MESA',
+        enviadoPor: { id: student.id },
       });
 
       const list = (await api(app, student).get(attachmentsPath()).expect(200))
         .body as AttachmentBody[];
       expect(list.map((item) => ({ nome: item.nomeArquivo, categoria: item.categoria }))).toEqual([
-        { nome: 'Roteiro.pdf', categoria: 'RELATORIO_MESA' },
+        { nome: 'Relatório Mesa.pdf', categoria: 'RELATORIO_MESA' },
         { nome: 'Relatório Parcial.pdf', categoria: 'ANEXO_SESSAO' },
       ]);
+      const colleagueList = (await api(app, colleague).get(attachmentsPath()).expect(200))
+        .body as AttachmentBody[];
+      expect(colleagueList.map((item) => item.id)).toContain(fromSecretary.id);
+    });
+
+    it('allows only the table secretary to upload one table report per session', async () => {
+      await upload(tutor, pdf(), 'Relatorio.pdf', 'arquivo', 'RELATORIO_MESA').expect(403);
+      await upload(colleague, pdf(), 'Relatorio.pdf', 'arquivo', 'RELATORIO_MESA').expect(403);
+      await assignTableSecretary();
+      await upload(student, pdf(), 'Relatorio.pdf', 'arquivo', 'RELATORIO_MESA').expect(201);
+      const duplicate = await upload(
+        student,
+        pdf(),
+        'Outro_Relatorio.pdf',
+        'arquivo',
+        'RELATORIO_MESA',
+      ).expect(409);
+      expect((duplicate.body as ErrorBody).message).toBe(
+        'Esta sessão já possui um relatório de mesa.',
+      );
+      await upload(student, pdf(), 'Anexo.pdf', 'arquivo', 'ANEXO_SESSAO').expect(201);
+    });
+
+    it('serializes concurrent table report uploads so only one is accepted', async () => {
+      await assignTableSecretary();
+      const responses = await Promise.all([
+        upload(student, pdf(), 'Relatorio_A.pdf', 'arquivo', 'RELATORIO_MESA'),
+        upload(student, pdf(64), 'Relatorio_B.pdf', 'arquivo', 'RELATORIO_MESA'),
+      ]);
+
+      expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
+      const list = (await api(app, tutor).get(attachmentsPath()).expect(200))
+        .body as AttachmentBody[];
+      expect(list.filter((attachment) => attachment.categoria === 'RELATORIO_MESA')).toHaveLength(
+        1,
+      );
     });
 
     it('does not infer category from the file name', async () => {
@@ -290,11 +337,14 @@ describe('Session attachments (e2e)', () => {
 
     it('downloads a RELATORIO_MESA attachment', async () => {
       const content = pdf(96);
+      await assignTableSecretary();
       const { id } = (
-        await upload(tutor, content, 'Relatório Mesa.pdf', 'arquivo', 'RELATORIO_MESA').expect(201)
+        await upload(student, content, 'Relatório Mesa.pdf', 'arquivo', 'RELATORIO_MESA').expect(
+          201,
+        )
       ).body as AttachmentBody;
 
-      const response = await api(app, student)
+      const response = await api(app, colleague)
         .get(`${attachmentsPath()}/${id}`)
         .buffer(true)
         .parse((res, done) => {
@@ -351,12 +401,17 @@ describe('Session attachments (e2e)', () => {
       await api(app, tutor).get(`${attachmentsPath()}/${id}`).expect(404);
     });
 
-    it('lets the tutor delete a RELATORIO_MESA attachment', async () => {
+    it('lets only the current table secretary delete a RELATORIO_MESA attachment', async () => {
+      await assignTableSecretary();
       const { id } = (
-        await upload(tutor, pdf(), 'Relatório Mesa.pdf', 'arquivo', 'RELATORIO_MESA').expect(201)
+        await upload(student, pdf(), 'Relatório Mesa.pdf', 'arquivo', 'RELATORIO_MESA').expect(201)
       ).body as AttachmentBody;
 
-      await api(app, tutor).delete(`${attachmentsPath()}/${id}`).expect(204);
+      await api(app, tutor).delete(`${attachmentsPath()}/${id}`).expect(403);
+      await api(app, colleague).delete(`${attachmentsPath()}/${id}`).expect(403);
+      await assignTableSecretary(colleague);
+      await api(app, student).delete(`${attachmentsPath()}/${id}`).expect(403);
+      await api(app, colleague).delete(`${attachmentsPath()}/${id}`).expect(204);
       await api(app, tutor).get(`${attachmentsPath()}/${id}`).expect(404);
     });
 

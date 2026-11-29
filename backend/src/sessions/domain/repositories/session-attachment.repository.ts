@@ -30,6 +30,11 @@ export interface SessionAttachmentFile {
   content: Buffer;
 }
 
+export interface SessionAttachmentDetails {
+  uploadedBy: string;
+  category: AttachmentCategory;
+}
+
 export interface SessionAttachmentRepository {
   create(attachment: SessionAttachment): Promise<SessionAttachmentSummary>;
   listBySession(sessionId: string): Promise<SessionAttachmentSummary[]>;
@@ -38,6 +43,6 @@ export interface SessionAttachmentRepository {
     problemId: string,
   ): Promise<ProblemTableReportSummary[]>;
   findFile(sessionId: string, attachmentId: string): Promise<SessionAttachmentFile | null>;
-  findUploader(sessionId: string, attachmentId: string): Promise<string | null>;
+  findDetails(sessionId: string, attachmentId: string): Promise<SessionAttachmentDetails | null>;
   delete(attachmentId: string): Promise<void>;
 }

@@ -109,6 +109,18 @@ describe('Problem table reports consolidated query (e2e)', () => {
     return res.body as AttachmentBody;
   };
 
+  const uploadTableReport = async (
+    secretary: TestUser,
+    sessionId: string,
+    fileName: string,
+    content: Buffer = pdf(),
+  ): Promise<AttachmentBody> => {
+    await api(app, ownerTutor)
+      .put(`/sessoes/${sessionId}/papeis/${secretary.id}`, { papel: 'SECRETARIO_MESA' })
+      .expect(200);
+    return uploadAttachment(secretary, sessionId, fileName, 'RELATORIO_MESA', content);
+  };
+
   const downloadBinary = (user: TestUser, path: string) =>
     api(app, user)
       .get(path)
@@ -176,6 +188,10 @@ describe('Problem table reports consolidated query (e2e)', () => {
       roomId,
       student.id,
     ]);
+    await dataSource.query('INSERT INTO room_students (room_id, student_id) VALUES ($1, $2);', [
+      otherRoomId,
+      outsiderStudent.id,
+    ]);
 
     const problem = await api(app, ownerTutor)
       .post(`/salas/${roomId}/problemas`, { titulo: 'Sistema de biblioteca' })
@@ -200,20 +216,8 @@ describe('Problem table reports consolidated query (e2e)', () => {
       const content1 = pdf(40, 1);
       const content2 = pdf(80, 2);
 
-      const report1 = await uploadAttachment(
-        student,
-        session1,
-        'Mesa_Abertura.pdf',
-        'RELATORIO_MESA',
-        content1,
-      );
-      const report2 = await uploadAttachment(
-        ownerTutor,
-        session2,
-        'Mesa_Fechamento.pdf',
-        'RELATORIO_MESA',
-        content2,
-      );
+      const report1 = await uploadTableReport(student, session1, 'Mesa_Abertura.pdf', content1);
+      const report2 = await uploadTableReport(student, session2, 'Mesa_Fechamento.pdf', content2);
 
       for (const member of [ownerTutor, coTutor, student]) {
         const res = await api(app, member).get(tableReportsPath()).expect(200);
@@ -235,7 +239,7 @@ describe('Problem table reports consolidated query (e2e)', () => {
           },
           urlDownload: `/sessoes/${session1}/anexos/${report1.id}`,
         });
-        expect(Number.isNaN(Date.parse(body[0].enviadoEm))).toBe(false);
+        expect(Number.isNaN(Date.parse(body[0]!.enviadoEm))).toBe(false);
 
         expect(body[1]).toMatchObject({
           id: report2.id,
@@ -243,7 +247,7 @@ describe('Problem table reports consolidated query (e2e)', () => {
           tipo: 'application/pdf',
           tamanho: content2.length,
           categoria: 'RELATORIO_MESA',
-          enviadoPor: { id: ownerTutor.id, nome: 'Carlos Professor' },
+          enviadoPor: { id: student.id, nome: 'Ana Souza' },
           sessao: {
             id: session2,
             titulo: 'Fechamento',
@@ -275,19 +279,9 @@ describe('Problem table reports consolidated query (e2e)', () => {
       const session2 = await createSession(roomId, problemId, 'Desenvolvimento', '05-10-2026');
 
       await uploadAttachment(student, session1, 'Anexo_Geral_1.pdf', 'ANEXO_SESSAO');
-      const report1 = await uploadAttachment(
-        student,
-        session1,
-        'Relatorio_S1.pdf',
-        'RELATORIO_MESA',
-      );
+      const report1 = await uploadTableReport(student, session1, 'Relatorio_S1.pdf');
       await uploadAttachment(ownerTutor, session2, 'Anexo_Geral_2.pdf', 'ANEXO_SESSAO');
-      const report2 = await uploadAttachment(
-        ownerTutor,
-        session2,
-        'Relatorio_S2.pdf',
-        'RELATORIO_MESA',
-      );
+      const report2 = await uploadTableReport(student, session2, 'Relatorio_S2.pdf');
 
       const res = await api(app, ownerTutor).get(tableReportsPath()).expect(200);
       const body = res.body as ProblemTableReportBody[];
@@ -298,7 +292,7 @@ describe('Problem table reports consolidated query (e2e)', () => {
   });
 
   describe('deterministic ordering', () => {
-    it('orders by session date ASC, session order ASC, upload created_at DESC, and id DESC tie-breaker', async () => {
+    it('orders table reports by session date and session order', async () => {
       // Create sessions out of chronological order to prove sorting uses session date, not creation order.
       const laterSession = await createSession(roomId, problemId, 'Fechamento', '15-10-2026');
       const earlierSession = await createSession(roomId, problemId, 'Abertura', '05-10-2026');
@@ -309,55 +303,19 @@ describe('Problem table reports consolidated query (e2e)', () => {
         '05-10-2026',
       );
 
-      const laterReport = await uploadAttachment(
-        ownerTutor,
-        laterSession,
-        'Later.pdf',
-        'RELATORIO_MESA',
-      );
-      const earlierOldest = await uploadAttachment(
+      const laterReport = await uploadTableReport(student, laterSession, 'Later.pdf');
+      const earlierReport = await uploadTableReport(student, earlierSession, 'Earlier.pdf');
+      const sameDateSecondReport = await uploadTableReport(
         student,
-        earlierSession,
-        'Earlier_Oldest.pdf',
-        'RELATORIO_MESA',
-      );
-      const earlierTiedA = await uploadAttachment(
-        student,
-        earlierSession,
-        'Earlier_Tied_A.pdf',
-        'RELATORIO_MESA',
-      );
-      const earlierTiedB = await uploadAttachment(
-        ownerTutor,
-        earlierSession,
-        'Earlier_Tied_B.pdf',
-        'RELATORIO_MESA',
-      );
-      const sameDateSecondReport = await uploadAttachment(
-        ownerTutor,
         sameDateSecondSession,
         'SameDate_Second.pdf',
-        'RELATORIO_MESA',
       );
-
-      await dataSource.query('UPDATE session_attachments SET created_at = $1 WHERE id = $2;', [
-        '2026-10-05T10:00:00.000Z',
-        earlierOldest.id,
-      ]);
-      await dataSource.query(
-        'UPDATE session_attachments SET created_at = $1 WHERE id IN ($2, $3);',
-        ['2026-10-05T12:00:00.000Z', earlierTiedA.id, earlierTiedB.id],
-      );
-
-      const tiedOrdered = [earlierTiedA.id, earlierTiedB.id].sort((a, b) => b.localeCompare(a));
 
       const res = await api(app, ownerTutor).get(tableReportsPath()).expect(200);
       const body = res.body as ProblemTableReportBody[];
 
       expect(body.map((item) => item.id)).toEqual([
-        tiedOrdered[0],
-        tiedOrdered[1],
-        earlierOldest.id,
+        earlierReport.id,
         sameDateSecondReport.id,
         laterReport.id,
       ]);
@@ -383,7 +341,7 @@ describe('Problem table reports consolidated query (e2e)', () => {
         'Outra Sessão',
         '02-10-2026',
       );
-      await uploadAttachment(ownerTutor, otherSession, 'Outro_Relatorio.pdf', 'RELATORIO_MESA');
+      await uploadTableReport(outsiderStudent, otherSession, 'Outro_Relatorio.pdf');
 
       await api(app, ownerTutor).get(tableReportsPath(UNKNOWN_UUID, problemId)).expect(404);
       await api(app, ownerTutor).get(tableReportsPath(roomId, UNKNOWN_UUID)).expect(404);
@@ -404,14 +362,9 @@ describe('Problem table reports consolidated query (e2e)', () => {
         '03-10-2026',
       );
 
-      const targetReport = await uploadAttachment(
-        student,
-        targetSession,
-        'Alvo.pdf',
-        'RELATORIO_MESA',
-      );
-      await uploadAttachment(student, siblingSession, 'Irmao.pdf', 'RELATORIO_MESA');
-      await uploadAttachment(ownerTutor, otherRoomSession, 'OutraSala.pdf', 'RELATORIO_MESA');
+      const targetReport = await uploadTableReport(student, targetSession, 'Alvo.pdf');
+      await uploadTableReport(student, siblingSession, 'Irmao.pdf');
+      await uploadTableReport(outsiderStudent, otherRoomSession, 'OutraSala.pdf');
 
       const res = await api(app, ownerTutor).get(tableReportsPath()).expect(200);
       const body = res.body as ProblemTableReportBody[];
@@ -431,18 +384,11 @@ describe('Problem table reports consolidated query (e2e)', () => {
       );
 
       const contentA = pdf(64, 7);
-      const reportA = await uploadAttachment(
-        ownerTutor,
-        sessionA,
-        'Mesa_A.pdf',
-        'RELATORIO_MESA',
-        contentA,
-      );
-      const otherRoomReport = await uploadAttachment(
-        ownerTutor,
+      const reportA = await uploadTableReport(student, sessionA, 'Mesa_A.pdf', contentA);
+      const otherRoomReport = await uploadTableReport(
+        outsiderStudent,
         otherRoomSession,
         'Mesa_Outra_Sala.pdf',
-        'RELATORIO_MESA',
         pdf(48, 9),
       );
 
@@ -450,7 +396,7 @@ describe('Problem table reports consolidated query (e2e)', () => {
         .body as ProblemTableReportBody[];
       expect(listed).toHaveLength(1);
 
-      const downloaded = await downloadBinary(student, listed[0].urlDownload).expect(200);
+      const downloaded = await downloadBinary(student, listed[0]!.urlDownload).expect(200);
       expect(downloaded.headers['content-type']).toBe('application/pdf');
       expect((downloaded.body as Buffer).equals(contentA)).toBe(true);
 
@@ -463,15 +409,15 @@ describe('Problem table reports consolidated query (e2e)', () => {
       await api(app, student).get(`/sessoes/${sessionA}/anexos/${otherRoomReport.id}`).expect(404);
 
       // Non-member trying to download directly -> 403.
-      await api(app, outsiderStudent).get(listed[0].urlDownload).expect(403);
-      await api(app, unrelatedTutor).get(listed[0].urlDownload).expect(403);
+      await api(app, outsiderStudent).get(listed[0]!.urlDownload).expect(403);
+      await api(app, unrelatedTutor).get(listed[0]!.urlDownload).expect(403);
       await api(app, student)
         .get(`/sessoes/${otherRoomSession}/anexos/${otherRoomReport.id}`)
         .expect(403);
 
       // Soft-deleted room blocks direct download -> 404.
       await dataSource.query('UPDATE rooms SET deleted_at = now() WHERE id = $1;', [roomId]);
-      await api(app, student).get(listed[0].urlDownload).expect(404);
+      await api(app, student).get(listed[0]!.urlDownload).expect(404);
     });
   });
 
