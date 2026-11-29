@@ -125,7 +125,7 @@ test.describe('Problem feedback scores', () => {
     await expect(page.getByRole('heading', { name: 'Feedback Individual' })).toHaveCount(0);
   });
 
-  test('shows released general feedback in read-only mode to student and hides edit controls everywhere', async ({
+  test('allows student to open problem feedbacks directly from problem page, view general and session feedbacks in read-only mode, and return via Voltar', async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -180,12 +180,22 @@ test.describe('Problem feedback scores', () => {
       });
     });
 
+    await page.route('**/api/salas/sala-1/problemas/prob-1/anexos', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([]),
+      });
+    });
+
+    let myFeedbacksRequestCount = 0;
     await page.route('**/api/salas/sala-1/problemas/prob-1/meus-feedbacks', async (route) => {
+      myFeedbacksRequestCount += 1;
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          notaFinal: null,
+          notaFinal: 8.8,
           geral: {
             id: 'fb-geral-1',
             autor: { id: 'prof-1', nome: 'Prof. Silva' },
@@ -195,23 +205,52 @@ test.describe('Problem feedback scores', () => {
             novo: true,
             nota: null,
           },
-          sessoes: [],
+          sessoes: [
+            {
+              sessaoId: 'session-1',
+              rotulo: 'Sessão 1',
+              data: '10-04-2026',
+              feedback: {
+                id: 'fb-sess-1',
+                autor: { id: 'prof-1', nome: 'Prof. Silva' },
+                texto: 'Ótima argumentação na abertura do caso.',
+                criadoEm: '2026-04-10T10:00:00Z',
+                editadoEm: null,
+                novo: false,
+                nota: 9.0,
+              },
+            },
+          ],
         }),
       });
     });
 
     await page.goto('/turmas/sala-1/problemas/prob-1');
     await expect(page.getByText('Problema 1 - Dor Torácica')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Notas e Feedbacks/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Relatórios de Mesa/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /Feedback Geral/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Relatório Final/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Fórmulas/i })).toHaveCount(0);
     await expect(page.getByLabel(/Comentário Geral/i)).toHaveCount(0);
+    expect(myFeedbacksRequestCount).toBe(0);
 
-    await page.goto('/turmas/sala-1/problemas/prob-1/feedbacks');
+    await page.getByRole('button', { name: /Notas e Feedbacks/i }).click();
+    await expect(page).toHaveURL(/\/turmas\/sala-1\/problemas\/prob-1\/feedbacks$/);
+    await expect(page.getByTestId('feedback-nota-final')).toHaveText('Nota final 8,8');
     await expect(page.getByRole('heading', { name: 'Geral da Turma' })).toBeVisible();
     await expect(
       page.getByText('Excelente colaboração da turma no fechamento do problema.'),
     ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Por Sessão' })).toBeVisible();
+    await expect(page.getByText('Ótima argumentação na abertura do caso.')).toBeVisible();
+    await expect(page.getByTestId('feedback-nota')).toHaveText('Nota 9,0');
     await expect(page.getByRole('textbox')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Salvar|Editar/i })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Voltar' }).click();
+    await expect(page).toHaveURL(/\/turmas\/sala-1\/problemas\/prob-1$/);
+    await expect(page.getByText('Problema 1 - Dor Torácica')).toBeVisible();
   });
 
   test('hides general feedback section when unreleased for the student', async ({ page }) => {

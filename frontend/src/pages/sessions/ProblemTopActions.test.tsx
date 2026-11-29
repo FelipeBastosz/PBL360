@@ -17,6 +17,7 @@ describe('ProblemTopActions', () => {
     expect(screen.getByRole('button', { name: /feedback geral/i })).toBeInTheDocument();
     expect(screen.getByText('Parecer geral da turma')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /relatórios de mesa/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /notas e feedbacks/i })).not.toBeInTheDocument();
   });
 
   it('renders registered status subtitle and triggers onOpenGeneralFeedback when clicked', async () => {
@@ -50,7 +51,7 @@ describe('ProblemTopActions', () => {
     expect(onOpenGeneralFeedback).toHaveBeenCalledOnce();
   });
 
-  it('renders only Relatórios de Mesa when user is not professor', () => {
+  it('renders Notas e Feedbacks and Relatórios de Mesa when user is not professor', () => {
     render(
       <MemoryRouter>
         <ProblemTopActions isProfessor={false} roomId="room-123" problemId="prob-1" />
@@ -60,7 +61,31 @@ describe('ProblemTopActions', () => {
     expect(screen.queryByRole('button', { name: /relatório final/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /fórmulas/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /feedback geral/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /notas e feedbacks/i })).toBeInTheDocument();
+    expect(screen.getByText('Parecer geral e notas das sessões')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /relatórios de mesa/i })).toBeInTheDocument();
+  });
+
+  it('navigates to problem feedbacks when student clicks Notas e Feedbacks', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/turmas/room-123/problemas/prob-1']}>
+        <Routes>
+          <Route
+            path="/turmas/:roomId/problemas/:problemId"
+            element={<ProblemTopActions isProfessor={false} roomId="room-123" problemId="prob-1" />}
+          />
+          <Route
+            path="/turmas/:roomId/problemas/:problemId/feedbacks"
+            element={<p>Tela de Feedbacks do Problema</p>}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /notas e feedbacks/i }));
+
+    expect(await screen.findByText('Tela de Feedbacks do Problema')).toBeInTheDocument();
   });
 
   it('navigates to table reports when clicking Relatórios de Mesa', async () => {

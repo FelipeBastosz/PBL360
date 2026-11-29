@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { feedbackService } from '@/services/feedback.service';
@@ -20,6 +21,7 @@ function renderPage() {
   return render(
     <MemoryRouter initialEntries={['/turmas/room-1/problemas/prob-1/feedbacks']}>
       <Routes>
+        <Route path="/turmas/:roomId/problemas/:problemId" element={<p>Tela do Problema</p>} />
         <Route
           path="/turmas/:roomId/problemas/:problemId/feedbacks"
           element={<ProblemFeedbacksPage />}
@@ -230,5 +232,21 @@ describe('ProblemFeedbacksPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Sessão 2')).toBeInTheDocument();
     expect(screen.getByText('Feedback ainda não disponível para esta sessão.')).toBeInTheDocument();
+  });
+
+  it('returns to the problem page when clicking Voltar', async () => {
+    const user = userEvent.setup();
+    vi.mocked(feedbackService.getMyProblemFeedbacks).mockResolvedValueOnce({
+      notaFinal: null,
+      geral: null,
+      sessoes: [],
+    });
+
+    renderPage();
+
+    await screen.findByText('Nenhum feedback disponível para este problema ainda.');
+    await user.click(screen.getByRole('button', { name: 'Voltar' }));
+
+    expect(await screen.findByText('Tela do Problema')).toBeInTheDocument();
   });
 });

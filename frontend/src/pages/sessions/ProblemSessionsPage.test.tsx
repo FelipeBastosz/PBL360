@@ -26,6 +26,7 @@ vi.mock('@/services/session.service', () => ({
 vi.mock('@/services/feedback.service', () => ({
   feedbackService: {
     getProblemFeedbacks: vi.fn(),
+    getMyProblemFeedbacks: vi.fn(),
     saveGeneralFeedback: vi.fn(),
   },
 }));
@@ -113,6 +114,10 @@ function renderPage(user: UserResponse = mockTeacher) {
       <MemoryRouter initialEntries={['/turmas/room-1/problemas/prob-1']}>
         <Routes>
           <Route path="/turmas/:roomId/problemas/:problemId" element={<ProblemSessionsPage />} />
+          <Route
+            path="/turmas/:roomId/problemas/:problemId/feedbacks"
+            element={<p>Tela de Feedbacks do Problema</p>}
+          />
         </Routes>
       </MemoryRouter>
     </AuthContext.Provider>,
@@ -141,6 +146,7 @@ describe('ProblemSessionsPage', () => {
       expect(screen.getByRole('button', { name: /relatório final/i })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /fórmulas/i })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /feedback geral/i })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /notas e feedbacks/i })).not.toBeInTheDocument();
       const tableReportsBtn = screen.getByRole('button', { name: /relatórios de mesa/i });
       expect(tableReportsBtn).toBeInTheDocument();
 
@@ -338,10 +344,12 @@ describe('ProblemSessionsPage', () => {
       vi.mocked(sessionService.listForRoom).mockResolvedValue([]);
     });
 
-    it('renders Relatórios de Mesa and Arquivos do Problema accordion, hides professor-only actions and does not fetch professor feedbacks for student', async () => {
+    it('renders Notas e Feedbacks, Relatórios de Mesa and Arquivos do Problema accordion, hides professor-only actions and does not fetch feedbacks on load', async () => {
       renderPage(mockStudent);
 
       expect(await screen.findByText('Problema 01')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /notas e feedbacks/i })).toBeInTheDocument();
+      expect(screen.getByText('Parecer geral e notas das sessões')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /relatórios de mesa/i })).toBeInTheDocument();
 
       const accordionBtn = await screen.findByRole('button', { name: /arquivos do problema/i });
@@ -354,9 +362,23 @@ describe('ProblemSessionsPage', () => {
       expect(screen.queryByRole('button', { name: /feedback geral/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /ações da sessão/i })).not.toBeInTheDocument();
       expect(feedbackService.getProblemFeedbacks).not.toHaveBeenCalled();
+      expect(feedbackService.getMyProblemFeedbacks).not.toHaveBeenCalled();
+      expect(roomService.getById).not.toHaveBeenCalled();
+      expect(problemService.getById).not.toHaveBeenCalled();
+      expect(sessionService.list).not.toHaveBeenCalled();
       expect(
         screen.getByText('Nenhuma sessão disponível neste problema no momento.'),
       ).toBeInTheDocument();
+    });
+
+    it('navigates directly to ProblemFeedbacksPage when clicking Notas e Feedbacks', async () => {
+      const user = userEvent.setup();
+      renderPage(mockStudent);
+
+      const feedbacksBtn = await screen.findByRole('button', { name: /notas e feedbacks/i });
+      await user.click(feedbacksBtn);
+
+      expect(await screen.findByText('Tela de Feedbacks do Problema')).toBeInTheDocument();
     });
 
     it('lists the sessions of the problem through the student routes', async () => {
