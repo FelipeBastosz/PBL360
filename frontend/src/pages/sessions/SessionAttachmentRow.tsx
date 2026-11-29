@@ -8,10 +8,17 @@ import { formatRelativeTime } from '@/utils/formatRelativeTime';
 const ICON_BUTTON_CLASS =
   'inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-[background-color,scale] duration-200 active:scale-90 focus-visible:outline-2 focus-visible:outline-brand-accent';
 
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+}
+
 type RowProps = {
   attachment: SessionAttachment;
   canDelete: boolean;
   isDownloading?: boolean;
+  showSize?: boolean;
   onDownload: () => void;
   onDelete: () => Promise<void>;
 };
@@ -108,6 +115,7 @@ export function SessionAttachmentRow({
   attachment,
   canDelete,
   isDownloading = false,
+  showSize = false,
   onDownload,
   onDelete,
 }: RowProps) {
@@ -131,6 +139,7 @@ export function SessionAttachmentRow({
         <p className="truncate text-xs text-muted">
           Enviado por {attachment.enviadoPor.nome.split(' ')[0]} •{' '}
           {formatRelativeTime(attachment.enviadoEm)}
+          {showSize ? ` • ${formatFileSize(attachment.tamanho)}` : null}
         </p>
       </div>
       <RowActions

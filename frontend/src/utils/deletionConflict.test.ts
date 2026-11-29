@@ -103,6 +103,34 @@ describe('deletionConflict', () => {
       );
     });
 
+    it('formats singular and plural general attachments and deliveries', () => {
+      expect(
+        formatProblemDeletionConflict(
+          new ApiError(409, ['Conflict'], { detalhes: { anexosGerais: 1 } }),
+        ),
+      ).toBe('Não é possível excluir: existe 1 anexo geral vinculado a este problema.');
+
+      expect(
+        formatProblemDeletionConflict(
+          new ApiError(409, ['Conflict'], { detalhes: { anexosGerais: 2 } }),
+        ),
+      ).toBe('Não é possível excluir: existem 2 anexos gerais vinculados a este problema.');
+
+      expect(
+        formatProblemDeletionConflict(
+          new ApiError(409, ['Conflict'], { detalhes: { entregas: 1 } }),
+        ),
+      ).toBe('Não é possível excluir: existe 1 entrega vinculada a este problema.');
+
+      expect(
+        formatProblemDeletionConflict(
+          new ApiError(409, ['Conflict'], { detalhes: { sessoes: 2, anexosGerais: 1 } }),
+        ),
+      ).toBe(
+        'Não é possível excluir: existem 2 sessões e 1 anexo geral vinculados a este problema.',
+      );
+    });
+
     it('falls back to error message if 409 has empty detalhes', () => {
       const error = new ApiError(409, ['Problema não pode ser excluído.'], {});
       expect(formatProblemDeletionConflict(error)).toBe('Problema não pode ser excluído.');

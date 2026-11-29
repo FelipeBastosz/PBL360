@@ -1,9 +1,9 @@
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { BackHeader } from '@/components/layout/BackHeader';
 import { Spinner } from '@/components/ui/Spinner';
 import { useAuth } from '@/hooks/useAuth';
 import { usePlanningPoker } from '@/hooks/usePlanningPoker';
 import { ConnectionErrorState } from './PokerEmptyState';
-import { PokerHeader } from './PokerHeader';
 import { StudentPokerScreen } from './StudentPokerScreen';
 import { TutorPokerScreen } from './TutorPokerScreen';
 import { usePokerActions } from './usePokerActions';
@@ -57,7 +57,7 @@ export default function PlanningPokerPage() {
 
   return (
     <div className="flex h-dvh flex-col bg-surface">
-      <PokerHeader title="Planning poker" subtitle={heading.subtitle} onBack={goBack} />
+      <BackHeader title="Planning poker" subtitle={heading.subtitle} onBack={goBack} />
       {renderBody()}
     </div>
   );

@@ -100,6 +100,15 @@ describe('RoomMembersPage', () => {
     ).toBeTruthy();
   });
 
+  it('marks only the student cards with the details hint', async () => {
+    renderPage();
+
+    const studentsSection = await screen.findByRole('region', { name: 'Alunos' });
+    const tutorsSection = screen.getByRole('region', { name: 'Professores' });
+    expect(within(studentsSection).getAllByTestId('member-details-hint')).toHaveLength(2);
+    expect(within(tutorsSection).queryByTestId('member-details-hint')).not.toBeInTheDocument();
+  });
+
   it('shows the student details in a popup', async () => {
     const user = userEvent.setup();
     renderPage();
@@ -113,6 +122,21 @@ describe('RoomMembersPage', () => {
     expect(within(dialog).getByText('20231002')).toBeInTheDocument();
     expect(within(dialog).getByText('20231002@discente.uefs.br')).toBeInTheDocument();
     expect(within(dialog).getByText('01/09/2026')).toBeInTheDocument();
+  });
+
+  it('links a tutor to the student evolution from the popup', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Ver detalhes de Ana Silva Santos' }),
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Detalhes do Aluno' });
+    expect(within(dialog).getByRole('link', { name: 'Ver evolução nas sessões' })).toHaveAttribute(
+      'href',
+      '/turmas/room-1/participantes/s1/evolucao',
+    );
   });
 
   it('loads every student photo for a tutor', async () => {
@@ -208,6 +232,9 @@ describe('RoomMembersPage', () => {
 
       const dialog = screen.getByRole('dialog', { name: 'Detalhes do Aluno' });
       expect(within(dialog).getByText('20231002')).toBeInTheDocument();
+      expect(
+        within(dialog).queryByRole('link', { name: 'Ver evolução nas sessões' }),
+      ).not.toBeInTheDocument();
     });
 
     it('only loads the photo of the student who is signed in', async () => {
