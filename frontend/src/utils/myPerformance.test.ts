@@ -59,6 +59,28 @@ describe('toMyPerformanceSessions', () => {
     expect(session.modalidade).toBe('PARES');
   });
 
+  it('shows peer grades collected through Planning Poker as Planning Poker', () => {
+    const [session] = toMyPerformanceSessions({
+      problem,
+      response: response([
+        {
+          sessaoId: 's1',
+          rotulo: 'Fechamento',
+          data: '10-02-2026',
+          feedback: null,
+          nota: 8,
+          avaliacoes: {
+            modalidade: 'PARES',
+            autoavaliacao: null,
+            pares: { nota: 8, situacao: 'AVALIADA', origem: 'PLANNING_POKER' },
+          },
+        },
+      ]),
+    });
+
+    expect(session.modalidade).toBe('PLANNING_POKER');
+  });
+
   it('keeps an unreleased grade as null', () => {
     const [session] = toMyPerformanceSessions({
       problem,

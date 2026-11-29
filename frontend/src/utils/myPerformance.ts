@@ -1,6 +1,6 @@
 import type { ReceivedProblemFeedbacksResponse, ReceivedSessionFeedback } from '@/types/feedback';
 import type { Problem } from '@/types/problem';
-import type { PerformanceTimelineSession } from '@/types/studentPerformance';
+import type { PerformanceModality, PerformanceTimelineSession } from '@/types/studentPerformance';
 import { parseApiDate } from '@/utils/date';
 
 /**
@@ -8,7 +8,8 @@ import { parseApiDate } from '@/utils/date';
  * marks are deliberately absent, because students must not see their own marks.
  */
 export type MyPerformanceSession = PerformanceTimelineSession & {
-  modalidade: 'AUTOAVALIACAO' | 'PARES' | null;
+  // null means the session is graded by the tutor.
+  modalidade: Exclude<PerformanceModality, 'TUTOR'> | null;
   feedback: string | null;
   feedbackAuthor: string | null;
 };
@@ -25,6 +26,16 @@ function releasedGrade(session: ReceivedSessionFeedback): number | null {
   return session.feedback?.nota ?? null;
 }
 
+// Peer grades collected through Planning Poker come as PARES with origem PLANNING_POKER;
+// the tutor view gets the same rule already applied by its endpoint.
+function sessionModality(session: ReceivedSessionFeedback): MyPerformanceSession['modalidade'] {
+  const components = session.avaliacoes;
+  if (!components) return null;
+  const isPoker =
+    components.modalidade === 'PARES' && components.pares?.origem === 'PLANNING_POKER';
+  return isPoker ? 'PLANNING_POKER' : components.modalidade;
+}
+
 export function toMyPerformanceSessions({
   problem,
   response,
@@ -36,7 +47,7 @@ export function toMyPerformanceSessions({
     rotulo: session.rotulo,
     data: session.data,
     nota: releasedGrade(session),
-    modalidade: session.avaliacoes?.modalidade ?? null,
+    modalidade: sessionModality(session),
     feedback: session.feedback?.texto ?? null,
     feedbackAuthor: session.feedback?.autor.nome ?? null,
   }));

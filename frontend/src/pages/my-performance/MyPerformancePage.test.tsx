@@ -68,6 +68,18 @@ const FEEDBACKS: Record<string, ReceivedProblemFeedbacksResponse> = {
         nota: 0,
         avaliacoes: { modalidade: 'AUTOAVALIACAO', autoavaliacao: null, pares: null },
       },
+      {
+        sessaoId: 's4',
+        rotulo: 'Fechamento',
+        data: '24-02-2026',
+        feedback: null,
+        nota: 8,
+        avaliacoes: {
+          modalidade: 'PARES',
+          autoavaliacao: null,
+          pares: { nota: 8, situacao: 'AVALIADA', origem: 'PLANNING_POKER' },
+        },
+      },
     ],
   },
 };
@@ -98,16 +110,28 @@ describe('MyPerformancePage', () => {
     getFeedbacks.mockImplementation(async (_roomId, problemId) => FEEDBACKS[problemId]);
   });
 
-  it('joins every problem in date order and opens on the latest session, zero included', async () => {
+  it('joins every problem in date order and opens on the latest session', async () => {
     renderPage();
 
-    expect(await screen.findByText('Sessão 3 de 3')).toBeInTheDocument();
+    expect(await screen.findByText('Sessão 4 de 4')).toBeInTheDocument();
     expect(getFeedbacks).toHaveBeenCalledWith('room-1', 'p1');
     expect(getFeedbacks).toHaveBeenCalledWith('room-1', 'p2');
     const card = focusCard();
-    expect(within(card).getByText('0,0')).toBeInTheDocument();
+    expect(within(card).getByText('8,0')).toBeInTheDocument();
     expect(within(card).getByText('Problema 2')).toBeInTheDocument();
-    expect(within(card).getByText('Autoavaliação')).toBeInTheDocument();
+    expect(within(card).getByText('Planning Poker')).toBeInTheDocument();
+  });
+
+  it('shows a released zero like any other grade', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Problema 2, Abertura, 17/02/2026: nota 0,0' }),
+    );
+
+    expect(within(focusCard()).getByText('0,0')).toBeInTheDocument();
+    expect(within(focusCard()).getByText('Autoavaliação')).toBeInTheDocument();
   });
 
   it('shows the tutor grade and feedback once they are released', async () => {
@@ -172,6 +196,6 @@ describe('MyPerformancePage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Erro no servidor');
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
 
-    expect(await screen.findByText('Sessão 3 de 3')).toBeInTheDocument();
+    expect(await screen.findByText('Sessão 4 de 4')).toBeInTheDocument();
   });
 });
