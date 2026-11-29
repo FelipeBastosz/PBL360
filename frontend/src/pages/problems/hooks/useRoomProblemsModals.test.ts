@@ -4,8 +4,10 @@ import { roomService } from '@/services/room.service';
 import type { Room } from '@/types/room';
 import { useRoomProblemsModals } from './useRoomProblemsModals';
 
+const mockNotify = vi.fn();
+
 vi.mock('@/hooks/useToast', () => ({
-  useToast: () => ({ notify: vi.fn() }),
+  useToast: () => ({ notify: mockNotify }),
 }));
 
 vi.mock('@/services/room.service', () => ({
@@ -110,5 +112,50 @@ describe('useRoomProblemsModals', () => {
 
     expect(setRoom).toHaveBeenCalled();
     expect(currentRoom).toEqual({ ...mockRoom, professorResponsavelId: 'tutor-2' });
+  });
+
+  it('notifies error and keeps modal closed when loading eligible tutors fails on open', async () => {
+    vi.mocked(roomService.listTutors).mockRejectedValue(new Error('Network error'));
+
+    const setRoom = vi.fn();
+    const setProblems = vi.fn();
+    const { result } = renderHook(() =>
+      useRoomProblemsModals('room-1', 'owner-1', setRoom, setProblems),
+    );
+
+    await act(async () => {
+      await result.current.handleTransferClick();
+    });
+
+    expect(result.current.isTransferOpen).toBe(false);
+    expect(mockNotify).toHaveBeenCalledWith({
+      tone: 'error',
+      message: 'Ocorreu um erro inesperado. Tente novamente.',
+    });
+  });
+
+  it('notifies error and keeps modal closed when reloading tutors fails on resume', async () => {
+    vi.mocked(roomService.listTutors).mockRejectedValue(new Error('Network error'));
+
+    const setRoom = vi.fn();
+    const setProblems = vi.fn();
+    const { result } = renderHook(() =>
+      useRoomProblemsModals('room-1', 'owner-1', setRoom, setProblems),
+    );
+
+    act(() => {
+      result.current.startInviteCoTutor();
+    });
+
+    await act(async () => {
+      result.current.handleTutorAdded();
+    });
+
+    expect(result.current.isInviteOpen).toBe(false);
+    expect(result.current.isTransferOpen).toBe(false);
+    expect(mockNotify).toHaveBeenCalledWith({
+      tone: 'error',
+      message: 'Ocorreu um erro inesperado. Tente novamente.',
+    });
   });
 });

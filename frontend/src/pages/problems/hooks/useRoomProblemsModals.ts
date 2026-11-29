@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useToast } from '@/hooks/useToast';
+import { toApiError } from '@/services/apiError';
 import { roomService } from '@/services/room.service';
 import type { Room, RoomTutor } from '@/types/room';
 import type { Problem } from '@/types/problem';
@@ -10,7 +11,11 @@ async function findEligibleTutors(roomId: string, userId?: string) {
   return (tutors ?? []).filter((t) => t.id !== userId);
 }
 
-function useTransferFlow(roomId: string | undefined, userId: string | undefined) {
+function useTransferFlow(
+  roomId: string | undefined,
+  userId: string | undefined,
+  notify: (toast: { tone: 'success' | 'error' | 'info'; message: string }) => void,
+) {
   const [isTransferOpen, setIsTransferOpen] = useState(false);
   const [isTransferPending, setIsTransferPending] = useState(false);
   const [eligibleTutors, setEligibleTutors] = useState<RoomTutor[]>([]);
@@ -21,18 +26,21 @@ function useTransferFlow(roomId: string | undefined, userId: string | undefined)
       const eligible = await findEligibleTutors(roomId, userId);
       setEligibleTutors(eligible);
       setIsTransferOpen(true);
-    } catch {
-      setEligibleTutors([]);
-      setIsTransferOpen(true);
+    } catch (err) {
+      notify({ tone: 'error', message: toApiError(err).message });
     }
   };
 
   const resumeTransfer = async () => {
     if (!roomId) return;
     setIsTransferPending(false);
-    const eligible = await findEligibleTutors(roomId, userId);
-    setEligibleTutors(eligible);
-    setIsTransferOpen(true);
+    try {
+      const eligible = await findEligibleTutors(roomId, userId);
+      setEligibleTutors(eligible);
+      setIsTransferOpen(true);
+    } catch (err) {
+      notify({ tone: 'error', message: toApiError(err).message });
+    }
   };
 
   return {
@@ -92,7 +100,7 @@ export function useRoomProblemsModals(
 ) {
   const { notify } = useToast();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const transfer = useTransferFlow(roomId, userId);
+  const transfer = useTransferFlow(roomId, userId, notify);
   const invite = useInviteModal(transfer);
 
   const handleCreateSuccess = (newProblem: Problem) => {
