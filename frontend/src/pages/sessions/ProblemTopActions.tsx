@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   AdjustmentsHorizontalIcon,
   ChatBubbleBottomCenterTextIcon,
+  ClipboardDocumentListIcon,
   DocumentTextIcon,
 } from '@heroicons/react/24/outline';
 import { ROUTES } from '@/routes/paths';
@@ -12,15 +13,16 @@ import { cn } from '@/utils/cn';
 
 const ACTION_CLASS = cn(INTERACTIVE_CARD_CLASS, 'flex-row items-center gap-4 p-4 text-left');
 
-type ActionContentProps = {
+type ActionCardProps = {
   Icon: ComponentType<{ className?: string }>;
   title: string;
   description: ReactNode;
+  onClick?: () => void;
 };
 
-function ActionContent({ Icon, title, description }: ActionContentProps) {
+function ActionCard({ Icon, title, description, onClick }: ActionCardProps) {
   return (
-    <>
+    <button type="button" onClick={onClick} className={ACTION_CLASS}>
       <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-accent transition-transform duration-200 group-hover:scale-105">
         <Icon className="size-6" />
       </div>
@@ -28,7 +30,7 @@ function ActionContent({ Icon, title, description }: ActionContentProps) {
         <h3 className="text-base font-bold text-ink">{title}</h3>
         <p className="mt-1 text-xs text-muted">{description}</p>
       </div>
-    </>
+    </button>
   );
 }
 
@@ -50,6 +52,9 @@ type ProblemTopActionsProps = {
   onOpenGeneralFeedback?: () => void;
 };
 
+const fillParams = (template: string, roomId: string, problemId: string) =>
+  template.replace(':roomId', roomId).replace(':problemId', problemId);
+
 export function ProblemTopActions({
   isProfessor,
   roomId,
@@ -59,41 +64,45 @@ export function ProblemTopActions({
   onOpenGeneralFeedback,
 }: ProblemTopActionsProps) {
   const navigate = useNavigate();
-  if (!isProfessor) return null;
-
-  const gradesPath = ROUTES.problemGrades
-    .replace(':roomId', roomId)
-    .replace(':problemId', problemId);
-
-  const formulaPath = ROUTES.problemFormula
-    .replace(':roomId', roomId)
-    .replace(':problemId', problemId);
+  const gradesPath = fillParams(ROUTES.problemGrades, roomId, problemId);
+  const formulaPath = fillParams(ROUTES.problemFormula, roomId, problemId);
+  const tableReportsPath = fillParams(ROUTES.problemTableReports, roomId, problemId);
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      <button type="button" onClick={() => navigate(gradesPath)} className={ACTION_CLASS}>
-        <ActionContent
+    <div className={cn('grid gap-3 sm:grid-cols-2', !isProfessor && 'lg:grid-cols-3')}>
+      {isProfessor && (
+        <ActionCard
           Icon={DocumentTextIcon}
           title="Relatório Final"
           description="Nota final do problema"
+          onClick={() => navigate(gradesPath)}
         />
-      </button>
+      )}
 
-      <button type="button" onClick={() => navigate(formulaPath)} className={ACTION_CLASS}>
-        <ActionContent
+      {isProfessor && (
+        <ActionCard
           Icon={AdjustmentsHorizontalIcon}
           title="Fórmulas"
           description="Pesos da nota final"
+          onClick={() => navigate(formulaPath)}
         />
-      </button>
+      )}
 
-      <button type="button" onClick={onOpenGeneralFeedback} className={ACTION_CLASS}>
-        <ActionContent
+      {isProfessor && (
+        <ActionCard
           Icon={ChatBubbleBottomCenterTextIcon}
           title="Feedback Geral"
           description={resolveFeedbackDescription(generalFeedback, isGeneralFeedbackLoading)}
+          onClick={onOpenGeneralFeedback}
         />
-      </button>
+      )}
+
+      <ActionCard
+        Icon={ClipboardDocumentListIcon}
+        title="Relatórios de Mesa"
+        description="Relatórios das sessões"
+        onClick={() => navigate(tableReportsPath)}
+      />
     </div>
   );
 }

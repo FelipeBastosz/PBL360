@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const TEACHER_EMAIL = 'carlos@uefs.br';
+const CO_TUTOR_EMAIL = 'maria@uefs.br';
 const STUDENT_EMAIL = '20240001@discente.uefs.br';
 const PASSWORD = 'senha-secreta';
 const ROOM_NAME = 'Engenharia de Software - Turma A';
@@ -67,6 +68,59 @@ export async function loginAsTeacher(page: Page) {
 
 export async function loginAsStudent(page: Page) {
   await login(page, STUDENT_EMAIL);
+}
+
+export async function loginAsCoTutor(page: Page) {
+  await login(page, CO_TUTOR_EMAIL);
+}
+
+export async function createIsolatedRoom(
+  page: Page,
+  name: string,
+  options: { addCoTutor?: boolean } = {},
+) {
+  return await page.evaluate(
+    async ({ roomName, shouldAddCoTutor }) => {
+      const stored = localStorage.getItem('pbl360.session');
+      if (!stored) throw new Error('Sessão não encontrada no localStorage.');
+      const token = (JSON.parse(stored) as { token?: string }).token;
+      if (!token) throw new Error('Token não encontrado na sessão.');
+      const headers = {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      };
+
+      const res = await fetch('/api/salas', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          nome: roomName,
+          codigoDisciplina: 'EXA801',
+          semestre: '2026.2',
+        }),
+      });
+      if (!res.ok) throw new Error(`Falha ao criar sala: HTTP ${res.status}`);
+      const room = (await res.json()) as { id: string; nome: string };
+
+      if (shouldAddCoTutor) {
+        const tutorsRes = await fetch('/api/usuarios/professores?busca=maria@uefs.br', { headers });
+        if (!tutorsRes.ok) throw new Error('Falha ao buscar co-tutor.');
+        const tutors = (await tutorsRes.json()) as Array<{ id: string; email: string }>;
+        const maria = tutors.find((t) => t.email === 'maria@uefs.br');
+        if (!maria) throw new Error('Maria Santos não encontrada.');
+
+        const addRes = await fetch(`/api/salas/${room.id}/professores`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ professorId: maria.id }),
+        });
+        if (!addRes.ok) throw new Error(`Falha ao associar co-tutor: HTTP ${addRes.status}`);
+      }
+
+      return room;
+    },
+    { roomName: name, shouldAddCoTutor: !!options.addCoTutor },
+  );
 }
 
 export async function logout(page: Page) {

@@ -29,4 +29,5 @@ export const toProblemDeletionImpactResponse = (
   feedbacks: impact.feedbacks,
   avaliacoes: impact.evaluations,
   entregas: impact.deliveries,
+  anexosGerais: impact.problemAttachments,
 });

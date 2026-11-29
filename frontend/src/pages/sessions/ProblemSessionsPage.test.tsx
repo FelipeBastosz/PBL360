@@ -132,7 +132,7 @@ describe('ProblemSessionsPage', () => {
   });
 
   describe('when user is a professor', () => {
-    it('renders problem header, Relatório Final, Fórmulas, Feedback Geral cards and empty state', async () => {
+    it('renders problem header, Relatório Final, Fórmulas, Feedback Geral, Relatórios de Mesa cards and empty state', async () => {
       renderPage(mockTeacher);
 
       expect(await screen.findByText('Problema 01')).toBeInTheDocument();
@@ -140,6 +140,7 @@ describe('ProblemSessionsPage', () => {
       expect(screen.getByRole('button', { name: /relatório final/i })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /fórmulas/i })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /feedback geral/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /relatórios de mesa/i })).toBeInTheDocument();
       expect(screen.getByText('Nenhuma sessão cadastrada neste problema.')).toBeInTheDocument();
 
       const fab = screen.getByRole('button', { name: /ações da sessão/i });
@@ -314,10 +315,11 @@ describe('ProblemSessionsPage', () => {
       vi.mocked(sessionService.listForRoom).mockResolvedValue([]);
     });
 
-    it('does not render Relatório Final, Feedback Geral editor nor fab menu and does not fetch professor feedbacks', async () => {
+    it('renders Relatórios de Mesa, hides professor-only actions and does not fetch professor feedbacks for student', async () => {
       renderPage(mockStudent);
 
       expect(await screen.findByText('Problema 01')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /relatórios de mesa/i })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /relatório final/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /fórmulas/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /feedback geral/i })).not.toBeInTheDocument();
