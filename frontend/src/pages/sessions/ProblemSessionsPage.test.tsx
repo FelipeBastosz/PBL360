@@ -16,7 +16,7 @@ vi.mock('@/services/room.service', () => ({
   roomService: { getById: vi.fn(), listMyRooms: vi.fn() },
 }));
 vi.mock('@/services/problem.service', () => ({
-  problemService: { getById: vi.fn(), list: vi.fn() },
+  problemService: { getById: vi.fn(), list: vi.fn(), listAttachments: vi.fn() },
 }));
 vi.mock('@/services/session.service', () => ({
   sessionService: { list: vi.fn(), listForRoom: vi.fn() },
@@ -112,11 +112,12 @@ describe('ProblemSessionsPage', () => {
     vi.clearAllMocks();
     vi.mocked(roomService.getById).mockResolvedValue(mockRoom);
     vi.mocked(problemService.getById).mockResolvedValue(mockProblem);
+    vi.mocked(problemService.listAttachments).mockResolvedValue([]);
     vi.mocked(sessionService.list).mockResolvedValue([]);
   });
 
   describe('when user is a professor', () => {
-    it('renders problem header, Relatório Final, Fórmulas cards and empty state', async () => {
+    it('renders problem header, Relatório Final, Fórmulas cards, Arquivos do Problema and empty state', async () => {
       renderPage(mockTeacher);
 
       expect(await screen.findByText('Problema 01')).toBeInTheDocument();
@@ -125,6 +126,10 @@ describe('ProblemSessionsPage', () => {
       expect(screen.getByRole('button', { name: /fórmulas/i })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /relatórios de mesa/i })).toBeInTheDocument();
       expect(screen.getByText('Nenhuma sessão cadastrada neste problema.')).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { level: 2, name: 'Arquivos do Problema' }),
+      ).toBeInTheDocument();
+      expect(screen.getByText('Nenhum arquivo publicado neste problema.')).toBeInTheDocument();
 
       const fab = screen.getByRole('button', { name: /ações da sessão/i });
       expect(fab).toBeInTheDocument();
@@ -152,11 +157,15 @@ describe('ProblemSessionsPage', () => {
       vi.mocked(sessionService.listForRoom).mockResolvedValue([]);
     });
 
-    it('renders Relatórios de Mesa and hides professor-only actions for student', async () => {
+    it('renders Relatórios de Mesa and Arquivos do Problema while hiding professor-only actions for student', async () => {
       renderPage(mockStudent);
 
       expect(await screen.findByText('Problema 01')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /relatórios de mesa/i })).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { level: 2, name: 'Arquivos do Problema' }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /adicionar arquivo/i })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /relatório final/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /fórmulas/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /ações da sessão/i })).not.toBeInTheDocument();
@@ -194,6 +203,7 @@ describe('ProblemSessionsPage', () => {
       expect(roomService.getById).not.toHaveBeenCalled();
       expect(problemService.getById).not.toHaveBeenCalled();
       expect(sessionService.list).not.toHaveBeenCalled();
+      expect(problemService.listAttachments).toHaveBeenCalledWith('room-1', 'prob-1');
     });
   });
 });

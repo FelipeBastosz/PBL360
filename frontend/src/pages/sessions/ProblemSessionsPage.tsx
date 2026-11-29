@@ -20,6 +20,7 @@ import { SessionsEmptyState } from './components/SessionsEmptyState';
 import { SessionFormModal } from './components/SessionFormModal';
 import { SessionCard } from './components/SessionCard';
 import { ProblemSessionsHeader } from './components/ProblemSessionsHeader';
+import { ProblemAttachmentsSection } from './components/ProblemAttachmentsSection';
 import { ProblemTopActions } from './ProblemTopActions';
 
 function SessionsSearch({ query, setQuery }: { query: string; setQuery: (v: string) => void }) {
@@ -96,6 +97,7 @@ function ProblemSessionsMain({
           ))}
         </div>
       )}
+      <ProblemAttachmentsSection roomId={roomId} problemId={problemId} />
     </main>
   );
 }
