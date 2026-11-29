@@ -109,13 +109,13 @@ describe('FeedbackCard', () => {
         texto={null}
         criadoEm="2026-04-10T14:30:00Z"
         nota={8.5}
-        tag="Sessão 1"
+        subtitle="Sessão 1 · 10 abr"
         emptyTextMessage="Nenhum feedback textual registrado para esta sessão."
       />,
     );
 
     expect(screen.getByText('Prof. Ana Martins')).toBeInTheDocument();
-    expect(screen.getByText('Sessão 1')).toBeInTheDocument();
+    expect(screen.getByText('Sessão 1 · 10 abr')).toBeInTheDocument();
     expect(screen.getByTestId('feedback-nota')).toHaveTextContent('Nota 8,5');
     expect(
       screen.getByText('Nenhum feedback textual registrado para esta sessão.'),

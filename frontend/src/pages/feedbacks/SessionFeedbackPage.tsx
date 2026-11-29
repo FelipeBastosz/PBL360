@@ -8,7 +8,9 @@ import type { ReceivedFeedbackResponse, ReceivedSessionFeedback } from '@/types/
 import type { SessionGeneralEvaluation } from '@/types/session';
 import { FeedbackCard } from './FeedbackCard';
 import { FeedbackEmptyState } from './FeedbackEmptyState';
-import { EvaluationComponentGrades } from './EvaluationComponentGrades';
+import { EvaluationGradeCard } from './EvaluationGradeCard';
+import { sessionSubtitle } from './sessionSubtitle';
+import { useSessionInfo } from './useSessionInfo';
 import { useProblemFeedbacks } from './useProblemFeedbacks';
 import { useSessionFeedback } from './useSessionFeedback';
 import { useSessionGeneralEvaluations } from '@/pages/sessions/components/hooks/useSessionGeneralEvaluations';
@@ -18,43 +20,50 @@ import { cn } from '@/utils/cn';
 type IndividualFeedbackSectionProps = {
   feedback: ReceivedFeedbackResponse | null;
   sessionGrades?: ReceivedSessionFeedback | null;
+  subtitle?: string;
 };
 
-function IndividualFeedbackSection({ feedback, sessionGrades }: IndividualFeedbackSectionProps) {
-  if (feedback) {
+function IndividualFeedbackCard({
+  feedback,
+  sessionGrades,
+  subtitle,
+}: IndividualFeedbackSectionProps) {
+  const avaliacoes = feedback?.avaliacoes ?? sessionGrades?.avaliacoes;
+  if (avaliacoes) {
     return (
-      <section aria-label="Feedback Individual" className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold text-brand-accent uppercase tracking-wider">
-          INDIVIDUAL
-        </h2>
-        <FeedbackCard
-          autor={feedback.autor}
-          texto={feedback.texto}
-          criadoEm={feedback.criadoEm}
-          editadoEm={feedback.editadoEm}
-          novo={feedback.novo}
-          nota={feedback.nota}
-          avaliacoes={feedback.avaliacoes}
-          emptyTextMessage="Nenhum feedback textual registrado para esta sessão."
-        />
-      </section>
+      <EvaluationGradeCard
+        avaliacoes={avaliacoes}
+        nota={feedback?.nota ?? sessionGrades?.nota}
+        subtitle={subtitle}
+        feedback={feedback}
+      />
     );
   }
+  if (!feedback) return null;
+  return (
+    <FeedbackCard
+      autor={feedback.autor}
+      texto={feedback.texto}
+      criadoEm={feedback.criadoEm}
+      editadoEm={feedback.editadoEm}
+      novo={feedback.novo}
+      nota={feedback.nota}
+      subtitle={subtitle}
+      emptyTextMessage="Nenhum feedback textual registrado para esta sessão."
+    />
+  );
+}
 
-  if (sessionGrades?.avaliacoes) {
-    return (
-      <section aria-label="Feedback Individual" className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold text-brand-accent uppercase tracking-wider">
-          INDIVIDUAL
-        </h2>
-        <div className="flex flex-col gap-2 rounded-2xl border border-border-subtle bg-elevated p-5 shadow-sm">
-          <EvaluationComponentGrades avaliacoes={sessionGrades.avaliacoes} />
-        </div>
-      </section>
-    );
-  }
-
-  return null;
+function IndividualFeedbackSection(props: IndividualFeedbackSectionProps) {
+  if (!props.feedback && !props.sessionGrades?.avaliacoes) return null;
+  return (
+    <section aria-label="Feedback Individual" className="flex flex-col gap-2">
+      <h2 className="text-sm font-semibold text-brand-accent uppercase tracking-wider">
+        INDIVIDUAL
+      </h2>
+      <IndividualFeedbackCard {...props} />
+    </section>
+  );
 }
 
 function ProblemFeedbacksNav({ url }: { url: string }) {
@@ -80,6 +89,7 @@ type FeedbackPageBodyProps = {
   evaluations: SessionGeneralEvaluation[];
   feedback: ReceivedFeedbackResponse | null;
   sessionGrades?: ReceivedSessionFeedback | null;
+  subtitle?: string;
 };
 
 function FeedbackPageBody(props: FeedbackPageBodyProps) {
@@ -97,7 +107,11 @@ function FeedbackPageBody(props: FeedbackPageBodyProps) {
     <>
       {props.hasGeneral && <SessionGeneralEvaluationSection evaluations={props.evaluations} />}
       {props.hasIndividual && (
-        <IndividualFeedbackSection feedback={props.feedback} sessionGrades={props.sessionGrades} />
+        <IndividualFeedbackSection
+          feedback={props.feedback}
+          sessionGrades={props.sessionGrades}
+          subtitle={props.subtitle}
+        />
       )}
     </>
   );
@@ -123,6 +137,11 @@ export default function SessionFeedbackPage() {
     needsFallback ? problemId : undefined,
   );
   const sessionGrades = problemData?.sessoes.find((item) => item.sessaoId === sessionId);
+  const session = useSessionInfo(sessionId);
+  const subtitle = sessionSubtitle(
+    session?.titulo ?? sessionGrades?.rotulo,
+    session?.data ?? sessionGrades?.data,
+  );
 
   return (
     <div className="min-h-dvh bg-surface pb-12">
@@ -142,6 +161,7 @@ export default function SessionFeedbackPage() {
           evaluations={evaluations}
           feedback={feedback}
           sessionGrades={sessionGrades}
+          subtitle={subtitle}
         />
       </main>
     </div>

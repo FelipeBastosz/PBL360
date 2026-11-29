@@ -14,6 +14,7 @@ vi.mock('@/services/feedback.service', () => ({
 vi.mock('@/services/session.service', () => ({
   sessionService: {
     getGeneralEvaluations: vi.fn(),
+    getForMember: vi.fn(),
   },
 }));
 
@@ -40,6 +41,17 @@ describe('SessionFeedbackPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(sessionService.getGeneralEvaluations).mockResolvedValue([]);
+    vi.mocked(sessionService.getForMember).mockResolvedValue({
+      id: 'sess-1',
+      titulo: 'Sessão 1',
+      descricao: null,
+      data: '22-11-2026',
+      ordem: 1,
+      status: 'AGENDADA',
+      problemaId: 'prob-1',
+      salaId: 'room-1',
+      problemaTitulo: 'Problema 1',
+    });
   });
 
   it('renders tutor feedback, author, and date without grade block', async () => {
@@ -60,6 +72,7 @@ describe('SessionFeedbackPage', () => {
     expect(screen.queryByTestId('feedback-nota')).not.toBeInTheDocument();
     expect(screen.getByText('Todos os feedbacks do problema')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'INDIVIDUAL' })).toBeInTheDocument();
+    expect(await screen.findByText('Sessão 1 · 22 nov')).toBeInTheDocument();
   });
 
   it('renders "Novo" badge when feedback is new', async () => {

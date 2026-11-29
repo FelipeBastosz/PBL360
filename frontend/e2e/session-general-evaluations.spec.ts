@@ -423,7 +423,7 @@ test.describe('Session General Evaluations Flow', () => {
       individualSection.getByText('Excelente participação individual no grupo.'),
     ).toBeVisible();
     await expect(individualSection.getByText('Carlos Silva')).toBeVisible();
-    await expect(individualSection.getByText('Nota 9,0')).toBeVisible();
+    await expect(individualSection.getByTestId('feedback-nota')).toHaveText('Nota 9,0');
 
     await expect(page.getByRole('button', { name: /Editar/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Registrar/i })).toHaveCount(0);
