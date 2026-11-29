@@ -48,7 +48,6 @@ const tutorFeedback = (nota: number | null) => ({
 const FEEDBACKS: Record<string, ReceivedProblemFeedbacksResponse> = {
   p1: {
     notaFinal: 7.5,
-    individual: null,
     geral: null,
     sessoes: [
       { sessaoId: 's1', rotulo: 'Abertura', data: '03-02-2026', feedback: tutorFeedback(7.5) },
@@ -57,7 +56,6 @@ const FEEDBACKS: Record<string, ReceivedProblemFeedbacksResponse> = {
   },
   p2: {
     notaFinal: 0,
-    individual: null,
     geral: null,
     sessoes: [
       {

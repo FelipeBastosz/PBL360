@@ -14,7 +14,6 @@ const feedback = (nota: number | null) => ({
 
 const response = (sessoes: ReceivedSessionFeedback[]): ReceivedProblemFeedbacksResponse => ({
   notaFinal: null,
-  individual: null,
   geral: null,
   sessoes,
 });
