@@ -99,6 +99,15 @@ async function joinRoomByCode(page: Page, codigoSala: string) {
   );
 }
 
+async function openAttachmentsAccordion(page: Page) {
+  const section = page.getByRole('region', { name: 'Arquivos do Problema' });
+  const trigger = section.getByRole('button', { name: /Arquivos do Problema/i });
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await trigger.click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  return section;
+}
+
 async function selectFileOnInput(
   page: Page,
   options: { name: string; mimeType: string; content?: string; sizeBytes?: number },
@@ -140,10 +149,7 @@ test.describe('E2E Full-Stack: arquivos gerais do problema', () => {
 
     await page.goto(`/turmas/${room.id}/problemas/${problem.id}`);
 
-    const section = page.getByRole('region', { name: 'Arquivos do Problema' });
-    await expect(
-      section.getByRole('heading', { level: 2, name: 'Arquivos do Problema' }),
-    ).toBeVisible();
+    const section = await openAttachmentsAccordion(page);
     await expect(section.getByText('Nenhum arquivo publicado neste problema.')).toBeVisible();
     await expect(section.getByText('0 arquivos')).toBeVisible();
 
@@ -187,11 +193,14 @@ test.describe('E2E Full-Stack: arquivos gerais do problema', () => {
     await page.getByRole('button', { name: 'Voltar' }).click();
     await expect(page).toHaveURL(new RegExp(`/turmas/${room.id}/problemas/${problem.id}$`));
 
-    await section.getByRole('button', { name: 'Excluir roteiro-geral.pdf' }).click();
-    await section.getByRole('button', { name: 'Excluir', exact: true }).click();
+    const reopenedSection = await openAttachmentsAccordion(page);
+    await reopenedSection.getByRole('button', { name: 'Excluir roteiro-geral.pdf' }).click();
+    await reopenedSection.getByRole('button', { name: 'Excluir', exact: true }).click();
     await expect(page.getByText('Arquivo excluído.')).toBeVisible();
-    await expect(section.getByText('roteiro-geral.pdf')).toHaveCount(0);
-    await expect(section.getByText('Nenhum arquivo publicado neste problema.')).toBeVisible();
+    await expect(reopenedSection.getByText('roteiro-geral.pdf')).toHaveCount(0);
+    await expect(
+      reopenedSection.getByText('Nenhum arquivo publicado neste problema.'),
+    ).toBeVisible();
   });
 
   test('aluno envia próprio arquivo, baixa do professor, exclui apenas o próprio e professor exclui arquivo do aluno', async ({
@@ -208,7 +217,7 @@ test.describe('E2E Full-Stack: arquivos gerais do problema', () => {
     });
 
     await page.goto(`/turmas/${room.id}/problemas/${problem.id}`);
-    const section = page.getByRole('region', { name: 'Arquivos do Problema' });
+    const section = await openAttachmentsAccordion(page);
     await expect(section.getByText('Nenhum arquivo publicado neste problema.')).toBeVisible();
 
     await selectFileOnInput(page, {
@@ -223,13 +232,14 @@ test.describe('E2E Full-Stack: arquivos gerais do problema', () => {
     await joinRoomByCode(page, codigoSala);
 
     await page.goto(`/turmas/${room.id}/problemas/${problem.id}`);
-    await expect(section.getByText('material-professor.pdf')).toBeVisible();
+    const studentSection = await openAttachmentsAccordion(page);
+    await expect(studentSection.getByText('material-professor.pdf')).toBeVisible();
     await expect(
-      section.getByRole('button', { name: 'Excluir material-professor.pdf' }),
+      studentSection.getByRole('button', { name: 'Excluir material-professor.pdf' }),
     ).toHaveCount(0);
 
     const downloadPromise = page.waitForEvent('download');
-    await section.getByRole('button', { name: 'Baixar material-professor.pdf' }).click();
+    await studentSection.getByRole('button', { name: 'Baixar material-professor.pdf' }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toBe('material-professor.pdf');
     expect(await download.failure()).toBeNull();
@@ -240,28 +250,31 @@ test.describe('E2E Full-Stack: arquivos gerais do problema', () => {
       content: VALID_PDF,
     });
     await expect(page.getByText('Arquivo publicado.')).toBeVisible();
-    await expect(section.getByRole('button', { name: 'Excluir resumo-aluna.pdf' })).toBeVisible();
+    await expect(
+      studentSection.getByRole('button', { name: 'Excluir resumo-aluna.pdf' }),
+    ).toBeVisible();
 
-    await section.getByRole('button', { name: 'Excluir resumo-aluna.pdf' }).click();
-    await section.getByRole('button', { name: 'Excluir', exact: true }).click();
+    await studentSection.getByRole('button', { name: 'Excluir resumo-aluna.pdf' }).click();
+    await studentSection.getByRole('button', { name: 'Excluir', exact: true }).click();
     await expect(page.getByText('Arquivo excluído.')).toBeVisible();
-    await expect(section.getByText('resumo-aluna.pdf')).toHaveCount(0);
-    await expect(section.getByText('material-professor.pdf')).toBeVisible();
+    await expect(studentSection.getByText('resumo-aluna.pdf')).toHaveCount(0);
+    await expect(studentSection.getByText('material-professor.pdf')).toBeVisible();
 
     await selectFileOnInput(page, {
       name: 'anotacoes-aluna.pdf',
       mimeType: 'application/pdf',
       content: VALID_PDF,
     });
-    await expect(section.getByText('anotacoes-aluna.pdf')).toBeVisible();
+    await expect(studentSection.getByText('anotacoes-aluna.pdf')).toBeVisible();
     await logout(page);
 
     await loginAsTeacher(page);
     await page.goto(`/turmas/${room.id}/problemas/${problem.id}`);
-    await expect(section.getByText('anotacoes-aluna.pdf')).toBeVisible();
-    await section.getByRole('button', { name: 'Excluir anotacoes-aluna.pdf' }).click();
-    await section.getByRole('button', { name: 'Excluir', exact: true }).click();
+    const teacherSection = await openAttachmentsAccordion(page);
+    await expect(teacherSection.getByText('anotacoes-aluna.pdf')).toBeVisible();
+    await teacherSection.getByRole('button', { name: 'Excluir anotacoes-aluna.pdf' }).click();
+    await teacherSection.getByRole('button', { name: 'Excluir', exact: true }).click();
     await expect(page.getByText('Arquivo excluído.')).toBeVisible();
-    await expect(section.getByText('anotacoes-aluna.pdf')).toHaveCount(0);
+    await expect(teacherSection.getByText('anotacoes-aluna.pdf')).toHaveCount(0);
   });
 });

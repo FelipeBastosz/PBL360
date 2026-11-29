@@ -59,6 +59,12 @@ function renderSection(user: UserResponse = tutorUser) {
   );
 }
 
+const getTrigger = () => screen.getByRole('button', { name: /Arquivos do Problema/i });
+
+const expandAccordion = () => {
+  fireEvent.click(getTrigger());
+};
+
 const pickFile = (file: File) =>
   fireEvent.change(screen.getByLabelText('Arquivo PDF do problema'), {
     target: { files: [file] },
@@ -76,12 +82,37 @@ describe('ProblemAttachmentsSection', () => {
     vi.resetAllMocks();
   });
 
-  it('shows loading spinner while fetching and then lists files with count', async () => {
+  it('starts collapsed by default, shows file count in header, and expands/collapses on click', async () => {
+    renderSection();
+
+    const trigger = getTrigger();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(await screen.findByText('1 arquivo')).toBeInTheDocument();
+    expect(screen.queryByText('Roteiro_PBL.pdf')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Adicionar Arquivo/ })).not.toBeInTheDocument();
+
+    expandAccordion();
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Roteiro_PBL.pdf')).toBeInTheDocument();
+    expect(screen.getByText('Enviado por Carlos • Há 2 horas • 2 KB')).toBeInTheDocument();
+    const list = screen.getByRole('list');
+    expect(list.className).toContain('max-h-72');
+    expect(list.className).toContain('overflow-y-auto');
+
+    expandAccordion();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Roteiro_PBL.pdf')).not.toBeInTheDocument();
+  });
+
+  it('shows loading spinner inside expanded panel while fetching', async () => {
     const pending = deferred<ProblemAttachment[]>();
     vi.mocked(problemService.listAttachments).mockReturnValueOnce(pending.promise);
 
     renderSection();
+    expect(screen.getByText('Carregando...')).toBeInTheDocument();
 
+    expandAccordion();
     expect(
       screen.getByRole('status', { name: 'Carregando arquivos do problema' }),
     ).toBeInTheDocument();
@@ -89,27 +120,32 @@ describe('ProblemAttachmentsSection', () => {
     pending.resolve([makeAttachment('att-1', 'Roteiro_PBL.pdf')]);
 
     expect(await screen.findByText('Roteiro_PBL.pdf')).toBeInTheDocument();
-    expect(screen.getByText('Enviado por Carlos • Há 2 horas')).toBeInTheDocument();
     expect(screen.getByText('1 arquivo')).toBeInTheDocument();
   });
 
-  it('renders empty state when no files are published', async () => {
+  it('renders empty state when expanded and no files are published', async () => {
     vi.mocked(problemService.listAttachments).mockResolvedValueOnce([]);
 
     renderSection();
+    expect(await screen.findByText('0 arquivos')).toBeInTheDocument();
 
-    expect(await screen.findByText('Nenhum arquivo publicado neste problema.')).toBeInTheDocument();
-    expect(screen.getByText('0 arquivos')).toBeInTheDocument();
+    expandAccordion();
+
+    expect(screen.getByText('Nenhum arquivo publicado neste problema.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Adicionar Arquivo/ })).toBeInTheDocument();
+    expect(screen.getByText('Apenas PDF, de até 10 MB.')).toBeInTheDocument();
   });
 
-  it('renders error alert and recovers when clicking "Tentar novamente"', async () => {
+  it('renders error alert when expanded and recovers on "Tentar novamente"', async () => {
     vi.mocked(problemService.listAttachments)
       .mockRejectedValueOnce(new ApiError(500, ['Erro ao carregar arquivos.']))
       .mockResolvedValueOnce([makeAttachment('att-1', 'Roteiro_PBL.pdf')]);
 
     renderSection();
+    expect(await screen.findByText('Erro ao carregar')).toBeInTheDocument();
 
-    expect(await screen.findByText('Erro ao carregar arquivos.')).toBeInTheDocument();
+    expandAccordion();
+    expect(screen.getByText('Erro ao carregar arquivos.')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
 
@@ -124,7 +160,8 @@ describe('ProblemAttachmentsSection', () => {
     });
 
     renderSection(studentUser);
-    await screen.findByText('Roteiro_PBL.pdf');
+    await screen.findByText('1 arquivo');
+    expandAccordion();
 
     const file = new File(['%PDF-1.4'], 'Material_Aluno.pdf', { type: 'application/pdf' });
     pickFile(file);
@@ -147,7 +184,8 @@ describe('ProblemAttachmentsSection', () => {
 
   it('rejects non-PDF and > 10 MB files without calling the API', async () => {
     renderSection();
-    await screen.findByText('Roteiro_PBL.pdf');
+    await screen.findByText('1 arquivo');
+    expandAccordion();
 
     pickFile(new File(['texto'], 'anotacoes.txt', { type: 'text/plain' }));
     expect(await screen.findByText('Envie um arquivo PDF.')).toBeInTheDocument();
@@ -168,8 +206,10 @@ describe('ProblemAttachmentsSection', () => {
     vi.mocked(parseBlobError).mockResolvedValueOnce('Erro ao baixar arquivo.');
 
     renderSection(studentUser);
+    await screen.findByText('1 arquivo');
+    expandAccordion();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Baixar Roteiro_PBL.pdf' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Baixar Roteiro_PBL.pdf' }));
     await waitFor(() => expect(triggerBlobDownload).toHaveBeenCalledWith(blob, 'Roteiro_PBL.pdf'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Baixar Roteiro_PBL.pdf' }));
@@ -186,10 +226,10 @@ describe('ProblemAttachmentsSection', () => {
     vi.mocked(problemService.deleteAttachment).mockResolvedValue(undefined);
 
     renderSection(studentUser);
+    await screen.findByText('2 arquivos');
+    expandAccordion();
 
-    expect(
-      await screen.findByRole('button', { name: 'Excluir Meu_Arquivo.pdf' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Excluir Meu_Arquivo.pdf' })).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Excluir Roteiro_PBL.pdf' }),
     ).not.toBeInTheDocument();
@@ -207,8 +247,10 @@ describe('ProblemAttachmentsSection', () => {
     cleanup();
     vi.mocked(problemService.listAttachments).mockResolvedValueOnce([studentMine]);
     renderSection(tutorUser);
+    await screen.findByText('1 arquivo');
+    expandAccordion();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Excluir Meu_Arquivo.pdf' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir Meu_Arquivo.pdf' }));
     fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
 
     await waitFor(() => expect(screen.queryByText('Meu_Arquivo.pdf')).not.toBeInTheDocument());
