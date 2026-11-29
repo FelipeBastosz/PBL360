@@ -65,6 +65,43 @@ describe('DeleteProblemModal', () => {
     expect(onCancel).toHaveBeenCalledOnce();
   });
 
+  it('renders blocked modal when problem has general attachments even with zero sessions', async () => {
+    const user = userEvent.setup();
+    const onCancel = vi.fn();
+
+    const { rerender } = render(
+      <DeleteProblemModal
+        problemTitle="Problema 1 - Com Anexos"
+        impact={{ ...zeroImpact, anexosGerais: 2 }}
+        isOpen={true}
+        isLoading={false}
+        onConfirm={vi.fn()}
+        onCancel={onCancel}
+      />,
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Não é possível excluir o problema' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/2 anexos gerais vinculados/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sim, excluir problema' })).not.toBeInTheDocument();
+
+    rerender(
+      <DeleteProblemModal
+        problemTitle="Problema 1 - Com Anexo"
+        impact={{ ...zeroImpact, anexosGerais: 1 }}
+        isOpen={true}
+        isLoading={false}
+        onConfirm={vi.fn()}
+        onCancel={onCancel}
+      />,
+    );
+
+    expect(screen.getByText(/1 anexo geral vinculado/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Entendi' }));
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
   it('renders confirmation modal and allows deletion when problem has no sessions', async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn();
