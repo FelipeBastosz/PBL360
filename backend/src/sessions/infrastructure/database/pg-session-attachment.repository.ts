@@ -2,8 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { firstRowOrNull, requireFirstRow } from '@/shared/database/rows';
+import { AttachmentCategory } from '../../domain/enums/attachment-category.enum';
 import { SessionAttachment } from '../../domain/entities/session-attachment.entity';
 import type {
+  ProblemTableReportSummary,
   SessionAttachmentFile,
   SessionAttachmentRepository,
   SessionAttachmentSummary,
@@ -14,19 +16,27 @@ interface SummaryRow {
   fileName: string;
   mimeType: string;
   sizeBytes: number;
+  category: AttachmentCategory;
   uploaderId: string;
   uploaderName: string;
   createdAt: Date;
 }
 
+interface ProblemTableReportRow extends SummaryRow {
+  sessionId: string;
+  sessionTitle: string;
+  sessionDate: string;
+  sessionOrderIndex: number;
+}
+
 const SUMMARY_COLUMNS = `
   a.id, a.file_name AS "fileName", a.mime_type AS "mimeType", a.size_bytes AS "sizeBytes",
-  u.id AS "uploaderId", u.name AS "uploaderName", a.created_at AS "createdAt"`;
+  a.category, u.id AS "uploaderId", u.name AS "uploaderName", a.created_at AS "createdAt"`;
 
 const INSERT_SQL = `
   WITH inserted AS (
-    INSERT INTO session_attachments (session_id, uploaded_by, file_name, mime_type, size_bytes, content)
-    VALUES ($1, $2, $3, $4, $5, $6)
+    INSERT INTO session_attachments (session_id, uploaded_by, file_name, mime_type, size_bytes, category, content)
+    VALUES ($1, $2, $3, $4, $5, $6, $7)
     RETURNING *
   )
   SELECT ${SUMMARY_COLUMNS} FROM inserted a JOIN users u ON u.id = a.uploaded_by;`;
@@ -37,6 +47,21 @@ const LIST_SQL = `
   JOIN users u ON u.id = a.uploaded_by
   WHERE a.session_id = $1
   ORDER BY a.created_at DESC;`;
+
+const LIST_TABLE_REPORTS_BY_PROBLEM_SQL = `
+  SELECT ${SUMMARY_COLUMNS},
+         s.id AS "sessionId", s.title AS "sessionTitle",
+         to_char(s.date, 'YYYY-MM-DD') AS "sessionDate", s.order_index AS "sessionOrderIndex"
+  FROM sessions s
+  JOIN problems p ON p.id = s.problem_id
+  JOIN rooms r ON r.id = p.room_id
+  JOIN session_attachments a ON a.session_id = s.id
+  JOIN users u ON u.id = a.uploaded_by
+  WHERE s.problem_id = $1
+    AND p.room_id = $2
+    AND r.deleted_at IS NULL
+    AND a.category = $3
+  ORDER BY s.date ASC, s.order_index ASC, a.created_at DESC, a.id DESC;`;
 
 const FILE_SQL = `
   SELECT file_name AS "fileName", mime_type AS "mimeType", content
@@ -53,8 +78,19 @@ const toSummary = (row: SummaryRow): SessionAttachmentSummary => ({
   fileName: row.fileName,
   mimeType: row.mimeType,
   sizeBytes: Number(row.sizeBytes),
+  category: row.category,
   uploader: { id: row.uploaderId, name: row.uploaderName },
   createdAt: row.createdAt,
+});
+
+const toProblemTableReport = (row: ProblemTableReportRow): ProblemTableReportSummary => ({
+  ...toSummary(row),
+  session: {
+    id: row.sessionId,
+    title: row.sessionTitle,
+    date: row.sessionDate,
+    orderIndex: Number(row.sessionOrderIndex),
+  },
 });
 
 @Injectable()
@@ -71,6 +107,7 @@ export class PgSessionAttachmentRepository implements SessionAttachmentRepositor
       attachment.fileName,
       attachment.mimeType,
       attachment.sizeBytes,
+      attachment.category,
       attachment.content,
     ]);
     return toSummary(requireFirstRow(rows, 'Failed to persist session attachment.'));
@@ -79,6 +116,17 @@ export class PgSessionAttachmentRepository implements SessionAttachmentRepositor
   async listBySession(sessionId: string): Promise<SessionAttachmentSummary[]> {
     const rows = await this.attachments.query<SummaryRow[]>(LIST_SQL, [sessionId]);
     return rows.map(toSummary);
+  }
+
+  async listTableReportsByProblem(
+    roomId: string,
+    problemId: string,
+  ): Promise<ProblemTableReportSummary[]> {
+    const rows = await this.attachments.query<ProblemTableReportRow[]>(
+      LIST_TABLE_REPORTS_BY_PROBLEM_SQL,
+      [problemId, roomId, AttachmentCategory.TABLE_REPORT],
+    );
+    return rows.map(toProblemTableReport);
   }
 
   async findFile(sessionId: string, attachmentId: string): Promise<SessionAttachmentFile | null> {

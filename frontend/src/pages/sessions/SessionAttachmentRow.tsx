@@ -11,6 +11,7 @@ const ICON_BUTTON_CLASS =
 type RowProps = {
   attachment: SessionAttachment;
   canDelete: boolean;
+  isDownloading?: boolean;
   onDownload: () => void;
   onDelete: () => Promise<void>;
 };
@@ -58,12 +59,14 @@ function RowActions({
   fileName,
   canDelete,
   isConfirming,
+  isDownloading,
   onDownload,
   onAskDelete,
 }: {
   fileName: string;
   canDelete: boolean;
   isConfirming: boolean;
+  isDownloading: boolean;
   onDownload: () => void;
   onAskDelete: () => void;
 }) {
@@ -72,10 +75,19 @@ function RowActions({
       <button
         type="button"
         onClick={onDownload}
+        disabled={isDownloading}
         aria-label={`Baixar ${fileName}`}
-        className={cn(ICON_BUTTON_CLASS, 'text-brand-accent hover:bg-brand-soft')}
+        aria-busy={isDownloading || undefined}
+        className={cn(
+          ICON_BUTTON_CLASS,
+          'text-brand-accent hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-60',
+        )}
       >
-        <ArrowDownTrayIcon className="size-5" aria-hidden />
+        {isDownloading ? (
+          <Spinner className="size-5" />
+        ) : (
+          <ArrowDownTrayIcon className="size-5" aria-hidden />
+        )}
       </button>
       {canDelete && (
         <button
@@ -92,7 +104,13 @@ function RowActions({
   );
 }
 
-export function SessionAttachmentRow({ attachment, canDelete, onDownload, onDelete }: RowProps) {
+export function SessionAttachmentRow({
+  attachment,
+  canDelete,
+  isDownloading = false,
+  onDownload,
+  onDelete,
+}: RowProps) {
   const [isConfirming, setIsConfirming] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -119,6 +137,7 @@ export function SessionAttachmentRow({ attachment, canDelete, onDownload, onDele
         fileName={attachment.nomeArquivo}
         canDelete={canDelete}
         isConfirming={isConfirming}
+        isDownloading={isDownloading}
         onDownload={onDownload}
         onAskDelete={() => setIsConfirming(true)}
       />

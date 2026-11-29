@@ -7,6 +7,8 @@ export interface ProblemDeletionImpact {
   grades: number;
   feedbacks: number;
   evaluations: number;
+  deliveries: number;
+  problemAttachments: number;
 }
 
 export interface ProblemRepository {

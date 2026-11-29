@@ -11,6 +11,7 @@ export const ROUTES = {
   resetPasswordSuccess: '/recuperar-senha/concluido',
   myAccount: '/minha-conta',
   rooms: '/turmas',
+  joinRoomByLink: '/salas/:codigoSala',
   createRoom: '/turmas/nova',
   createRoomSuccess: '/turmas/nova/sucesso',
   manageRooms: '/turmas/gerenciar',
@@ -58,4 +59,5 @@ export const ROUTES = {
   sessionFeedback: '/turmas/:roomId/problemas/:problemId/sessoes/:sessionId/feedback',
   problemFeedbacks: '/turmas/:roomId/problemas/:problemId/feedbacks',
   problemFormula: '/turmas/:roomId/problemas/:problemId/formula',
+  problemTableReports: '/turmas/:roomId/problemas/:problemId/relatorios-mesa',
 } as const;
