@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '@/hooks/useToast';
 import { toApiError } from '@/services/apiError';
 import {
@@ -9,7 +9,7 @@ import {
 import { sessionService } from '@/services/session.service';
 import type { ProblemTableReport, Session } from '@/types/session';
 import { parseApiDate } from '@/utils/date';
-import { triggerBlobDownload } from '@/utils/download';
+import { parseBlobError, triggerBlobDownload } from '@/utils/download';
 
 export type SessionTableReportsGroup = {
   session: Session;
@@ -71,47 +71,120 @@ const INITIAL_STATE: TableReportsState = {
   error: null,
 };
 
-export function useProblemTableReports(roomId: string, problemId: string, isProfessor: boolean) {
-  const { notify } = useToast();
-  const requestKey = `${roomId}:${problemId}:${isProfessor}`;
-  const [state, setState] = useState<TableReportsState>(INITIAL_STATE);
-
+function useFocusRevalidation(enabled: boolean, onRevalidate: () => void) {
   useEffect(() => {
-    if (!roomId || !problemId) return;
-    let active = true;
-    loadProblemData(roomId, problemId, isProfessor)
-      .then((data) => {
-        if (active) setState({ key: requestKey, ...data, error: null });
-      })
-      .catch((caught) => {
-        if (active)
-          setState({ ...INITIAL_STATE, key: requestKey, error: toApiError(caught).message });
-      });
-    return () => {
-      active = false;
+    if (!enabled) return;
+    const handleFocus = () => onRevalidate();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') onRevalidate();
     };
-  }, [roomId, problemId, isProfessor, requestKey]);
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [enabled, onRevalidate]);
+}
+
+function useReportDownload() {
+  const { notify } = useToast();
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const downloadingRef = useRef<string | null>(null);
 
   const downloadReport = useCallback(
     async (report: ProblemTableReport) => {
+      if (downloadingRef.current !== null) return;
+      downloadingRef.current = report.id;
+      setDownloadingId(report.id);
       try {
         const blob = await sessionService.downloadAttachment(report.sessao.id, report.id);
         triggerBlobDownload(blob, report.nomeArquivo);
-      } catch {
-        notify({ tone: 'error', message: 'Não foi possível baixar o relatório de mesa.' });
+      } catch (caught) {
+        const message =
+          (await parseBlobError(caught)) || 'Não foi possível baixar o relatório de mesa.';
+        notify({ tone: 'error', message });
+      } finally {
+        downloadingRef.current = null;
+        setDownloadingId(null);
       }
     },
     [notify],
   );
 
-  const isLoading = Boolean(roomId && problemId) && state.key !== requestKey;
+  return { downloadingId, downloadReport };
+}
+
+function useReportsLoader(roomId: string, problemId: string, isProfessor: boolean) {
+  const requestKey = roomId && problemId ? `${roomId}:${problemId}:${isProfessor}` : '';
+  const [state, setState] = useState<TableReportsState>(INITIAL_STATE);
+  const requestIdRef = useRef(0);
+  const inFlightRef = useRef(false);
+
+  const fetchReports = useCallback(
+    (silent: boolean) => {
+      if (!requestKey || (silent && inFlightRef.current)) return;
+      const requestId = ++requestIdRef.current;
+      inFlightRef.current = true;
+      loadProblemData(roomId, problemId, isProfessor)
+        .then((data) => {
+          if (requestId === requestIdRef.current)
+            setState({ key: requestKey, ...data, error: null });
+        })
+        .catch((caught) => {
+          if (requestId !== requestIdRef.current) return;
+          const message = toApiError(caught).message;
+          setState((prev) =>
+            silent && prev.key === requestKey && !prev.error
+              ? prev
+              : { ...INITIAL_STATE, key: requestKey, error: message },
+          );
+        })
+        .finally(() => {
+          if (requestId === requestIdRef.current) inFlightRef.current = false;
+        });
+    },
+    [roomId, problemId, isProfessor, requestKey],
+  );
+
+  useEffect(() => {
+    fetchReports(false);
+    return () => {
+      requestIdRef.current += 1;
+      inFlightRef.current = false;
+    };
+  }, [fetchReports]);
+
+  return { requestKey, state, setState, fetchReports };
+}
+
+export function useProblemTableReports(roomId: string, problemId: string, isProfessor: boolean) {
+  const { requestKey, state, setState, fetchReports } = useReportsLoader(
+    roomId,
+    problemId,
+    isProfessor,
+  );
+  const { downloadingId, downloadReport } = useReportDownload();
+
+  const refetch = useCallback(() => {
+    if (!requestKey) return;
+    setState(INITIAL_STATE);
+    fetchReports(false);
+  }, [requestKey, setState, fetchReports]);
+
+  const revalidate = useCallback(() => fetchReports(true), [fetchReports]);
+  useFocusRevalidation(Boolean(requestKey), revalidate);
+
+  const isCurrent = Boolean(requestKey) && state.key === requestKey;
 
   return {
-    room: state.room,
-    problem: state.problem,
-    groups: state.groups,
-    isLoading,
-    error: state.error,
+    room: isCurrent ? state.room : null,
+    problem: isCurrent ? state.problem : null,
+    groups: isCurrent ? state.groups : [],
+    isLoading: Boolean(requestKey) && !isCurrent,
+    error: isCurrent ? state.error : null,
+    downloadingId,
     downloadReport,
+    refetch,
   };
 }

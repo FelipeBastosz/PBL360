@@ -8,6 +8,7 @@ import type { SessionTableReportsGroup } from '../useProblemTableReports';
 type SessionTableReportsSectionProps = {
   group: SessionTableReportsGroup;
   sessionPath: string;
+  downloadingId?: string | null;
   onDownload: (report: ProblemTableReport) => void;
 };
 
@@ -15,8 +16,9 @@ const noopDelete = async () => undefined;
 
 function SectionBody({
   group,
+  downloadingId,
   onDownload,
-}: Pick<SessionTableReportsSectionProps, 'group' | 'onDownload'>) {
+}: Pick<SessionTableReportsSectionProps, 'group' | 'downloadingId' | 'onDownload'>) {
   if (group.reports.length === 0) {
     return (
       <p className="py-2 text-center text-sm text-muted">
@@ -31,6 +33,7 @@ function SectionBody({
           key={report.id}
           attachment={report}
           canDelete={false}
+          isDownloading={downloadingId === report.id}
           onDownload={() => onDownload(report)}
           onDelete={noopDelete}
         />
@@ -42,6 +45,7 @@ function SectionBody({
 export function SessionTableReportsSection({
   group,
   sessionPath,
+  downloadingId,
   onDownload,
 }: SessionTableReportsSectionProps) {
   const { session } = group;
@@ -71,7 +75,7 @@ export function SessionTableReportsSection({
           <ArrowRightIcon className="size-4" aria-hidden />
         </Link>
       </header>
-      <SectionBody group={group} onDownload={onDownload} />
+      <SectionBody group={group} downloadingId={downloadingId} onDownload={onDownload} />
     </section>
   );
 }
