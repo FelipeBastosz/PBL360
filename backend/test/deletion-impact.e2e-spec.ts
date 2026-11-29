@@ -28,7 +28,14 @@ const EMPTY_SESSION = {
   feedbacks: 0,
   avaliacaoGeral: 0,
 };
-const EMPTY_PROBLEM = { sessoes: 0, notas: 0, feedbacks: 0, avaliacoes: 0, entregas: 0 };
+const EMPTY_PROBLEM = {
+  sessoes: 0,
+  notas: 0,
+  feedbacks: 0,
+  avaliacoes: 0,
+  entregas: 0,
+  anexosGerais: 0,
+};
 
 describe('Deletion impact (e2e)', () => {
   let app: INestApplication;
@@ -178,7 +185,14 @@ describe('Deletion impact (e2e)', () => {
       feedbacks: 1,
       avaliacaoGeral: 0,
     };
-    const expectedProblem = { sessoes: 1, notas: 1, avaliacoes: 1, feedbacks: 2, entregas: 0 };
+    const expectedProblem = {
+      sessoes: 1,
+      notas: 1,
+      avaliacoes: 1,
+      feedbacks: 2,
+      entregas: 0,
+      anexosGerais: 0,
+    };
     const sessionImpact = await api(app, fixture.owner)
       .get(`${sessionPath(sessionId)}/impacto-exclusao`)
       .expect(200);
@@ -228,6 +242,7 @@ describe('Deletion impact (e2e)', () => {
         feedbacks: 0,
         evaluations: 0,
         deliveries: 0,
+        problemAttachments: 0,
       });
     const response = await api(app, fixture.owner).delete(problemPath()).expect(409);
     expect(response.body).toMatchObject({ detalhes: { ...EMPTY_PROBLEM, feedbacks: 1 } });
