@@ -138,9 +138,14 @@ test.describe('E2E Full-Stack: evolução do aluno para o professor', () => {
   });
 
   test('troca de aluno e mostra apenas os dados do novo aluno', async ({ page }) => {
-    await openStudentEvolution(page);
+    const previous = await openStudentEvolution(page);
 
-    const response = page.waitForResponse(isPerformanceResponse);
+    // Ignores late or repeated answers for the previous student (React runs effects twice in dev).
+    const response = page.waitForResponse(
+      (answer) =>
+        isPerformanceResponse(answer) &&
+        !new URL(answer.url()).pathname.includes(`/alunos/${previous.aluno.id}/`),
+    );
     await page.getByLabel('Trocar aluno').selectOption({ label: OTHER_STUDENT_NAME });
     const body = await readPerformance(response);
 

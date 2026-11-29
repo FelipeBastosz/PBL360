@@ -28,9 +28,11 @@ const focusCard = (page: Page) => page.getByRole('region', { name: 'Sessão sele
 async function openMyEvolution(page: Page) {
   await loginAsStudent(page);
   await openSeedRoom(page);
-  const answers: Response[] = [];
+  // In development React runs effects twice, so each problem may be requested twice:
+  // keep one answer per problem.
+  const answers = new Map<string, Response>();
   page.on('response', (response) => {
-    if (isMyFeedbacksResponse(response)) answers.push(response);
+    if (isMyFeedbacksResponse(response)) answers.set(new URL(response.url()).pathname, response);
   });
 
   await page.getByRole('link', { name: /Minha evolução/ }).click();
@@ -39,9 +41,10 @@ async function openMyEvolution(page: Page) {
   await expect(
     focusCard(page).or(page.getByText('Nenhuma sessão registrada')).first(),
   ).toBeVisible();
-  expect(answers.length).toBeGreaterThan(0);
-  answers.forEach((answer) => expect(answer.status()).toBe(200));
-  const problems = (await Promise.all(answers.map((answer) => answer.json()))) as ReceivedProblem[];
+  const unique = [...answers.values()];
+  expect(unique.length).toBeGreaterThan(0);
+  unique.forEach((answer) => expect(answer.status()).toBe(200));
+  const problems = (await Promise.all(unique.map((answer) => answer.json()))) as ReceivedProblem[];
   return problems.flatMap((problem) => problem.sessoes);
 }
 
