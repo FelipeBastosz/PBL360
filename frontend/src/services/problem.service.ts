@@ -1,14 +1,17 @@
 import type {
   CreateProblemPayload,
   Problem,
-  UpdateProblemPayload,
+  ProblemAttachment,
   ProblemDeletionImpact,
   ProblemPerformanceTable,
+  UpdateProblemPayload,
 } from '@/types/problem';
 import type { ExportProblemReportOptions } from '@/types/problemReport';
 import { api } from './api';
 
 const problemsOf = (roomId: string) => `/salas/${roomId}/problemas`;
+const attachmentsOf = (roomId: string, problemId: string) =>
+  `${problemsOf(roomId)}/${problemId}/anexos`;
 
 export const problemService = {
   list: (roomId: string) => api.get<Problem[]>(problemsOf(roomId)).then((r) => r.data),
@@ -56,4 +59,37 @@ export const problemService = {
         responseType: 'blob',
       })
       .then((r) => r.data),
+
+  listAttachments: (roomId: string, problemId: string) =>
+    api.get<ProblemAttachment[]>(attachmentsOf(roomId, problemId)).then((r) => r.data),
+
+  uploadAttachment: (
+    roomId: string,
+    problemId: string,
+    file: File,
+    onProgress?: (percent: number) => void,
+  ) => {
+    const form = new FormData();
+    form.append('arquivo', file);
+    return api
+      .post<ProblemAttachment>(attachmentsOf(roomId, problemId), form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: (event) => {
+          if (onProgress && event.total && event.total > 0) {
+            onProgress(Math.min(100, Math.round((event.loaded * 100) / event.total)));
+          }
+        },
+      })
+      .then((r) => r.data);
+  },
+
+  downloadAttachment: (roomId: string, problemId: string, attachmentId: string) =>
+    api
+      .get<Blob>(`${attachmentsOf(roomId, problemId)}/${attachmentId}/arquivo`, {
+        responseType: 'blob',
+      })
+      .then((r) => r.data),
+
+  deleteAttachment: (roomId: string, problemId: string, attachmentId: string) =>
+    api.delete<void>(`${attachmentsOf(roomId, problemId)}/${attachmentId}`).then(() => undefined),
 };

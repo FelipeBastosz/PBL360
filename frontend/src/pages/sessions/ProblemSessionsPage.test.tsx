@@ -16,7 +16,7 @@ vi.mock('@/services/room.service', () => ({
   roomService: { getById: vi.fn(), listMyRooms: vi.fn() },
 }));
 vi.mock('@/services/problem.service', () => ({
-  problemService: { getById: vi.fn(), list: vi.fn() },
+  problemService: { getById: vi.fn(), list: vi.fn(), listAttachments: vi.fn() },
 }));
 vi.mock('@/services/session.service', () => ({
   sessionService: { list: vi.fn(), listForRoom: vi.fn() },
@@ -112,18 +112,41 @@ describe('ProblemSessionsPage', () => {
     vi.clearAllMocks();
     vi.mocked(roomService.getById).mockResolvedValue(mockRoom);
     vi.mocked(problemService.getById).mockResolvedValue(mockProblem);
+    vi.mocked(problemService.listAttachments).mockResolvedValue([]);
     vi.mocked(sessionService.list).mockResolvedValue([]);
   });
 
   describe('when user is a professor', () => {
-    it('renders problem header, Relatório Final, Fórmulas cards and empty state', async () => {
+    it('renders shortcuts, collapsed Arquivos do Problema accordion before search, and empty state', async () => {
       renderPage(mockTeacher);
 
       expect(await screen.findByText('Problema 01')).toBeInTheDocument();
       expect(screen.getByText('TP02')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /relatório final/i })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /fórmulas/i })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /relatórios de mesa/i })).toBeInTheDocument();
+      const tableReportsBtn = screen.getByRole('button', { name: /relatórios de mesa/i });
+      expect(tableReportsBtn).toBeInTheDocument();
+
+      const accordionBtn = await screen.findByRole('button', { name: /arquivos do problema/i });
+      expect(accordionBtn).toHaveAttribute('aria-expanded', 'false');
+      expect(await screen.findByText('0 arquivos')).toBeInTheDocument();
+      expect(
+        screen.queryByText('Nenhum arquivo publicado neste problema.'),
+      ).not.toBeInTheDocument();
+
+      const searchInput = screen.getByLabelText('Pesquisar sessão');
+      expect(
+        tableReportsBtn.compareDocumentPosition(accordionBtn) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        accordionBtn.compareDocumentPosition(searchInput) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+
+      await userEvent.click(accordionBtn);
+      expect(accordionBtn).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByText('Nenhum arquivo publicado neste problema.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /adicionar arquivo/i })).toBeInTheDocument();
+
       expect(screen.getByText('Nenhuma sessão cadastrada neste problema.')).toBeInTheDocument();
 
       const fab = screen.getByRole('button', { name: /ações da sessão/i });
@@ -152,11 +175,17 @@ describe('ProblemSessionsPage', () => {
       vi.mocked(sessionService.listForRoom).mockResolvedValue([]);
     });
 
-    it('renders Relatórios de Mesa and hides professor-only actions for student', async () => {
+    it('renders Relatórios de Mesa and Arquivos do Problema accordion while hiding professor-only actions for student', async () => {
       renderPage(mockStudent);
 
       expect(await screen.findByText('Problema 01')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /relatórios de mesa/i })).toBeInTheDocument();
+
+      const accordionBtn = await screen.findByRole('button', { name: /arquivos do problema/i });
+      expect(accordionBtn).toHaveAttribute('aria-expanded', 'false');
+      await userEvent.click(accordionBtn);
+      expect(screen.getByRole('button', { name: /adicionar arquivo/i })).toBeInTheDocument();
+
       expect(screen.queryByRole('button', { name: /relatório final/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /fórmulas/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /ações da sessão/i })).not.toBeInTheDocument();
@@ -194,6 +223,7 @@ describe('ProblemSessionsPage', () => {
       expect(roomService.getById).not.toHaveBeenCalled();
       expect(problemService.getById).not.toHaveBeenCalled();
       expect(sessionService.list).not.toHaveBeenCalled();
+      expect(problemService.listAttachments).toHaveBeenCalledWith('room-1', 'prob-1');
     });
   });
 });
