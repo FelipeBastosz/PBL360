@@ -8,6 +8,7 @@ import { EvaluationGradeCard } from './EvaluationGradeCard';
 import { sessionSubtitle } from './sessionSubtitle';
 import { FeedbackCard } from './FeedbackCard';
 import { FeedbackEmptyState } from './FeedbackEmptyState';
+import { GradeChangeNotice } from './GradeChangeNotice';
 import { GeneralFeedbackSection } from './ProblemFeedbackSections';
 import { useProblemFeedbacks } from './useProblemFeedbacks';
 import type { ReceivedProblemFeedbacksResponse, ReceivedSessionFeedback } from '@/types/feedback';
@@ -16,6 +17,7 @@ import { cn } from '@/utils/cn';
 function SessionItem({ item }: { item: ReceivedSessionFeedback }) {
   const avaliacoes = item.feedback?.avaliacoes ?? item.avaliacoes;
   const subtitle = sessionSubtitle(item.rotulo, item.data);
+  const alteracao = item.alteracaoNota ?? item.feedback?.alteracaoNota;
   if (avaliacoes) {
     return (
       <EvaluationGradeCard
@@ -23,7 +25,9 @@ function SessionItem({ item }: { item: ReceivedSessionFeedback }) {
         nota={item.feedback?.nota ?? item.nota}
         subtitle={subtitle}
         feedback={item.feedback}
-      />
+      >
+        <GradeChangeNotice alteracao={alteracao} />
+      </EvaluationGradeCard>
     );
   }
   if (!item.feedback) {
@@ -47,7 +51,9 @@ function SessionItem({ item }: { item: ReceivedSessionFeedback }) {
       subtitle={subtitle}
       avaliacoes={item.feedback.avaliacoes}
       emptyTextMessage="Nenhum feedback textual registrado para esta sessão."
-    />
+    >
+      <GradeChangeNotice alteracao={alteracao} />
+    </FeedbackCard>
   );
 }
 

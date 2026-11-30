@@ -170,6 +170,7 @@ describe('Received feedbacks (e2e)', () => {
       nota: 9,
     });
     expect(Object.keys(first.body as FeedbackBody).sort()).toEqual([
+      'alteracaoNota',
       'autor',
       'criadoEm',
       'editadoEm',
