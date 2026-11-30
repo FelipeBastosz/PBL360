@@ -1,7 +1,11 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test, type Page } from '@playwright/test';
 
 export const API_URL = 'http://localhost:3000/api';
 const DEFAULT_PASSWORD = 'senha-secreta';
+const CACHE_FILE = join(tmpdir(), 'pbl360-e2e-session-cache.json');
 
 export interface AuthSession {
   token: string;
@@ -18,6 +22,37 @@ export interface AuthSession {
 }
 
 const sessionCache = new Map<string, AuthSession>();
+
+function readDiskCache(): Record<string, AuthSession> {
+  try {
+    if (!existsSync(CACHE_FILE)) return {};
+    return JSON.parse(readFileSync(CACHE_FILE, 'utf8')) as Record<string, AuthSession>;
+  } catch {
+    return {};
+  }
+}
+
+function writeDiskCache(key: string, session: AuthSession) {
+  try {
+    const current = readDiskCache();
+    current[key] = session;
+    writeFileSync(CACHE_FILE, JSON.stringify(current), 'utf8');
+  } catch {
+    // ignore cache write issues
+  }
+}
+
+async function isSessionValid(session: AuthSession): Promise<boolean> {
+  if (new Date(session.expiraEm).getTime() - Date.now() < 5 * 60 * 1000) return false;
+  try {
+    const res = await fetch(`${API_URL}/usuarios/meu-aceite-termo`, {
+      headers: { Authorization: `Bearer ${session.token}` },
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
 
 export async function skipIfBackendUnavailable() {
   try {
@@ -40,8 +75,14 @@ export async function signInViaApi(
 ): Promise<AuthSession> {
   const cacheKey = `${email}:${password}`;
   if (!options.forceFresh) {
-    const cached = sessionCache.get(cacheKey);
-    if (cached) return cached;
+    const inMemory = sessionCache.get(cacheKey);
+    if (inMemory) return inMemory;
+
+    const fromDisk = readDiskCache()[cacheKey];
+    if (fromDisk && (await isSessionValid(fromDisk))) {
+      sessionCache.set(cacheKey, fromDisk);
+      return fromDisk;
+    }
   }
 
   let res: Response | undefined;
@@ -75,6 +116,7 @@ export async function signInViaApi(
     }
   }
   sessionCache.set(cacheKey, session);
+  writeDiskCache(cacheKey, session);
   return session;
 }
 
