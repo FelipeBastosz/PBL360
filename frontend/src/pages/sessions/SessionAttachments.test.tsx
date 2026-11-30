@@ -131,6 +131,25 @@ describe('SessionAttachments', () => {
   });
 
   describe('Relatório de Mesa section', () => {
+    it('keeps Adicionar Relatório hidden while attachments are still loading', async () => {
+      asTableSecretary();
+      let resolveList!: (items: SessionAttachment[]) => void;
+      vi.mocked(sessionService.listAttachments).mockImplementation(
+        () =>
+          new Promise<SessionAttachment[]>((resolve) => {
+            resolveList = resolve;
+          }),
+      );
+      renderAttachments();
+
+      await waitFor(() => expect(evaluationService.getSelfAssessment).toHaveBeenCalled());
+      expect(screen.queryByRole('button', { name: /Adicionar Relatório/ })).not.toBeInTheDocument();
+
+      resolveList([attachment('r1', 'Ata_Existente.pdf', 10, undefined, 'RELATORIO_MESA')]);
+      expect(await screen.findByText('Ata_Existente.pdf')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Adicionar Relatório/ })).not.toBeInTheDocument();
+    });
+
     it('renders Relatório de Mesa right above Anexos da Sessão and partitions items by category', async () => {
       asTableSecretary();
       vi.mocked(sessionService.listAttachments).mockResolvedValue([

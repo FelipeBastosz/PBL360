@@ -131,7 +131,8 @@ export function SessionAttachments({
 
   const tableReports = attachments.filter((item) => item.categoria === 'RELATORIO_MESA');
   const sessionDocuments = attachments.filter((item) => item.categoria !== 'RELATORIO_MESA');
-  const canUploadTableReport = canUpload && isTableSecretary && tableReports.length === 0;
+  const canUploadTableReport =
+    canUpload && !isLoading && isTableSecretary && tableReports.length === 0;
 
   return (
     <div className={cn('flex min-w-0 flex-col gap-4', className)}>
