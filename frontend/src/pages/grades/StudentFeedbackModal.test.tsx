@@ -23,6 +23,8 @@ const mockStudent: StudentGradeRow = {
   matricula: '26121190',
   sessoes: [],
   notaFinal: 8.5,
+  autoavaliacao: { nota: null, situacao: 'PENDENTE' },
+  pares: { nota: null, situacao: 'PENDENTE' },
 };
 
 describe('StudentFeedbackModal', () => {
@@ -66,7 +68,7 @@ describe('StudentFeedbackModal', () => {
     expect(screen.queryByText('Ana Silva')).not.toBeInTheDocument();
   });
 
-  it('validates required fields preventing empty submit and bounds checking on grade', async () => {
+  it('validates required grade and bounds checking while keeping feedback comment optional', async () => {
     const user = userEvent.setup();
 
     render(
@@ -86,7 +88,7 @@ describe('StudentFeedbackModal', () => {
     await user.click(saveButton);
 
     expect(screen.getByText('A nota é obrigatória.')).toBeInTheDocument();
-    expect(screen.getByText('O comentário de feedback é obrigatório.')).toBeInTheDocument();
+    expect(screen.queryByText('O comentário de feedback é obrigatório.')).not.toBeInTheDocument();
     expect(feedbackService.saveStudentFeedback).not.toHaveBeenCalled();
 
     // Out of range grade
@@ -95,6 +97,142 @@ describe('StudentFeedbackModal', () => {
     await user.click(saveButton);
 
     expect(screen.getByText('A nota deve estar entre 0 e 10.')).toBeInTheDocument();
+  });
+
+  it('submits payload with empty comment when comment is omitted', async () => {
+    const user = userEvent.setup();
+    const handleSaved = vi.fn();
+    const handleClose = vi.fn();
+    const mockSavedResponse: StudentProblemFeedbackResponse = {
+      id: 'fb-empty',
+      escopo: 'ALUNO',
+      destinatarioId: 'aluno-1',
+      nota: 8.5,
+      texto: '',
+      criadoEm: '2026-10-11T12:00:00Z',
+      editadoEm: null,
+    };
+
+    vi.mocked(feedbackService.saveStudentFeedback).mockResolvedValue(mockSavedResponse);
+
+    render(
+      <StudentFeedbackModal
+        isOpen={true}
+        onClose={handleClose}
+        student={mockStudent}
+        existingFeedback={null}
+        hideNames={false}
+        roomId="room-1"
+        problemId="prob-1"
+        onSaved={handleSaved}
+      />,
+    );
+
+    await user.type(screen.getByLabelText(/nota/i), '8.5');
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    expect(feedbackService.saveStudentFeedback).toHaveBeenCalledWith(
+      'room-1',
+      'prob-1',
+      'aluno-1',
+      {
+        escopo: 'ALUNO',
+        destinatario_id: 'aluno-1',
+        nota: 8.5,
+        texto: '',
+      },
+    );
+    expect(handleSaved).toHaveBeenCalledWith(mockSavedResponse);
+    expect(handleClose).toHaveBeenCalled();
+  });
+
+  it('clears a previously saved comment while keeping grade intact and forwarding null API response', async () => {
+    const user = userEvent.setup();
+    const handleSaved = vi.fn();
+    const handleClose = vi.fn();
+    const existingFeedback: StudentProblemFeedbackResponse = {
+      id: 'fb-1',
+      escopo: 'ALUNO',
+      destinatarioId: 'aluno-1',
+      sessaoId: 'sess-1',
+      nota: 8.5,
+      texto: 'Comentário previamente salvo.',
+      criadoEm: '2026-10-01T10:00:00Z',
+      editadoEm: null,
+    };
+
+    vi.mocked(feedbackService.saveStudentFeedback).mockResolvedValue(null);
+
+    render(
+      <StudentFeedbackModal
+        isOpen={true}
+        onClose={handleClose}
+        student={mockStudent}
+        existingFeedback={existingFeedback}
+        hideNames={false}
+        roomId="room-1"
+        problemId="prob-1"
+        onSaved={handleSaved}
+        evaluation={{
+          studentId: 'aluno-1',
+          sessionId: 'sess-1',
+          sessionName: 'Sessão 01',
+          currentGrade: 8.5,
+          currentFeedback: 'Comentário previamente salvo.',
+          updatedAt: null,
+          existingFeedback,
+        }}
+      />,
+    );
+
+    const commentInput = screen.getByLabelText('Comentário de Feedback');
+    await user.clear(commentInput);
+    expect(screen.getByText('0 / 2000')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    expect(feedbackService.saveStudentFeedback).toHaveBeenCalledWith(
+      'room-1',
+      'prob-1',
+      'aluno-1',
+      {
+        escopo: 'ALUNO',
+        destinatario_id: 'aluno-1',
+        sessao_id: 'sess-1',
+        nota: 8.5,
+        texto: '',
+      },
+    );
+    expect(handleSaved).toHaveBeenCalledWith(null);
+    expect(handleClose).toHaveBeenCalled();
+  });
+
+  it('blocks submit when comment exceeds 2000 characters', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <StudentFeedbackModal
+        isOpen={true}
+        onClose={vi.fn()}
+        student={mockStudent}
+        existingFeedback={null}
+        hideNames={false}
+        roomId="room-1"
+        problemId="prob-1"
+        onSaved={vi.fn()}
+      />,
+    );
+
+    await user.type(screen.getByLabelText(/nota/i), '8.5');
+    const commentInput = screen.getByLabelText('Comentário de Feedback');
+    await user.click(commentInput);
+    await user.paste('a'.repeat(2001));
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    expect(
+      screen.getByText('O comentário de feedback deve ter no máximo 2000 caracteres.'),
+    ).toBeInTheDocument();
+    expect(feedbackService.saveStudentFeedback).not.toHaveBeenCalled();
   });
 
   it('submits valid payload reflecting the database entity with escopo ALUNO, destinatario_id, nota, and texto', async () => {

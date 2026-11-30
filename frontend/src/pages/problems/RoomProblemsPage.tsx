@@ -7,7 +7,6 @@ import { CARD_GRID_CLASS, PAGE_CONTAINER_CLASS } from '@/components/ui/cardStyle
 import { cn } from '@/utils/cn';
 import { Alert } from '@/components/ui/Alert';
 import { useAuth } from '@/hooks/useAuth';
-import { useToast } from '@/hooks/useToast';
 import { useAsyncAction } from '@/hooks/useAsyncAction';
 import { memberRoomService, type RoomHeading } from '@/services/memberRoom.service';
 import { problemService } from '@/services/problem.service';
@@ -15,23 +14,29 @@ import { ROUTES } from '@/routes/paths';
 import type { Room } from '@/types/room';
 import type { Problem } from '@/types/problem';
 import { ProblemsEmptyState } from './ProblemsEmptyState';
-import { ProblemFormModal } from './ProblemFormModal';
 import { ProblemCard } from './ProblemCard';
 import { RoomProblemsHeader } from './RoomProblemsHeader';
 import { RoomTopActions } from './RoomTopActions';
-import { RoomInviteSheet } from '../rooms/invite/RoomInviteSheet';
 import { RoomChat } from './chat/RoomChat';
+import { RoomProblemsModals } from './RoomProblemsModals';
+import { useRoomProblemsModals } from './hooks/useRoomProblemsModals';
 
-function ProblemsFab({ roomId, onCreate }: { roomId: string; onCreate: () => void }) {
-  return (
-    <FabMenu
-      label="Ações de problema"
-      actions={[
-        { label: 'Editar um problema', to: `/turmas/${roomId}/problemas/gerenciar` },
-        { label: 'Criar novo problema', onClick: onCreate },
-      ]}
-    />
-  );
+function ProblemsFab({
+  roomId,
+  onCreate,
+  onTransfer,
+}: {
+  roomId: string;
+  onCreate: () => void;
+  onTransfer?: () => void;
+}) {
+  const actions = [
+    { label: 'Editar um problema', to: `/turmas/${roomId}/problemas/gerenciar` },
+    { label: 'Criar novo problema', onClick: onCreate },
+    ...(onTransfer ? [{ label: 'Transferir turma', onClick: onTransfer }] : []),
+  ];
+
+  return <FabMenu label="Ações de problema" actions={actions} />;
 }
 
 function RoomUnavailable({ message }: { message: string }) {
@@ -42,7 +47,7 @@ function RoomUnavailable({ message }: { message: string }) {
       </div>
       <Link
         to={ROUTES.rooms}
-        className="rounded-xl border border-brand-900 bg-white px-5 py-3 font-semibold text-brand-900 transition-[background-color,scale] duration-200 hover:bg-brand-50 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-brand-900"
+        className="rounded-xl border border-brand-accent bg-elevated px-5 py-3 font-semibold text-brand-accent transition-[background-color,scale] duration-200 hover:bg-brand-soft active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-brand-accent"
       >
         Ver minhas turmas
       </Link>
@@ -77,7 +82,7 @@ function RoomProblemsMain({
       <SearchField label="Pesquisar problema" value={query} onChange={setQuery} className="mt-2" />
       {isLoading ? (
         <div className="mt-10 flex justify-center">
-          <Spinner className="size-8 text-brand-900" />
+          <Spinner className="size-8 text-brand-accent" />
         </div>
       ) : problems.length === 0 ? (
         query ? (
@@ -112,23 +117,16 @@ function useRoomWithProblems(id: string | undefined) {
     fetchProblems(id).then((res) => res.ok && setProblems(res.data as Problem[]));
   }, [id, isProfessor, fetchRoom, fetchProblems]);
 
-  return { room, problems, setProblems, roomError, isLoading };
+  return { room, setRoom, problems, setProblems, roomError, isLoading };
 }
 
 export default function RoomProblemsPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
-  const { notify } = useToast();
-  const { room, problems, setProblems, roomError, isLoading } = useRoomWithProblems(id);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isInviteOpen, setIsInviteOpen] = useState(false);
+  const { room, setRoom, problems, setProblems, roomError, isLoading } = useRoomWithProblems(id);
+  const modals = useRoomProblemsModals(id, user?.id, setRoom, setProblems);
   const isProfessor = user?.tipo === 'PROFESSOR';
-
-  function handleSuccess(newProblem: Problem) {
-    setProblems((curr) => [...curr, newProblem]);
-    setIsCreateModalOpen(false);
-    notify({ tone: 'success', message: 'Problema criado com sucesso!' });
-  }
+  const isOwner = isFullRoom(room) && room.professorResponsavelId === user?.id;
 
   return (
     <div className="min-h-dvh bg-surface pb-24">
@@ -139,29 +137,19 @@ export default function RoomProblemsPage() {
         roomId={id ?? ''}
         isLoading={isLoading}
         problems={problems}
-        onInvite={() => setIsInviteOpen(true)}
+        onInvite={modals.openInviteStudents}
       />
-      {isProfessor && <ProblemsFab roomId={id ?? ''} onCreate={() => setIsCreateModalOpen(true)} />}
+      {isProfessor && (
+        <ProblemsFab
+          roomId={id ?? ''}
+          onCreate={modals.openCreate}
+          onTransfer={isOwner ? modals.handleTransferClick : undefined}
+        />
+      )}
       {room && user && !roomError && (
         <RoomChat roomId={room.id} isProfessor={isProfessor} currentUserId={user.id} />
       )}
-      <ProblemFormModal
-        isOpen={isCreateModalOpen}
-        roomId={id ?? ''}
-        initialData={null}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSuccess={handleSuccess}
-      />
-      {isFullRoom(room) && isProfessor && (
-        <RoomInviteSheet
-          isOpen={isInviteOpen}
-          onClose={() => setIsInviteOpen(false)}
-          roomId={room.id}
-          roomName={room.nome}
-          roomCode={room.codigoSala}
-          isOwner={room.professorResponsavelId === user?.id}
-        />
-      )}
+      <RoomProblemsModals room={room} user={user} modals={modals} />
     </div>
   );
 }

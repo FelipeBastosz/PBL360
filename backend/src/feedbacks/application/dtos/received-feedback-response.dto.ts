@@ -31,14 +31,14 @@ export class ReceivedSessionComponentsDto {
 }
 
 export class ReceivedFeedbackResponseDto {
-  @ApiProperty({ format: 'uuid' })
-  id!: string;
+  @ApiProperty({ format: 'uuid', nullable: true })
+  id!: string | null;
 
   @ApiProperty({ type: FeedbackAuthorDto })
   autor!: FeedbackAuthorDto;
 
-  @ApiProperty()
-  texto!: string;
+  @ApiProperty({ type: String, nullable: true })
+  texto!: string | null;
 
   @ApiProperty({ type: String, format: 'date-time' })
   criadoEm!: Date;
@@ -64,14 +64,4 @@ export class ReceivedFeedbackResponseDto {
     description: 'Notas de autoavaliação e de pares (formulário ou Planning Poker) da sessão.',
   })
   avaliacoes?: ReceivedSessionComponentsDto;
-}
-
-export class ReceivedIndividualFeedbackResponseDto extends ReceivedFeedbackResponseDto {
-  @ApiProperty({
-    type: Number,
-    nullable: true,
-    description:
-      'Nota opcional do feedback individual. Nula enquanto não houver avaliação do tutor enviada para o aluno no problema.',
-  })
-  override nota!: number | null;
 }

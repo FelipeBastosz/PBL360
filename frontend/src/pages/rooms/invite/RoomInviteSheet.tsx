@@ -18,6 +18,8 @@ type RoomInviteSheetProps = {
   roomName: string;
   roomCode: string;
   isOwner: boolean;
+  initialTab?: InviteTab;
+  onTutorAdded?: () => void;
 };
 
 function TabSwitch({
@@ -33,12 +35,12 @@ function TabSwitch({
     <div
       role="tablist"
       aria-label="Quem convidar"
-      className="relative grid grid-cols-2 rounded-xl bg-black/5 p-1"
+      className="relative grid grid-cols-2 rounded-xl bg-subtle p-1"
     >
       <span
         aria-hidden
         className={cn(
-          'absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-white shadow-sm transition-[translate] duration-300 ease-out',
+          'absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-elevated shadow-sm transition-[translate] duration-300 ease-out',
           value === 'professores' && 'translate-x-full',
         )}
       />
@@ -52,8 +54,8 @@ function TabSwitch({
           aria-controls={`${idPrefix}-${tab.id}-panel`}
           onClick={() => onChange(tab.id)}
           className={cn(
-            'relative h-10 rounded-lg text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-brand-900',
-            value === tab.id ? 'text-brand-900' : 'text-muted hover:text-ink',
+            'relative h-10 rounded-lg text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-brand-accent',
+            value === tab.id ? 'text-brand-accent' : 'text-muted hover:text-ink',
           )}
         >
           {tab.label}
@@ -70,9 +72,21 @@ export function RoomInviteSheet({
   roomName,
   roomCode,
   isOwner,
+  initialTab = 'alunos',
+  onTutorAdded,
 }: RoomInviteSheetProps) {
-  const [tab, setTab] = useState<InviteTab>('alunos');
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  const [prevInitialTab, setPrevInitialTab] = useState(initialTab);
+  const [tab, setTab] = useState<InviteTab>(initialTab);
   const idPrefix = useId();
+
+  if (isOpen !== prevIsOpen || initialTab !== prevInitialTab) {
+    setPrevIsOpen(isOpen);
+    setPrevInitialTab(initialTab);
+    if (isOpen) {
+      setTab(initialTab);
+    }
+  }
 
   return (
     <Sheet isOpen={isOpen} title="Convidar para a turma" onClose={onClose}>
@@ -88,7 +102,7 @@ export function RoomInviteSheet({
           {tab === 'alunos' ? (
             <StudentInviteTab roomName={roomName} roomCode={roomCode} />
           ) : (
-            <TutorsTab roomId={roomId} isOwner={isOwner} />
+            <TutorsTab roomId={roomId} isOwner={isOwner} onTutorAdded={onTutorAdded} />
           )}
         </div>
       </div>

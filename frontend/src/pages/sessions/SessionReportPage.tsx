@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { AppHeader } from '@/components/layout/AppHeader';
-import { Button } from '@/components/ui/Button';
+import { ReportExportActions } from '@/components/reports/ReportExportActions';
 import { Spinner } from '@/components/ui/Spinner';
 import { PAGE_CONTAINER_CLASS } from '@/components/ui/cardStyles';
 import { sessionService } from '@/services/session.service';
@@ -26,19 +26,6 @@ type SessionReportParams = {
 export type SessionReportPageProps = {
   students?: SessionReportStudent[];
 };
-
-function ReportExportActions({ onExport }: { onExport: (formato: 'PDF' | 'XLSX') => void }) {
-  return (
-    <div className="mt-6 flex flex-col gap-3 sm:grid sm:grid-cols-2 sm:gap-4">
-      <Button variant="primary" onClick={() => onExport('PDF')}>
-        Exportar em PDF
-      </Button>
-      <Button variant="primary" onClick={() => onExport('XLSX')}>
-        Exportar em Excel
-      </Button>
-    </div>
-  );
-}
 
 function useSessionHeading(
   roomId: string,
@@ -95,7 +82,7 @@ function SessionReportContent({
   if (isLoading) {
     return (
       <div className="flex justify-center py-12">
-        <Spinner className="size-8 text-brand-900" />
+        <Spinner className="size-8 text-brand-accent" />
       </div>
     );
   }
@@ -103,7 +90,7 @@ function SessionReportContent({
   return (
     <>
       <SessionReportTable students={students} />
-      <ReportExportActions onExport={onExport} />
+      <ReportExportActions onExport={onExport} className="mt-6" />
     </>
   );
 }

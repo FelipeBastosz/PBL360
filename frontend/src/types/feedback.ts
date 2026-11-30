@@ -44,9 +44,6 @@ export interface SaveStudentFeedbackPayload {
 }
 
 export interface SaveGeneralFeedbackPayload {
-  escopo: 'PROBLEMA';
-  destinatario_id: null;
-  nota: null;
   texto: string;
 }
 
@@ -68,17 +65,15 @@ export interface ReceivedSessionComponents {
 }
 
 export interface ReceivedFeedbackResponse {
-  id: string;
+  id: string | null;
   autor: FeedbackAuthor;
-  texto: string;
+  texto: string | null;
   criadoEm: string;
   editadoEm: string | null;
   novo: boolean;
   nota: number | null;
   avaliacoes?: ReceivedSessionComponents;
 }
-
-export type ReceivedIndividualFeedbackResponse = ReceivedFeedbackResponse;
 
 export interface ReceivedSessionFeedback {
   sessaoId: string;
@@ -91,7 +86,6 @@ export interface ReceivedSessionFeedback {
 
 export interface ReceivedProblemFeedbacksResponse {
   notaFinal: number | null;
-  individual: ReceivedIndividualFeedbackResponse | null;
   geral: ReceivedFeedbackResponse | null;
   sessoes: ReceivedSessionFeedback[];
 }

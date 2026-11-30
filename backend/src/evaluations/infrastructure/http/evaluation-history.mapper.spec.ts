@@ -22,6 +22,7 @@ describe('evaluation-history.mapper', () => {
           notaPares: 8.5,
           avaliacoesPares: 1,
           situacaoAjuste: EvaluationAdjustmentSituation.AJUSTADA,
+          origem: null,
         },
         {
           alunoId: 'aluno-2',
@@ -33,6 +34,7 @@ describe('evaluation-history.mapper', () => {
           notaPares: null,
           avaliacoesPares: 0,
           situacaoAjuste: EvaluationAdjustmentSituation.SEM_AJUSTE,
+          origem: null,
         },
       ];
 
@@ -50,6 +52,7 @@ describe('evaluation-history.mapper', () => {
             notaPares: 8.5,
             avaliacoesPares: 1,
             situacaoAjuste: EvaluationAdjustmentSituation.AJUSTADA,
+            origem: null,
           },
           {
             alunoId: 'aluno-2',
@@ -61,6 +64,7 @@ describe('evaluation-history.mapper', () => {
             notaPares: null,
             avaliacoesPares: 0,
             situacaoAjuste: EvaluationAdjustmentSituation.SEM_AJUSTE,
+            origem: null,
           },
         ],
       });
@@ -85,6 +89,7 @@ describe('evaluation-history.mapper', () => {
             },
           ],
         },
+        planningPoker: null,
         pares: [
           {
             avaliadorId: 'aluno-2',
@@ -122,6 +127,7 @@ describe('evaluation-history.mapper', () => {
             },
           ],
         },
+        planningPoker: null,
         pares: [
           {
             avaliadorId: 'aluno-2',
@@ -140,6 +146,42 @@ describe('evaluation-history.mapper', () => {
             ajustadoEm: now,
           },
         ],
+      });
+    });
+
+    it('maps planning-poker decision and votes into the comparison response', () => {
+      const decidedAt = new Date('2026-10-15T12:00:00.000Z');
+      const comparison: StudentSessionEvaluationComparison = {
+        aluno: { alunoId: 'aluno-1', nome: 'Ana Souza' },
+        autoavaliacao: {
+          status: 'PENDENTE',
+          enviadaEm: null,
+          notaConsolidada: null,
+          itens: [],
+        },
+        pares: [],
+        planningPoker: {
+          rodadaId: 'round-1',
+          numero: 1,
+          anonimo: false,
+          media: 8,
+          notaDecidida: 8,
+          notaVigente: 8,
+          ajustadaNaMesa: false,
+          justificativaMesa: null,
+          decididaEm: decidedAt,
+          decididaPor: { id: 'tutor-1', nome: 'Carlos Mendes' },
+          votos: [{ avaliadorId: 'aluno-2', avaliadorNome: 'João Silva', nota: 8 }],
+        },
+        ajustes: [],
+      };
+
+      const response = toStudentSessionEvaluationComparisonResponse(comparison);
+
+      expect(response.planningPoker).toEqual({
+        ...comparison.planningPoker,
+        decididaPor: { id: 'tutor-1', nome: 'Carlos Mendes' },
+        votos: [{ avaliadorId: 'aluno-2', avaliadorNome: 'João Silva', nota: 8 }],
       });
     });
   });

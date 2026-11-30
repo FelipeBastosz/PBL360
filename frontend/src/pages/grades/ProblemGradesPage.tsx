@@ -1,11 +1,11 @@
+import { ReportExportActions } from '@/components/reports/ReportExportActions';
 import { Spinner } from '@/components/ui/Spinner';
 import { Alert } from '@/components/ui/Alert';
 import { PAGE_CONTAINER_CLASS } from '@/components/ui/cardStyles';
 import { ProblemGradesHeader } from './ProblemGradesHeader';
 import { ProblemGradesTable } from './ProblemGradesTable';
-import { ProblemGradesActions } from './ProblemGradesActions';
+import { ProblemGeneralFeedbackReadOnly } from './ProblemGeneralFeedbackReadOnly';
 import { StudentFeedbackModal } from './StudentFeedbackModal';
-import { GeneralFeedbackModal } from './GeneralFeedbackModal';
 import { useProblemGradesController } from './hooks/useProblemGradesController';
 import { useProblemReportExport } from './hooks/useProblemReportExport';
 import { ExportConfigModal } from './components/ExportConfigModal';
@@ -32,15 +32,6 @@ function ProblemGradesModals({
         onSaved={ctrl.handleStudentFeedbackSaved}
       />
 
-      <GeneralFeedbackModal
-        isOpen={ctrl.isGeneralModalOpen}
-        onClose={() => ctrl.setIsGeneralModalOpen(false)}
-        existingFeedback={ctrl.feedbacks?.geral ?? null}
-        roomId={ctrl.roomId}
-        problemId={ctrl.problemId}
-        onSaved={ctrl.handleGeneralFeedbackSaved}
-      />
-
       <ExportConfigModal
         isOpen={reportExport.isModalOpen}
         format={reportExport.selectedFormat}
@@ -65,7 +56,7 @@ export function ProblemGradesPage() {
 
         {ctrl.isLoading ? (
           <div className="mt-16 flex justify-center">
-            <Spinner className="size-8 text-brand-900" />
+            <Spinner className="size-8 text-brand-accent" />
           </div>
         ) : ctrl.grades ? (
           <>
@@ -77,8 +68,10 @@ export function ProblemGradesPage() {
               onSelectEvaluation={ctrl.setSelectedEvaluation}
               feedbacks={ctrl.feedbacks}
             />
-            <ProblemGradesActions
-              onOpenGeneralModal={() => ctrl.setIsGeneralModalOpen(true)}
+            {ctrl.feedbacks?.geral?.texto?.trim() && (
+              <ProblemGeneralFeedbackReadOnly feedback={ctrl.feedbacks.geral} />
+            )}
+            <ReportExportActions
               isExportingPDF={reportExport.isExportingPDF}
               isExportingExcel={reportExport.isExportingExcel}
               onExport={reportExport.handleExport}

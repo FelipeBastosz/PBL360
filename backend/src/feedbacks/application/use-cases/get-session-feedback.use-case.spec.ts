@@ -22,10 +22,14 @@ describe('GetSessionFeedbackUseCase', () => {
       findStudentProblemFeedback: jest.fn(),
       findGeneralProblemFeedback: jest.fn(),
       findStudentSessionFeedback: jest.fn(),
+      findStudentSessionFeedbackReadAt: jest.fn(),
+      markStudentSessionFeedbackRead: jest.fn(),
       saveWithRevision: jest.fn(),
+      deleteById: jest.fn(),
       findRevisionsByFeedbackId: jest.fn(),
       isStudentEnrolledInRoom: jest.fn(),
       listStudentsWithProblemFeedbacks: jest.fn(),
+      findProblemFeedbacksWithDetails: jest.fn(),
     };
 
     const mockSession = new Session();
@@ -47,12 +51,11 @@ describe('GetSessionFeedbackUseCase', () => {
     mockProblem.roomId = 'room-1';
 
     problemRepository = {
-      hasEvaluations: jest.fn(),
+      listSessions: jest.fn(),
       updateDetails: jest.fn(),
       findById: jest.fn().mockResolvedValue(mockProblem),
       findByRoomId: jest.fn(),
       create: jest.fn(),
-      save: jest.fn(),
       hasSessions: jest.fn(),
       countSessions: jest.fn(),
       getDeletionImpact: jest.fn(),
@@ -102,5 +105,25 @@ describe('GetSessionFeedbackUseCase', () => {
     });
 
     expect(result).toBeNull();
+  });
+
+  it('rejects access when the session does not exist', async () => {
+    sessionRepository.findById.mockResolvedValue(null);
+
+    await expect(
+      useCase.execute({ sessionId: 'missing', studentId: 'student-1', tutorId: 'tutor-1' }),
+    ).rejects.toThrow('Sessão não encontrada.');
+    expect(problemRepository.findById).not.toHaveBeenCalled();
+    expect(feedbackRepository.findStudentSessionFeedback).not.toHaveBeenCalled();
+  });
+
+  it('rejects access when the problem associated with the session does not exist', async () => {
+    problemRepository.findById.mockResolvedValue(null);
+
+    await expect(
+      useCase.execute({ sessionId: 'session-1', studentId: 'student-1', tutorId: 'tutor-1' }),
+    ).rejects.toThrow('Problema não encontrado.');
+    expect(roomAccessService.assertTutorCanAccessRoom).not.toHaveBeenCalled();
+    expect(feedbackRepository.findStudentSessionFeedback).not.toHaveBeenCalled();
   });
 });

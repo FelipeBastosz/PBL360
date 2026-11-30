@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { ChartBarIcon } from '@heroicons/react/24/outline';
 import { Sheet } from '@/components/ui/Sheet';
 import type { RoomStudent, RoomTutor } from '@/types/room';
 import { formatDate } from '@/utils/date';
@@ -31,7 +33,7 @@ function FullName({ name }: { name: string }) {
 function MemberDetails({ member }: { member: SelectedMember }) {
   if (member.kind === 'student') {
     return (
-      <dl className="divide-y divide-black/5">
+      <dl className="divide-y divide-border-subtle">
         <FullName name={member.student.nome} />
         {member.student.matricula && (
           <DetailRow label="Matrícula" value={member.student.matricula} />
@@ -42,7 +44,7 @@ function MemberDetails({ member }: { member: SelectedMember }) {
     );
   }
   return (
-    <dl className="divide-y divide-black/5">
+    <dl className="divide-y divide-border-subtle">
       <FullName name={member.tutor.nome} />
       <DetailRow label="E-mail" value={member.tutor.email} />
       <DetailRow
@@ -63,9 +65,23 @@ const memberPhotoId = (member: SelectedMember) =>
 type MemberDetailsSheetProps = {
   member: SelectedMember | null;
   onClose: () => void;
+  // Only tutors follow a student's grades, so the page sets this just for them.
+  performanceHref?: (studentId: string) => string;
 };
 
-export function MemberDetailsSheet({ member, onClose }: MemberDetailsSheetProps) {
+function PerformanceLink({ href }: { href: string }) {
+  return (
+    <Link
+      to={href}
+      className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 text-base font-semibold text-brand-on-primary transition-[background-color,scale] duration-200 hover:bg-brand-primary-hover active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent"
+    >
+      <ChartBarIcon className="size-5" aria-hidden />
+      Ver evolução nas sessões
+    </Link>
+  );
+}
+
+export function MemberDetailsSheet({ member, onClose, performanceHref }: MemberDetailsSheetProps) {
   const title = member?.kind === 'tutor' ? 'Detalhes do Professor' : 'Detalhes do Aluno';
 
   return (
@@ -80,6 +96,9 @@ export function MemberDetailsSheet({ member, onClose }: MemberDetailsSheetProps)
           <div className="w-full">
             <MemberDetails member={member} />
           </div>
+          {member.kind === 'student' && performanceHref && (
+            <PerformanceLink href={performanceHref(member.student.id)} />
+          )}
         </div>
       )}
     </Sheet>

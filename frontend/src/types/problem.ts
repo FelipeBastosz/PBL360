@@ -34,9 +34,33 @@ export type ProblemPerformanceTable = {
   tabela: { id: string; nome: string };
 };
 
+export type ProblemAttachment = {
+  id: string;
+  nomeArquivo: string;
+  tipo: string;
+  tamanho: number;
+  enviadoPor: { id: string; nome: string };
+  enviadoEm: string;
+};
+
 export type ProblemDeletionImpact = {
   sessoes: number;
   notas: number;
   feedbacks: number;
   avaliacoes: number;
+  entregas?: number;
+  anexosGerais?: number;
+};
+
+// Mirrors GET/POST /salas/:salaId/problemas/:problemaId/entregas: each student owns one delivery.
+export type ProblemDelivery = {
+  id: string;
+  url: string;
+  enviadoPor: { id: string; nome: string };
+  enviadoEm: string;
+};
+
+export type ProblemDeliveries = {
+  minhaEntregaId: string | null;
+  entregas: ProblemDelivery[];
 };

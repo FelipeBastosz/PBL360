@@ -4,6 +4,7 @@ import {
   ApiBearerAuth,
   ApiBody,
   ApiConsumes,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNoContentResponse,
@@ -25,7 +26,8 @@ const COMMON = [
   ApiBearerAuth(JWT_SECURITY_SCHEME),
   ApiUnauthorizedResponse({ description: 'JWT ausente ou inválido.', type: ErrorResponseDto }),
   ApiForbiddenResponse({
-    description: 'O usuário não é professor vinculado nem aluno matriculado na sala.',
+    description:
+      'Usuário sem acesso à sala ou sem o papel necessário para manipular relatório de mesa.',
     type: ErrorResponseDto,
   }),
   ApiNotFoundResponse({ description: 'Sessão ou anexo não encontrado.', type: ErrorResponseDto }),
@@ -35,14 +37,21 @@ export const UploadSessionAttachmentSwaggerDocs = applyDecorators(
   ApiOperation({
     summary: 'Anexa um PDF à sessão',
     description:
-      'Recebe o arquivo no campo `arquivo` de um `multipart/form-data` e grava o conteúdo no ' +
-      'banco. Só aceita PDF (verificado pelo conteúdo) de até 10 MB.',
+      'Recebe o arquivo no campo `arquivo` e a categoria obrigatória (`RELATORIO_MESA` ou ' +
+      '`ANEXO_SESSAO`, sem inferência pelo nome do arquivo) no campo `categoria` de um ' +
+      '`multipart/form-data`, gravando o conteúdo no banco. Só aceita PDF (verificado pelo ' +
+      'conteúdo) de até 10 MB. Cada sessão aceita um relatório de mesa, enviado pelo aluno ' +
+      'designado como secretário da mesa.',
   }),
   ApiConsumes('multipart/form-data'),
   ApiBody({ type: UploadSessionAttachmentDto }),
   ApiCreatedResponse({ type: SessionAttachmentResponseDto }),
+  ApiConflictResponse({
+    description: 'Já existe um relatório de mesa para a sessão.',
+    type: ErrorResponseDto,
+  }),
   ApiBadRequestResponse({
-    description: 'Arquivo ausente ou que não é PDF.',
+    description: 'Arquivo ausente, que não é PDF, ou categoria ausente/inválida.',
     type: ErrorResponseDto,
   }),
   ApiPayloadTooLargeResponse({ description: 'Arquivo maior que 10 MB.', type: ErrorResponseDto }),
@@ -66,8 +75,8 @@ export const DeleteSessionAttachmentSwaggerDocs = applyDecorators(
   ApiOperation({
     summary: 'Exclui um anexo da sessão',
     description:
-      'O professor vinculado à sala pode excluir qualquer anexo; o aluno só pode excluir os ' +
-      'anexos que ele mesmo enviou.',
+      'O secretário da mesa pode excluir o relatório de mesa. Para anexos comuns, o professor ' +
+      'vinculado à sala pode excluir qualquer arquivo e o aluno só pode excluir os que enviou.',
   }),
   ApiNoContentResponse({ description: 'Anexo excluído.' }),
   ...COMMON,

@@ -1,4 +1,5 @@
 import { useParams } from 'react-router-dom';
+import { ReportExportActions } from '@/components/reports/ReportExportActions';
 import { Spinner } from '@/components/ui/Spinner';
 import { PAGE_CONTAINER_CLASS } from '@/components/ui/cardStyles';
 import { cn } from '@/utils/cn';
@@ -7,7 +8,6 @@ import { useClassReport } from './hooks/useClassReport';
 import { useClassReportExport } from './hooks/useClassReportExport';
 import { ClassReportHeader } from './components/ClassReportHeader';
 import { ClassReportTable } from './components/ClassReportTable';
-import { ClassReportExportActions } from './components/ClassReportExportActions';
 import { ClassReportEmptyState } from './components/ClassReportEmptyState';
 import { ClassReportErrorState } from './components/ClassReportErrorState';
 import { ExportConfigModal } from './components/ExportConfigModal';
@@ -24,11 +24,10 @@ function ClassReportContent({ data, reportExport }: ClassReportContentProps) {
   return (
     <>
       <ClassReportTable problemas={data.problemas} alunos={data.alunos} />
-      <ClassReportExportActions
+      <ReportExportActions
         isExportingPDF={reportExport.isExportingPDF}
         isExportingExcel={reportExport.isExportingExcel}
-        onExportPdf={() => reportExport.handleExport('PDF')}
-        onExportExcel={() => reportExport.handleExport('XLSX')}
+        onExport={reportExport.handleExport}
       />
     </>
   );
@@ -46,7 +45,7 @@ export function ClassReportPage() {
       <main className={cn(PAGE_CONTAINER_CLASS, 'mt-6 flex flex-col gap-6')}>
         {isLoading && (
           <div className="mt-16 flex flex-col items-center justify-center gap-3">
-            <Spinner className="size-8 text-brand-900" />
+            <Spinner className="size-8 text-brand-accent" />
             <p className="text-sm text-muted">Carregando relatório final...</p>
           </div>
         )}

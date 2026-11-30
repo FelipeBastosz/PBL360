@@ -1,9 +1,9 @@
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { BackHeader } from '@/components/layout/BackHeader';
 import { Spinner } from '@/components/ui/Spinner';
 import { useAuth } from '@/hooks/useAuth';
 import { usePlanningPoker } from '@/hooks/usePlanningPoker';
 import { ConnectionErrorState } from './PokerEmptyState';
-import { PokerHeader } from './PokerHeader';
 import { StudentPokerScreen } from './StudentPokerScreen';
 import { TutorPokerScreen } from './TutorPokerScreen';
 import { usePokerActions } from './usePokerActions';
@@ -30,13 +30,14 @@ export default function PlanningPokerPage() {
     if (!poker.state) {
       return (
         <div className="mt-16 flex justify-center">
-          <Spinner className="size-8 text-brand-900" />
+          <Spinner className="size-8 text-brand-accent" />
         </div>
       );
     }
     if (isProfessor) {
       return (
         <TutorPokerScreen
+          sessionId={sessionId}
           state={poker.state}
           connection={poker.connection}
           sessionLabel={heading.sessionLabel}
@@ -57,7 +58,7 @@ export default function PlanningPokerPage() {
 
   return (
     <div className="flex h-dvh flex-col bg-surface">
-      <PokerHeader title="Planning poker" subtitle={heading.subtitle} onBack={goBack} />
+      <BackHeader title="Planning poker" subtitle={heading.subtitle} onBack={goBack} />
       {renderBody()}
     </div>
   );

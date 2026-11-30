@@ -7,6 +7,7 @@ import { PAGE_CONTAINER_CLASS } from '@/components/ui/cardStyles';
 import { useAuth } from '@/hooks/useAuth';
 import { RoomProblemsHeader } from '@/pages/problems/RoomProblemsHeader';
 import { ROUTES } from '@/routes/paths';
+import { studentPerformancePath } from '@/pages/student-performance/studentPerformancePath';
 import { cn } from '@/utils/cn';
 import { matchesName } from '@/utils/members';
 import { MemberCard, MemberSection } from './MemberCard';
@@ -40,6 +41,7 @@ function StudentsSection({ members, query, canSeePhotoOf, onSelect }: MembersLis
             key={student.id}
             name={student.nome}
             photoUserId={photoUserId}
+            showDetailsHint
             onSelect={() => onSelect({ kind: 'student', student, photoUserId })}
           />
         );
@@ -88,7 +90,7 @@ function RoomMembers({ roomId }: { roomId: string }) {
       <main className={cn(PAGE_CONTAINER_CLASS, 'mt-6 flex flex-col gap-6')}>
         <SearchField label="Buscar por nome" value={query} onChange={setQuery} />
         {error && <Alert tone="error">{error.message}</Alert>}
-        {!error && !members && <Spinner className="mx-auto mt-10 size-8 text-brand-900" />}
+        {!error && !members && <Spinner className="mx-auto mt-10 size-8 text-brand-accent" />}
         {members && (
           <>
             <StudentsSection {...{ members, query, canSeePhotoOf }} onSelect={setSelected} />
@@ -96,7 +98,13 @@ function RoomMembers({ roomId }: { roomId: string }) {
           </>
         )}
       </main>
-      <MemberDetailsSheet member={selected} onClose={() => setSelected(null)} />
+      <MemberDetailsSheet
+        member={selected}
+        onClose={() => setSelected(null)}
+        performanceHref={
+          isProfessor ? (studentId) => studentPerformancePath(roomId, studentId) : undefined
+        }
+      />
     </div>
   );
 }

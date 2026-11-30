@@ -19,10 +19,14 @@ describe('GetProblemFeedbacksUseCase', () => {
       findStudentProblemFeedback: jest.fn(),
       findGeneralProblemFeedback: jest.fn(),
       findStudentSessionFeedback: jest.fn(),
+      findStudentSessionFeedbackReadAt: jest.fn(),
+      markStudentSessionFeedbackRead: jest.fn(),
       saveWithRevision: jest.fn(),
+      deleteById: jest.fn(),
       findRevisionsByFeedbackId: jest.fn(),
       isStudentEnrolledInRoom: jest.fn(),
       listStudentsWithProblemFeedbacks: jest.fn(),
+      findProblemFeedbacksWithDetails: jest.fn(),
     };
 
     const mockProblem = new Problem();
@@ -30,12 +34,11 @@ describe('GetProblemFeedbacksUseCase', () => {
     mockProblem.roomId = 'room-1';
 
     problemRepository = {
-      hasEvaluations: jest.fn(),
+      listSessions: jest.fn(),
       updateDetails: jest.fn(),
       findById: jest.fn().mockResolvedValue(mockProblem),
       findByRoomId: jest.fn(),
       create: jest.fn(),
-      save: jest.fn(),
       hasSessions: jest.fn(),
       countSessions: jest.fn(),
       getDeletionImpact: jest.fn(),
@@ -87,5 +90,17 @@ describe('GetProblemFeedbacksUseCase', () => {
     expect(result.students).toHaveLength(2);
     expect(result.students[0]?.feedback).toBe(studentFeedback);
     expect(result.students[1]?.feedback).toBeNull();
+  });
+
+  it('rejects with NotFoundError when problem is missing or belongs to another room', async () => {
+    problemRepository.findById.mockResolvedValue(null);
+
+    await expect(
+      useCase.execute({
+        roomId: 'room-1',
+        problemId: 'missing-problem',
+        tutorId: 'tutor-1',
+      }),
+    ).rejects.toThrow('Problema não encontrado.');
   });
 });

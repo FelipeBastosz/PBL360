@@ -33,27 +33,51 @@ export class SaveStudentProblemFeedbackUseCase {
     private readonly roomAccessService: RoomAccessService,
   ) {}
 
-  async execute(input: SaveStudentProblemFeedbackInput): Promise<Feedback> {
+  async execute(input: SaveStudentProblemFeedbackInput): Promise<Feedback | null> {
     await this.validateAccessAndEnrollment(input);
-
     const existing = await this.feedbackRepository.findStudentProblemFeedback(
       input.problemId,
       input.studentId,
       input.sessionId,
     );
-
-    if (existing) {
-      this.validateGradeAdjustment(existing, input);
-      if (input.sessionId) existing.sessionId = input.sessionId;
-      const revision = existing.update(input.score, input.text, input.tutorId, input.justification);
-      existing.justification = input.justification ?? null;
-      return this.feedbackRepository.saveWithRevision(existing, revision);
+    const trimmedText = input.text.trim();
+    if (trimmedText === '' && this.shouldDeleteOnEmpty(existing, input.score)) {
+      if (existing) await this.feedbackRepository.deleteById(existing.id);
+      return null;
     }
-
-    return this.createAndSave(input);
+    if (existing) {
+      return this.updateExisting(existing, input, trimmedText);
+    }
+    return this.createAndSave(input, trimmedText);
   }
 
-  private createAndSave(input: SaveStudentProblemFeedbackInput): Promise<Feedback> {
+  private shouldDeleteOnEmpty(existing: Feedback | null, score: number | null): boolean {
+    if (score !== null) return false;
+    return !existing || existing.score === null || existing.sessionId === null;
+  }
+
+  private updateExisting(
+    existing: Feedback,
+    input: SaveStudentProblemFeedbackInput,
+    trimmedText: string,
+  ): Promise<Feedback> {
+    const effectiveScore = trimmedText === '' ? (input.score ?? existing.score) : input.score;
+    this.validateGradeAdjustment(existing, { ...input, score: effectiveScore });
+    if (input.sessionId) existing.sessionId = input.sessionId;
+    const revision = existing.update(
+      effectiveScore,
+      trimmedText,
+      input.tutorId,
+      input.justification,
+    );
+    existing.justification = input.justification ?? null;
+    return this.feedbackRepository.saveWithRevision(existing, revision);
+  }
+
+  private createAndSave(
+    input: SaveStudentProblemFeedbackInput,
+    trimmedText: string,
+  ): Promise<Feedback> {
     const feedback = Feedback.create({
       authorId: input.tutorId,
       problemId: input.problemId,
@@ -61,7 +85,7 @@ export class SaveStudentProblemFeedbackUseCase {
       recipientId: input.studentId,
       scope: FeedbackScope.STUDENT,
       score: input.score,
-      text: input.text,
+      text: trimmedText,
     });
     feedback.justification = null;
     return this.feedbackRepository.saveWithRevision(feedback, null);

@@ -1,7 +1,9 @@
 import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppHeader } from './AppHeader';
+import { BackHeader } from './BackHeader';
 import { AuthContext } from '@/contexts/authContext';
 import { ApiError } from '@/services/apiError';
 import { sessionStore } from '@/services/sessionStore';
@@ -94,5 +96,31 @@ describe('AppHeader', () => {
       'href',
       '/turmas/room-1/problemas/prob-1/sessoes/sess-1',
     );
+  });
+
+  it('renders BackHeader with a back button and calls onBack when clicked', async () => {
+    const onBack = vi.fn();
+    render(
+      <AuthContext.Provider
+        value={{
+          user: null,
+          isAuthenticated: false,
+          login: vi.fn(),
+          logout: vi.fn(),
+        }}
+      >
+        <MemoryRouter>
+          <BackHeader title="Planning poker" subtitle="Sessão 1" onBack={onBack} />
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    );
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Planning poker' })).toBeInTheDocument();
+    expect(screen.getByText('Sessão 1')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /voltar/i })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+
+    expect(onBack).toHaveBeenCalledTimes(1);
   });
 });

@@ -24,25 +24,25 @@ export const feedbackService = {
     problemId: string,
     alunoId: string,
     payload: SaveStudentFeedbackPayload,
-  ): Promise<StudentProblemFeedbackResponse> =>
+  ): Promise<StudentProblemFeedbackResponse | null> =>
     api
-      .put<StudentProblemFeedbackResponse>(
+      .put<StudentProblemFeedbackResponse | null>(
         `/salas/${roomId}/problemas/${problemId}/feedbacks/alunos/${alunoId}`,
         payload,
       )
-      .then((r) => r.data),
+      .then((r) => r.data ?? null),
 
   saveGeneralFeedback: (
     roomId: string,
     problemId: string,
     payload: SaveGeneralFeedbackPayload,
-  ): Promise<GeneralFeedbackResponse> =>
+  ): Promise<GeneralFeedbackResponse | null> =>
     api
-      .put<GeneralFeedbackResponse>(
+      .put<GeneralFeedbackResponse | null>(
         `/salas/${roomId}/problemas/${problemId}/feedbacks/geral`,
         payload,
       )
-      .then((r) => r.data),
+      .then((r) => r.data ?? null),
 
   getMySessionFeedback: (sessionId: string): Promise<ReceivedFeedbackResponse | null> =>
     api

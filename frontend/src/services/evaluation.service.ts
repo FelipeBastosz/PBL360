@@ -6,9 +6,9 @@ import type {
   SaveTutorEvaluationPayload,
   SessionFeedbackResponse,
   AdjustSelfAssessmentPayload,
+  AdjustmentTarget,
   SelfAssessmentAdjustmentResponse,
   SelfAssessmentAdjustmentHistoryResponse,
-  SessionEvaluationHistoryResponse,
   SelfAssessmentResponse,
   SaveSelfAssessmentPayload,
   SessionPeersResponse,
@@ -39,12 +39,14 @@ export const evaluationService = {
   getFeedback: (sessionId: string, studentId: string) =>
     api
       .get<SessionFeedbackResponse | null>(`/sessoes/${sessionId}/alunos/${studentId}/feedback`)
-      .then((r) => r.data),
+      .then((r) => r.data || null),
 
   saveFeedback: (sessionId: string, studentId: string, texto: string) =>
     api
-      .put<SessionFeedbackResponse>(`/sessoes/${sessionId}/alunos/${studentId}/feedback`, { texto })
-      .then((r) => r.data),
+      .put<SessionFeedbackResponse | null>(`/sessoes/${sessionId}/alunos/${studentId}/feedback`, {
+        texto,
+      })
+      .then((r) => r.data ?? null),
 
   adjustSelfAssessment: (
     sessionId: string,
@@ -58,16 +60,12 @@ export const evaluationService = {
       )
       .then((r) => r.data),
 
-  getSelfAssessmentAdjustments: (sessionId: string, studentId: string) =>
+  getSelfAssessmentAdjustments: (sessionId: string, studentId: string, tipo?: AdjustmentTarget) =>
     api
       .get<SelfAssessmentAdjustmentHistoryResponse>(
         `/sessoes/${sessionId}/autoavaliacoes/${studentId}/ajustes`,
+        { params: tipo ? { tipo } : undefined },
       )
-      .then((r) => r.data),
-
-  getEvaluationHistory: (sessionId: string) =>
-    api
-      .get<SessionEvaluationHistoryResponse>(`/sessoes/${sessionId}/avaliacoes`)
       .then((r) => r.data),
 
   getMyEvaluationsSummary: (sessionId: string) =>

@@ -4,28 +4,31 @@ import { PAGE_CONTAINER_CLASS } from '@/components/ui/cardStyles';
 import { Alert } from '@/components/ui/Alert';
 import { Spinner } from '@/components/ui/Spinner';
 import { formatGrade } from '@/utils/formatGrade';
-import { EvaluationComponentGrades } from './EvaluationComponentGrades';
+import { EvaluationGradeCard } from './EvaluationGradeCard';
+import { sessionSubtitle } from './sessionSubtitle';
 import { FeedbackCard } from './FeedbackCard';
 import { FeedbackEmptyState } from './FeedbackEmptyState';
-import { GeneralFeedbackSection, IndividualFeedbackSection } from './ProblemFeedbackSections';
+import { GeneralFeedbackSection } from './ProblemFeedbackSections';
 import { useProblemFeedbacks } from './useProblemFeedbacks';
 import type { ReceivedProblemFeedbacksResponse, ReceivedSessionFeedback } from '@/types/feedback';
 import { cn } from '@/utils/cn';
 
 function SessionItem({ item }: { item: ReceivedSessionFeedback }) {
-  if (!item.feedback && item.avaliacoes) {
+  const avaliacoes = item.feedback?.avaliacoes ?? item.avaliacoes;
+  const subtitle = sessionSubtitle(item.rotulo, item.data);
+  if (avaliacoes) {
     return (
-      <div className="flex flex-col gap-2 rounded-2xl border border-black/5 bg-white p-4 shadow-sm">
-        <span className="text-xs font-semibold text-muted uppercase tracking-wider">
-          {item.rotulo}
-        </span>
-        <EvaluationComponentGrades avaliacoes={item.avaliacoes} />
-      </div>
+      <EvaluationGradeCard
+        avaliacoes={avaliacoes}
+        nota={item.feedback?.nota ?? item.nota}
+        subtitle={subtitle}
+        feedback={item.feedback}
+      />
     );
   }
   if (!item.feedback) {
     return (
-      <div className="flex flex-col gap-2 rounded-2xl border border-dashed border-black/10 bg-white p-4">
+      <div className="flex flex-col gap-2 rounded-2xl border border-dashed border-border bg-elevated p-4">
         <span className="text-xs font-semibold text-muted uppercase tracking-wider">
           {item.rotulo}
         </span>
@@ -41,8 +44,9 @@ function SessionItem({ item }: { item: ReceivedSessionFeedback }) {
       editadoEm={item.feedback.editadoEm}
       novo={item.feedback.novo}
       nota={item.feedback.nota}
-      tag={item.rotulo}
+      subtitle={subtitle}
       avaliacoes={item.feedback.avaliacoes}
+      emptyTextMessage="Nenhum feedback textual registrado para esta sessão."
     />
   );
 }
@@ -54,17 +58,16 @@ function FeedbacksList({ data }: { data: ReceivedProblemFeedbacksResponse }) {
         <section aria-label="Nota Final" className="flex justify-end">
           <span
             data-testid="feedback-nota-final"
-            className="rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-900"
+            className="rounded-lg border border-brand-border bg-brand-soft px-2.5 py-1 text-xs font-bold text-brand-accent"
           >
             Nota final {formatGrade(data.notaFinal)}
           </span>
         </section>
       )}
-      {data.individual && <IndividualFeedbackSection feedback={data.individual} />}
       {data.geral && <GeneralFeedbackSection feedback={data.geral} />}
       {data.sessoes.length > 0 && (
         <section aria-label="Feedbacks por Sessão" className="flex flex-col gap-3">
-          <h2 className="text-sm font-semibold text-brand-900 uppercase tracking-wider">
+          <h2 className="text-sm font-semibold text-brand-accent uppercase tracking-wider">
             Por Sessão
           </h2>
           <div className="flex flex-col gap-3">
@@ -83,7 +86,6 @@ export default function ProblemFeedbacksPage() {
   const navigate = useNavigate();
   const { data, isLoading, error } = useProblemFeedbacks(roomId, problemId);
   const isEmpty =
-    !data?.individual &&
     !data?.geral &&
     (!data?.sessoes || data.sessoes.length === 0) &&
     (typeof data?.notaFinal !== 'number' || !Number.isFinite(data.notaFinal));
@@ -98,7 +100,7 @@ export default function ProblemFeedbacksPage() {
       <main className={cn(PAGE_CONTAINER_CLASS, 'mt-6 flex flex-col gap-6')}>
         {isLoading ? (
           <div className="mt-8 flex justify-center">
-            <Spinner className="size-8 text-brand-900" />
+            <Spinner className="size-8 text-brand-accent" />
           </div>
         ) : error ? (
           <Alert tone="error">{error}</Alert>

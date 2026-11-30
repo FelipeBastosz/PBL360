@@ -9,38 +9,48 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { User } from '@/users/domain/entities/user.entity';
+import {
+  hasPdfSignature,
+  MAX_PDF_ATTACHMENT_BYTES as MAX_ATTACHMENT_BYTES,
+  normalizePdfFileName,
+  PDF_ATTACHMENT_MIME_TYPE as PDF_MIME_TYPE,
+} from '@/shared/files/pdf-attachment';
+import { AttachmentCategory } from '../enums/attachment-category.enum';
 import { InvalidAttachmentError } from '../errors/invalid-attachment.error';
 import { Session } from './session.entity';
 
-export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+export { MAX_ATTACHMENT_BYTES, PDF_MIME_TYPE };
+export { normalizePdfFileName as normalizeFileName };
 
-export const PDF_MIME_TYPE = 'application/pdf';
-
-const PDF_SIGNATURE = Buffer.from('%PDF-', 'latin1');
-
-const MAX_FILE_NAME = 255;
+const VALID_CATEGORIES = new Set(Object.values(AttachmentCategory));
 
 export interface NewSessionAttachment {
   sessionId: string;
   uploadedBy: string;
   fileName: string | undefined;
   content: Buffer;
+  category: AttachmentCategory;
 }
 
-export function normalizeFileName(raw: string | undefined): string {
-  const base = (raw ?? '').split(/[\\/]/).pop() ?? '';
-  const printable = [...base].filter(
-    (char) => char.charCodeAt(0) > 31 && char.charCodeAt(0) !== 127,
-  );
-  const cleaned = printable.join('').replace(/"/g, '').replace(/\s+/g, ' ').trim();
-  const stem = (cleaned.replace(/\.pdf$/i, '') || 'documento').slice(0, MAX_FILE_NAME - 4);
-  return `${stem}.pdf`;
+function assertValidUpload(input: NewSessionAttachment): void {
+  if (input.content.length === 0) throw new InvalidAttachmentError('O arquivo enviado está vazio.');
+  if (input.content.length > MAX_ATTACHMENT_BYTES) {
+    throw new InvalidAttachmentError('O arquivo deve ter no máximo 10 MB.');
+  }
+  if (!hasPdfSignature(input.content)) {
+    throw new InvalidAttachmentError('Envie um arquivo PDF.');
+  }
+  if (!VALID_CATEGORIES.has(input.category)) {
+    throw new InvalidAttachmentError('Categoria de anexo inválida.');
+  }
 }
 
 @Entity('session_attachments')
 @Index('idx_session_attachments_session', ['sessionId', 'createdAt'])
+@Index('idx_session_attachments_session_category', ['sessionId', 'category', 'createdAt'])
 @Check('ck_session_attachments_mime_type', `mime_type = 'application/pdf'`)
 @Check('ck_session_attachments_size', 'octet_length(content) BETWEEN 1 AND 10485760')
+@Check('ck_session_attachments_category', `category IN ('TABLE_REPORT', 'SESSION_ATTACHMENT')`)
 export class SessionAttachment {
   @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'pk_session_attachments' })
   id!: string;
@@ -60,6 +70,9 @@ export class SessionAttachment {
   @Column({ name: 'size_bytes', type: 'integer' })
   sizeBytes!: number;
 
+  @Column({ type: 'varchar', length: 30 })
+  category!: AttachmentCategory;
+
   @Column({ type: 'bytea' })
   content!: Buffer;
 
@@ -75,21 +88,15 @@ export class SessionAttachment {
   uploader?: User;
 
   static fromUpload(input: NewSessionAttachment): SessionAttachment {
-    if (input.content.length === 0)
-      throw new InvalidAttachmentError('O arquivo enviado está vazio.');
-    if (input.content.length > MAX_ATTACHMENT_BYTES) {
-      throw new InvalidAttachmentError('O arquivo deve ter no máximo 10 MB.');
-    }
-    if (!input.content.subarray(0, PDF_SIGNATURE.length).equals(PDF_SIGNATURE)) {
-      throw new InvalidAttachmentError('Envie um arquivo PDF.');
-    }
+    assertValidUpload(input);
     const attachment = new SessionAttachment();
     attachment.sessionId = input.sessionId;
     attachment.uploadedBy = input.uploadedBy;
-    attachment.fileName = normalizeFileName(input.fileName);
+    attachment.fileName = normalizePdfFileName(input.fileName);
     attachment.mimeType = PDF_MIME_TYPE;
     attachment.sizeBytes = input.content.length;
     attachment.content = input.content;
+    attachment.category = input.category;
     return attachment;
   }
 }

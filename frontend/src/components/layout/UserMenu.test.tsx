@@ -77,4 +77,32 @@ describe('UserMenu', () => {
       screen.queryByRole('link', { name: /contato\.pbl360@gmail\.com/i }),
     ).not.toBeInTheDocument();
   });
+
+  it('renders Personalização button in the drawer and opens customization popup', async () => {
+    const user = userEvent.setup();
+    renderUserMenu();
+
+    await user.click(screen.getByRole('button', { name: /abrir menu da conta/i }));
+
+    expect(screen.queryByRole('radiogroup', { name: 'Tema' })).not.toBeInTheDocument();
+
+    const appearanceButton = screen.getByRole('button', { name: /personalização/i });
+    const infoButton = screen.getByRole('button', { name: /informações adicionais/i });
+    expect(appearanceButton).toBeInTheDocument();
+    expect(
+      Boolean(
+        appearanceButton.compareDocumentPosition(infoButton) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+    ).toBe(true);
+
+    await user.click(appearanceButton);
+
+    expect(screen.getByRole('heading', { name: 'Personalização' })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Tema' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Código hexadecimal da cor')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /restaurar cor padrão/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Fechar personalização' }));
+    expect(screen.queryByRole('heading', { name: 'Personalização' })).not.toBeInTheDocument();
+  });
 });

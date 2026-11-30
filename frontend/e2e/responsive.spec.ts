@@ -1,14 +1,17 @@
 import { test, expect, type Page } from '@playwright/test';
+import { mockAcceptedTerms } from './helpers/terms';
 
 const VIEWPORTS = [
   { width: 360, height: 640 },
   { width: 375, height: 667 },
   { width: 390, height: 844 },
+  { width: 768, height: 1024 },
   { width: 1366, height: 768 },
   { width: 1920, height: 1080 },
 ];
 
 const AUTH_ROUTES = ['/entrar', '/cadastro', '/recuperar-senha'];
+const AUTHENTICATED_FORM_ROUTES = ['/turmas/nova', '/turmas/room-1/editar'];
 
 async function expectNoHorizontalScroll(page: Page) {
   const overflow = await page.evaluate(
@@ -34,8 +37,51 @@ async function mockTutorSession(page: Page) {
       }),
     );
   });
+  await mockAcceptedTerms(page);
   await page.route('**/api/salas', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+  );
+  await page.route('**/api/salas/room-1', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: 'room-1',
+        nome: 'MI - Engenharia de Software - TP01',
+        codigoDisciplina: 'EXA863',
+        codigoSala: 'aB7kP2x9',
+        semestre: '2026.1',
+        ativo: true,
+        criadoEm: '2026-01-01T00:00:00.000Z',
+        professorResponsavelId: 'user-tutor-1',
+      }),
+    }),
+  );
+  await page.route('**/api/disciplinas', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([{ id: 'disc-1', codigo: 'EXA863', nome: 'MI Programação' }]),
+    }),
+  );
+  await page.route('**/api/usuarios/meu-aceite-termo', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        aceito: true,
+        versaoAceita: '1.2',
+        aceitoEm: '2026-01-01T10:00:00.000Z',
+        versaoVigente: '1.2',
+      }),
+    }),
+  );
+  await page.route('**/api/usuarios/minhas-preferencias', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ tema: 'CLARO', cor: '#000077' }),
+    }),
   );
 }
 
@@ -45,6 +91,15 @@ for (const viewport of VIEWPORTS) {
 
     for (const route of AUTH_ROUTES) {
       test(`should not scroll horizontally on ${route}`, async ({ page }) => {
+        await page.goto(route);
+        await expect(page.locator('form')).toBeVisible();
+        await expectNoHorizontalScroll(page);
+      });
+    }
+
+    for (const route of AUTHENTICATED_FORM_ROUTES) {
+      test(`should not scroll horizontally on ${route}`, async ({ page }) => {
+        await mockTutorSession(page);
         await page.goto(route);
         await expect(page.locator('form')).toBeVisible();
         await expectNoHorizontalScroll(page);

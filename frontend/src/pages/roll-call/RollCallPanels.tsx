@@ -1,19 +1,22 @@
 import type { useSessionRoles } from '@/hooks/useSessionRoles';
 import type { useTableInteractions } from '@/hooks/useTableInteractions';
 import { useToast } from '@/hooks/useToast';
-import type { AttendanceStatus, SessionRole } from '@/types/session';
+import type { AttendanceStatus, RollCallStudent, SessionRole } from '@/types/session';
 import { setAttendance, unseatStudent, type RollCallBoard } from '@/utils/rollCallBoard';
 import { PresenceSheet } from './PresenceSheet';
 import { RoleSheet } from './RoleSheet';
 
 type RollCallPanelsProps = {
+  sessionId: string;
   board: RollCallBoard;
   change: (update: (board: RollCallBoard) => RollCallBoard) => void;
   table: ReturnType<typeof useTableInteractions>;
   roles: ReturnType<typeof useSessionRoles>;
+  onOpenMoreTags: (student: RollCallStudent) => void;
 };
 
-export function RollCallPanels({ board, change, table, roles }: RollCallPanelsProps) {
+export function RollCallPanels(props: RollCallPanelsProps) {
+  const { sessionId, board, change, table, roles, onOpenMoreTags } = props;
   const { notify } = useToast();
   const find = (id: string | null) =>
     board.students.find((student) => student.alunoId === id) ?? null;
@@ -37,6 +40,7 @@ export function RollCallPanels({ board, change, table, roles }: RollCallPanelsPr
     <>
       <PresenceSheet
         key={panelStudent?.alunoId ?? 'none'}
+        sessionId={sessionId}
         student={panelStudent}
         onClose={table.closePanel}
         onStatus={setStatus}
@@ -45,6 +49,7 @@ export function RollCallPanels({ board, change, table, roles }: RollCallPanelsPr
           table.closePanel();
         }}
         onAssignRole={table.openRole}
+        onOpenMoreTags={onOpenMoreTags}
       />
       {roleStudent && (
         <RoleSheet

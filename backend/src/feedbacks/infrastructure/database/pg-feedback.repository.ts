@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { firstRowOrNull, requireFirstRow } from '@/shared/database/rows';
+import { firstRowOrNull } from '@/shared/database/rows';
 import { Feedback } from '../../domain/entities/feedback.entity';
 import type { FeedbackRevision } from '../../domain/entities/feedback-revision.entity';
 import type {
@@ -11,6 +11,8 @@ import type {
 } from '../../domain/repositories/feedback.repository';
 import {
   CHECK_STUDENT_ENROLLED_QUERY,
+  DELETE_FEEDBACK_QUERY,
+  DELETE_FEEDBACK_REVISIONS_QUERY,
   FIND_FEEDBACK_BY_ID_QUERY,
   FIND_GENERAL_PROBLEM_FEEDBACK_QUERY,
   FIND_PROBLEM_FEEDBACKS_WITH_DETAILS_QUERY,
@@ -33,6 +35,7 @@ import {
   type ProblemFeedbackDetailRow,
   type StudentFeedbackRow,
 } from './feedback-row.mapper';
+import { resolveFeedbackInsertConflict } from './feedback-conflict.persistence';
 
 @Injectable()
 export class PgFeedbackRepository implements FeedbackRepository {
@@ -150,12 +153,21 @@ export class PgFeedbackRepository implements FeedbackRepository {
     return feedback;
   }
 
+  async deleteById(id: string): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      await manager.query(DELETE_FEEDBACK_REVISIONS_QUERY, [id]);
+      await manager.query(DELETE_FEEDBACK_QUERY, [id]);
+    });
+  }
+
   private async insertFeedback(feedback: Feedback): Promise<Feedback> {
     const rows = await this.dataSource.query<FeedbackRow[]>(
       INSERT_FEEDBACK_QUERY,
       toFeedbackParams(feedback),
     );
-    return this.toEntity(requireFirstRow(rows, 'Failed to insert feedback.'));
+    const row = firstRowOrNull(rows);
+    if (row) return this.toEntity(row);
+    return resolveFeedbackInsertConflict(this.dataSource, feedback);
   }
 
   private async updateFeedbackWithRevision(
