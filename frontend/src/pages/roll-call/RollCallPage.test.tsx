@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/services/apiError';
 import { observationService } from '@/services/observation.service';
@@ -77,7 +77,7 @@ const counter = (label: string) => screen.getByText(label).closest('div')!;
 describe('RollCallPage', () => {
   beforeAll(async () => {
     await import('./RollCallPage');
-  });
+  }, 30_000);
 
   beforeEach(() => {
     vi.mocked(userService.getPhoto).mockRejectedValue(new ApiError(404, ['Foto não encontrada.']));
@@ -354,7 +354,9 @@ describe('RollCallPage', () => {
     });
 
     fireEvent.pointerDown(chip, { button: 0, clientX: 5, clientY: 5 });
-    await vi.advanceTimersByTimeAsync(600);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(600);
+    });
     fireEvent.pointerUp(chip, { clientX: 5, clientY: 5 });
     fireEvent.click(await screen.findByRole('radio', { name: 'Atrasado' }));
 
@@ -369,7 +371,9 @@ describe('RollCallPage', () => {
     const chip = await screen.findByRole('button', { name: 'Ana Souza, fora da mesa' });
 
     fireEvent.pointerDown(chip, { button: 0, clientX: 5, clientY: 5 });
-    await vi.advanceTimersByTimeAsync(600);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(600);
+    });
     fireEvent.pointerUp(chip, { clientX: 5, clientY: 5 });
 
     expect(

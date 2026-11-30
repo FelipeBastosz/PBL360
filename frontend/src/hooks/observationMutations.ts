@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from 'react';
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { ApiError, toApiError } from '@/services/apiError';
 import { observationService } from '@/services/observation.service';
 import type { BehaviorTag, ObservationItem } from '@/types/observation';
@@ -20,14 +20,22 @@ export type LoadedObservationState = {
   loadError: ApiError | null;
 };
 
+export type ScopedPendingTag = {
+  key: string | null;
+  tagId: string | null;
+};
+
+export const EMPTY_PENDING_TAG: ScopedPendingTag = { key: null, tagId: null };
+
 export type MutationCtx = {
   requestKey: string | null;
+  activeKeyRef: MutableRefObject<string | null>;
   sessionId: string | null | undefined;
   studentId: string | null | undefined;
   observations: ObservationItem[];
   setState: Dispatch<SetStateAction<LoadedObservationState>>;
   setScopedActionError: (error: ApiError | null) => void;
-  setPendingTagId: Dispatch<SetStateAction<string | null>>;
+  setPendingTag: Dispatch<SetStateAction<ScopedPendingTag>>;
 };
 
 export function adjustTagCounts(
@@ -96,76 +104,121 @@ export async function fetchObservationsPayload(
   return { tags, obsData };
 }
 
+function startPendingTag(ctx: MutationCtx, requestKey: string, tagId: string) {
+  if (ctx.activeKeyRef.current === requestKey) {
+    ctx.setPendingTag({ key: requestKey, tagId });
+  }
+}
+
+function clearPendingTag(ctx: MutationCtx, requestKey: string, tagId: string) {
+  ctx.setPendingTag((prev) =>
+    prev.key === requestKey && prev.tagId === tagId ? EMPTY_PENDING_TAG : prev,
+  );
+}
+
+function updateIfCurrentKey(
+  ctx: MutationCtx,
+  requestKey: string,
+  updater: (prev: LoadedObservationState) => LoadedObservationState,
+) {
+  ctx.setState((prev) => (prev.key === requestKey ? updater(prev) : prev));
+}
+
 export async function runIncrementTag(ctx: MutationCtx, tagId: string): Promise<ActionResult> {
-  const { requestKey, sessionId, studentId, setState, setScopedActionError, setPendingTagId } = ctx;
+  const { requestKey, sessionId, studentId, setScopedActionError } = ctx;
   if (!sessionId || !studentId || !requestKey) {
     return { ok: false, error: new ApiError(0, ['Sessão ou aluno inválido.']) };
   }
   setScopedActionError(null);
-  setPendingTagId(tagId);
-  setState((prev) =>
-    prev.key === requestKey ? { ...prev, counts: adjustTagCounts(prev.counts, [tagId], 1) } : prev,
-  );
+  startPendingTag(ctx, requestKey, tagId);
+  updateIfCurrentKey(ctx, requestKey, (prev) => ({
+    ...prev,
+    counts: adjustTagCounts(prev.counts, [tagId], 1),
+  }));
   try {
     const created = await observationService.registerObservation(sessionId, studentId, {
       marcacaoIds: [tagId],
     });
-    setState((prev) =>
-      prev.key === requestKey ? { ...prev, observations: [created, ...prev.observations] } : prev,
-    );
+    updateIfCurrentKey(ctx, requestKey, (prev) => ({
+      ...prev,
+      observations: [created, ...prev.observations],
+    }));
     return { ok: true };
   } catch (err: unknown) {
     const error = toApiError(err);
-    setState((prev) =>
-      prev.key === requestKey
-        ? { ...prev, counts: adjustTagCounts(prev.counts, [tagId], -1) }
-        : prev,
-    );
+    updateIfCurrentKey(ctx, requestKey, (prev) => ({
+      ...prev,
+      counts: adjustTagCounts(prev.counts, [tagId], -1),
+    }));
     setScopedActionError(error);
     return { ok: false, error };
   } finally {
-    setPendingTagId(null);
+    clearPendingTag(ctx, requestKey, tagId);
   }
 }
 
-export async function runDecrementTag(ctx: MutationCtx, tagId: string): Promise<ActionResult> {
-  const { requestKey, observations, setState, setScopedActionError, setPendingTagId } = ctx;
+function findDecrementTarget(observations: ObservationItem[], tagId: string) {
   const targetIndex = observations.findIndex((o) => o.marcacoes.some((m) => m.id === tagId));
   const target = targetIndex >= 0 ? observations[targetIndex] : undefined;
-  if (!requestKey || !target) {
+  return target ? { target, targetIndex, affectedIds: target.marcacoes.map((m) => m.id) } : null;
+}
+
+export async function runDecrementTag(ctx: MutationCtx, tagId: string): Promise<ActionResult> {
+  const found = ctx.requestKey ? findDecrementTarget(ctx.observations, tagId) : null;
+  if (!ctx.requestKey || !found) {
     const error = new ApiError(0, ['Nenhuma marcação encontrada para remover.']);
-    setScopedActionError(error);
+    ctx.setScopedActionError(error);
     return { ok: false, error };
   }
-  const affectedIds = target.marcacoes.map((m) => m.id);
-  setScopedActionError(null);
-  setPendingTagId(tagId);
-  setState((prev) =>
-    prev.key === requestKey
-      ? {
-          ...prev,
-          counts: adjustTagCounts(prev.counts, affectedIds, -1),
-          observations: prev.observations.filter((o) => o.id !== target.id),
-        }
-      : prev,
-  );
+  const { requestKey } = ctx;
+  const { target, targetIndex, affectedIds } = found;
+  ctx.setScopedActionError(null);
+  startPendingTag(ctx, requestKey, tagId);
+  updateIfCurrentKey(ctx, requestKey, (prev) => ({
+    ...prev,
+    counts: adjustTagCounts(prev.counts, affectedIds, -1),
+    observations: prev.observations.filter((o) => o.id !== target.id),
+  }));
   try {
     await observationService.undoObservation(target.id);
     return { ok: true };
   } catch (err: unknown) {
     const error = toApiError(err);
-    setState((prev) =>
-      prev.key === requestKey
-        ? {
-            ...prev,
-            counts: adjustTagCounts(prev.counts, affectedIds, 1),
-            observations: insertAt(prev.observations, target, targetIndex),
-          }
-        : prev,
-    );
-    setScopedActionError(error);
+    updateIfCurrentKey(ctx, requestKey, (prev) => ({
+      ...prev,
+      counts: adjustTagCounts(prev.counts, affectedIds, 1),
+      observations: insertAt(prev.observations, target, targetIndex),
+    }));
+    ctx.setScopedActionError(error);
     return { ok: false, error };
   } finally {
-    setPendingTagId(null);
+    clearPendingTag(ctx, requestKey, tagId);
+  }
+}
+
+export async function runCreateAndMarkTag(
+  ctx: MutationCtx,
+  nome: string,
+  setCreatingKey: Dispatch<SetStateAction<string | null>>,
+): Promise<ActionResult> {
+  const trimmed = nome.trim();
+  const { requestKey } = ctx;
+  if (!trimmed || !requestKey) {
+    const error = new ApiError(400, ['O nome da marcação é obrigatório.']);
+    ctx.setScopedActionError(error);
+    return { ok: false, error };
+  }
+  ctx.setScopedActionError(null);
+  if (ctx.activeKeyRef.current === requestKey) setCreatingKey(requestKey);
+  try {
+    const created = await observationService.createTag(trimmed);
+    updateIfCurrentKey(ctx, requestKey, (prev) => ({ ...prev, tags: [...prev.tags, created] }));
+    return await runIncrementTag(ctx, created.id);
+  } catch (err: unknown) {
+    const error = toApiError(err);
+    ctx.setScopedActionError(error);
+    return { ok: false, error };
+  } finally {
+    setCreatingKey((prev) => (prev === requestKey ? null : prev));
   }
 }

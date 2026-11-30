@@ -41,7 +41,7 @@ function ActiveTagRow({
         >
           −
         </button>
-        <span className="flex size-5 items-center justify-center rounded-full bg-brand-primary text-[11px] font-bold text-white tabular-nums">
+        <span className="flex size-5 items-center justify-center rounded-full border border-border bg-brand-primary text-[11px] font-bold text-brand-on-primary tabular-nums">
           {entry.count}
         </span>
         <button

@@ -135,8 +135,8 @@ function SheetTabs({
         <span>Observações</span>
         {totalObservations > 0 && (
           <span
-            aria-label={`${totalObservations} marcações`}
-            className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-primary px-1.5 text-[11px] font-bold text-white tabular-nums"
+            aria-label={totalObservations === 1 ? '1 marcação' : `${totalObservations} marcações`}
+            className="flex h-5 min-w-5 items-center justify-center rounded-full border border-border bg-brand-primary px-1.5 text-[11px] font-bold text-brand-on-primary tabular-nums"
           >
             {totalObservations}
           </span>
