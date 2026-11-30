@@ -1,5 +1,6 @@
 import { LockClosedIcon, CalendarIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline';
 import type { SessionReleasesResponse, EvaluationReleaseInfo } from '@/types/session';
+import { cn } from '@/utils/cn';
 import { formatDeadline } from '@/utils/date';
 
 type CardProps = {
@@ -7,6 +8,7 @@ type CardProps = {
   onToggle: (type: 'autoavaliacao' | 'pares') => void;
   isAttendancePending: boolean;
   isLoading: boolean;
+  className?: string;
 };
 
 function calculateSubmissionsCount(
@@ -40,6 +42,8 @@ function calculateSubmissionsCount(
 
 type ToggleRowProps = {
   label: string;
+  switchLabel?: string;
+  description: string;
   info: EvaluationReleaseInfo | undefined;
   isDisabled: boolean;
   isPares?: boolean;
@@ -89,7 +93,7 @@ function EvaluationReleaseStatus({
   prazo: string | null;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-1 pl-6 text-xs text-muted">
+    <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border-subtle pt-2 text-xs text-muted">
       <span className="font-semibold text-brand-accent">
         {stats.enviadas} de {stats.esperadas}{' '}
         {stats.esperadas === 1 ? 'aluno enviou' : 'alunos enviaram'}
@@ -104,6 +108,8 @@ function EvaluationReleaseStatus({
 
 function EvaluationToggleRow({
   label,
+  switchLabel,
+  description,
   info,
   isDisabled,
   isPares = false,
@@ -114,21 +120,35 @@ function EvaluationToggleRow({
   const stats = info ? calculateSubmissionsCount(info, isPares, totalAlunosBase) : null;
 
   return (
-    <div className="flex flex-col gap-1.5 py-2">
+    <div className="flex flex-col gap-2 rounded-xl border border-border-subtle bg-surface/60 px-4 py-3.5">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2 text-sm font-medium text-ink">
-          {isDisabled && <LockClosedIcon className="size-4 shrink-0 text-muted" />}
-          <span>{label}</span>
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+            {isDisabled && <LockClosedIcon className="size-4 shrink-0 text-muted" />}
+            <span>{label}</span>
+          </div>
+          <p className="mt-0.5 text-xs leading-relaxed text-muted">{description}</p>
         </div>
         <EvaluationSwitch
-          label={label}
+          label={switchLabel ?? label}
           isLiberada={isLiberada}
           isDisabled={isDisabled}
           onToggle={onToggle}
         />
       </div>
-
       {isLiberada && stats && info && <EvaluationReleaseStatus stats={stats} prazo={info.prazo} />}
+    </div>
+  );
+}
+
+function PendingAttendanceBanner() {
+  return (
+    <div className="flex items-start gap-2 rounded-xl border border-warning-line bg-warning-soft p-3 text-xs text-warning">
+      <ExclamationTriangleIcon className="mt-0.5 size-4 shrink-0 text-warning" />
+      <span>
+        Salve a chamada da sessão primeiro para definir os alunos participantes e liberar as
+        avaliações.
+      </span>
     </div>
   );
 }
@@ -138,37 +158,36 @@ export function SessionEvaluationsCard({
   onToggle,
   isAttendancePending,
   isLoading,
+  className,
 }: CardProps) {
   const totalAlunosBase = releases?.autoavaliacao?.esperadas;
 
   return (
-    <div className="relative flex flex-col gap-3 rounded-2xl border border-border-subtle bg-elevated p-5 shadow-sm">
+    <div
+      className={cn(
+        'relative flex flex-col gap-4 rounded-2xl border border-border-subtle bg-elevated p-5 shadow-sm',
+        className,
+      )}
+    >
       <div>
         <h3 className="text-base font-bold text-brand-accent">Autoavaliação e pares</h3>
         <p className="mt-0.5 text-xs text-muted">
           Liberar formulários de avaliação dos alunos para esta sessão.
         </p>
       </div>
-
-      {isAttendancePending && (
-        <div className="flex items-start gap-2 rounded-xl border border-warning-line bg-warning-soft p-3 text-xs text-warning">
-          <ExclamationTriangleIcon className="mt-0.5 size-4 shrink-0 text-warning" />
-          <span>
-            Salve a chamada da sessão primeiro para definir os alunos participantes e liberar as
-            avaliações.
-          </span>
-        </div>
-      )}
-
-      <div className="mt-1 flex flex-col divide-y divide-border-subtle border-t border-border-subtle pt-1">
+      {isAttendancePending && <PendingAttendanceBanner />}
+      <div className="flex flex-1 flex-col justify-center gap-3">
         <EvaluationToggleRow
-          label="Autoavaliação dos alunos"
+          label="Autoavaliação"
+          switchLabel="Autoavaliação dos alunos"
+          description="Cada aluno avalia o próprio desempenho."
           info={releases?.autoavaliacao}
           isDisabled={isAttendancePending || isLoading}
           onToggle={() => onToggle('autoavaliacao')}
         />
         <EvaluationToggleRow
           label="Avaliação entre pares"
+          description="Cada aluno avalia os colegas da sessão."
           info={releases?.pares}
           isPares={true}
           totalAlunosBase={totalAlunosBase}

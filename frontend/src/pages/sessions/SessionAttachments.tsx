@@ -4,12 +4,14 @@ import { useSessionAttachments } from '@/hooks/useSessionAttachments';
 import { useToast } from '@/hooks/useToast';
 import { evaluationService } from '@/services/evaluation.service';
 import type { SessionAttachment, SessionAttachmentCategory } from '@/types/session';
+import { cn } from '@/utils/cn';
 import { normalizeSessionRole } from '@/utils/sessionRoles';
 import { SessionAttachmentSection, type AttachmentSectionCopy } from './SessionAttachmentSection';
 
 type SessionAttachmentsProps = {
   sessionId: string;
   canUpload?: boolean;
+  className?: string;
 };
 
 type CategoryMessages = {
@@ -109,7 +111,11 @@ function useAttachmentActions(sessionId: string) {
   };
 }
 
-export function SessionAttachments({ sessionId, canUpload = false }: SessionAttachmentsProps) {
+export function SessionAttachments({
+  sessionId,
+  canUpload = false,
+  className,
+}: SessionAttachmentsProps) {
   const {
     attachments,
     isLoading,
@@ -128,7 +134,7 @@ export function SessionAttachments({ sessionId, canUpload = false }: SessionAtta
   const canUploadTableReport = canUpload && isTableSecretary && tableReports.length === 0;
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className={cn('flex min-w-0 flex-col gap-4', className)}>
       <SessionAttachmentSection
         copy={TABLE_REPORT_COPY}
         attachments={tableReports}

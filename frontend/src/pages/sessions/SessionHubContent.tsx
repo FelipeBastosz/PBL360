@@ -25,10 +25,10 @@ type StudentHubContentProps = { sessionId: string; basePath: string; pokerPath: 
 function StudentHubContent({ sessionId, basePath, pokerPath }: StudentHubContentProps) {
   return (
     <>
-      <StudentEvaluationCenter feedbackHref={`${basePath}/feedback`}>
+      <StudentEvaluationCenter feedbackHref={`${basePath}/feedback`} className="lg:col-span-2">
         <StudentPokerNotice sessionId={sessionId} pokerPath={pokerPath} />
       </StudentEvaluationCenter>
-      <SessionAttachments sessionId={sessionId} canUpload />
+      <SessionAttachments sessionId={sessionId} canUpload className="lg:col-span-2" />
     </>
   );
 }
@@ -52,25 +52,29 @@ function ProfessorHubContent(props: ProfessorHubContentProps) {
 
   return (
     <>
-      <SessionActionGrid
-        basePath={props.basePath}
-        isStudentEvalActive={isStudentEvalActive}
-        isPokerActive={isPokerActive}
-      >
-        <PlanningPokerHubCard
-          sessionId={props.sessionId}
-          pokerPath={props.pokerPath}
-          refreshKey={props.releases}
-          entry={pokerEntry}
+      <div className="grid gap-4 lg:col-span-2 lg:grid-cols-12 lg:items-stretch [&>*]:min-w-0">
+        <SessionActionGrid
+          basePath={props.basePath}
+          isStudentEvalActive={isStudentEvalActive}
+          isPokerActive={isPokerActive}
+          className="lg:col-span-8"
+        >
+          <PlanningPokerHubCard
+            sessionId={props.sessionId}
+            pokerPath={props.pokerPath}
+            refreshKey={props.releases}
+            entry={pokerEntry}
+          />
+        </SessionActionGrid>
+        <SessionEvaluationsCard
+          releases={props.releases}
+          onToggle={props.onToggle}
+          isAttendancePending={props.isAttendancePending}
+          isLoading={props.isUpdating}
+          className="h-full lg:col-span-4"
         />
-      </SessionActionGrid>
-      <SessionEvaluationsCard
-        releases={props.releases}
-        onToggle={props.onToggle}
-        isAttendancePending={props.isAttendancePending}
-        isLoading={props.isUpdating}
-      />
-      <SessionAttachments sessionId={props.sessionId} canUpload />
+      </div>
+      <SessionAttachments sessionId={props.sessionId} canUpload className="lg:col-span-2" />
       <SessionGeneralEvaluationCard
         sessionId={props.sessionId}
         isProfessor={true}
