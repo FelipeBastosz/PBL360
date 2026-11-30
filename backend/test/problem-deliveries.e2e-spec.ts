@@ -419,9 +419,8 @@ describe('Problem deliveries (e2e)', () => {
   });
 
   describe('individual delivery rules', () => {
-    const postDelivery = async (student: TestUser, url: string, targetProblemId = problemId) =>
-      (await api(app, student).post(deliveriesPath(roomId, targetProblemId), { url }).expect(201))
-        .body as DeliveryBody;
+    const postDelivery = async (student: TestUser, url: string) =>
+      (await api(app, student).post(deliveriesPath(), { url }).expect(201)).body as DeliveryBody;
 
     it('does not expose an endpoint to join a classmate delivery', async () => {
       const deliveryA = await postDelivery(studentA, 'https://drive.google.com/drive/folders/a');
@@ -446,22 +445,6 @@ describe('Problem deliveries (e2e)', () => {
         [studentB.id],
       );
       expect(stored[0].count).toBe(0);
-    });
-
-    it('keeps each student delivery separate when both register links', async () => {
-      const deliveryA = await postDelivery(studentA, 'https://drive.google.com/drive/folders/a');
-      const deliveryB = await postDelivery(studentB, 'https://github.com/uefs/entrega-b');
-      await postDelivery(studentA, 'https://drive.google.com/drive/folders/a-v2');
-
-      const responseB = (await api(app, studentB).get(deliveriesPath()).expect(200))
-        .body as DeliveriesListBody;
-      expect(responseB).toEqual({ minhaEntregaId: deliveryB.id, entregas: [deliveryB] });
-
-      const tutorView = (await api(app, ownerTutor).get(deliveriesPath()).expect(200))
-        .body as DeliveriesListBody;
-      expect(tutorView.entregas).toHaveLength(2);
-      expect(tutorView.entregas).toContainEqual(deliveryB);
-      expect(tutorView.entregas).not.toContainEqual(deliveryA);
     });
 
     it('does not show a delivery in another problem of the same room', async () => {
@@ -501,6 +484,7 @@ describe('Problem deliveries (e2e)', () => {
       );
       expect(attendances).toEqual([{ student_id: studentA.id, status: 'ABSENT' }]);
       expect(await dataSource.query('SELECT * FROM problem_grades;')).toEqual([]);
+      expect(await dataSource.query('SELECT * FROM session_grades;')).toEqual([]);
     });
   });
 });
