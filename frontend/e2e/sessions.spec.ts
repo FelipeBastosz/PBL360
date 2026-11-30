@@ -1,140 +1,132 @@
 import { test, expect } from '@playwright/test';
+import {
+  apiRequest,
+  applySession,
+  signInViaApi,
+  skipIfBackendUnavailable,
+  type AuthSession,
+} from './helpers/api';
 
-const mockRoom = {
-  id: 'sala-1',
-  nome: 'Turma de Engenharia de Software',
-  semestre: '2026.1',
-  codigoDisciplina: 'ES101',
-  codigoSala: 'SALA-01',
-  professorResponsavelId: 'user-tutor-1',
-  ativo: true,
-  criadoEm: '2026-01-10T10:00:00.000Z',
-  totalAlunos: 32,
-  totalProblemas: 1,
-};
+interface CreatedResource {
+  id: string;
+}
 
-const mockProblem = {
-  id: 'prob-1',
-  salaId: 'sala-1',
-  titulo: 'Problema 1 - Introdução ao PBL',
-  descricao: 'Estudo de caso clínico/prático.',
-  ordem: 1,
-  dataInicio: '2026-02-01T00:00:00.000Z',
-  dataFim: '2026-02-15T00:00:00.000Z',
-  totalSessoes: 2,
-};
+test.describe.configure({ mode: 'serial' });
 
-const mockSessions = [
-  {
-    id: 'sess-1',
-    problemaId: 'prob-1',
-    titulo: 'Sessão 1 - Abertura',
-    descricao: 'Definição das hipóteses.',
-    ordem: 1,
-    data: '2026-02-01T14:00:00.000Z',
-    status: 'CONCLUIDA',
-  },
-  {
-    id: 'sess-2',
-    problemaId: 'prob-1',
-    titulo: 'Sessão 2 - Fechamento',
-    descricao: 'Apresentação dos resultados.',
-    ordem: 2,
-    data: '2026-02-08T14:00:00.000Z',
-    status: 'PENDENTE',
-  },
-];
+test.describe('Session Deletion Flow & Conflict Handling (ManageSessionsPage Full-Stack E2E)', () => {
+  const suffix = Date.now();
+  const conflictSessionTitle = `E2E Sessão Conflito ${suffix}`;
+  const deletableSessionTitle = `E2E Sessão Excluir ${suffix}`;
 
-const mockSessionImpact = {
-  podeExcluir: false,
-  chamada: 0,
-  papeis: 2,
-  observacoes: 0,
-  avaliacoes: 5,
-  feedbacks: 3,
-};
+  let carlos: AuthSession;
+  let room: CreatedResource;
+  let problem: CreatedResource;
+  let conflictSession: CreatedResource;
+  let deletableSession: CreatedResource;
 
-test.describe('Session Deletion Flow & Conflict Handling (ManageSessionsPage)', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        'pbl360.session',
-        JSON.stringify({
-          token: 'mock-auth-token',
-          expiraEm: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-          usuario: {
-            id: 'user-tutor-1',
-            nome: 'Carlos Silva',
-            email: 'carlos@faculdade.edu.br',
-            tipo: 'PROFESSOR',
-            ativo: true,
-          },
+  test.beforeAll(async () => {
+    await skipIfBackendUnavailable();
+    carlos = await signInViaApi('carlos@uefs.br');
+
+    room = await apiRequest<CreatedResource>(carlos.token, '/salas', {
+      method: 'POST',
+      body: JSON.stringify({
+        nome: `E2E Sessões Sala ${suffix}`,
+        codigoDisciplina: 'EXA801',
+        semestre: '2026.2',
+      }),
+    });
+
+    problem = await apiRequest<CreatedResource>(carlos.token, `/salas/${room.id}/problemas`, {
+      method: 'POST',
+      body: JSON.stringify({
+        titulo: `E2E Sessões Problema ${suffix}`,
+        descricao: 'Problema para testes de exclusão de sessão.',
+        dataInicio: '01-08-2026',
+        dataFim: '15-08-2026',
+      }),
+    });
+
+    conflictSession = await apiRequest<CreatedResource>(
+      carlos.token,
+      `/salas/${room.id}/problemas/${problem.id}/sessoes`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          titulo: conflictSessionTitle,
+          descricao: 'Sessão para testar erro 409 de conflito.',
+          data: '02-08-2026',
         }),
-      );
-    });
-
-    await page.route('**/api/salas/sala-1', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockRoom),
-      });
-    });
-
-    await page.route('**/api/salas/sala-1/problemas/prob-1', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockProblem),
-      });
-    });
-
-    await page.route('**/api/salas/sala-1/problemas/prob-1/sessoes', async (route) => {
-      if (route.request().method() === 'GET') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(mockSessions),
-        });
-      }
-    });
-
-    await page.route(
-      '**/api/salas/sala-1/problemas/prob-1/sessoes/sess-1/impacto-exclusao',
-      async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(mockSessionImpact),
-        });
       },
     );
 
-    await page.goto('/turmas/sala-1/problemas/prob-1/sessoes/gerenciar');
+    deletableSession = await apiRequest<CreatedResource>(
+      carlos.token,
+      `/salas/${room.id}/problemas/${problem.id}/sessoes`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          titulo: deletableSessionTitle,
+          descricao: 'Sessão livre para exclusão real.',
+          data: '04-08-2026',
+        }),
+      },
+    );
+  });
+
+  test.afterAll(async () => {
+    if (!carlos || !room) return;
+    const cleanup = async (path: string) => {
+      try {
+        await apiRequest(carlos.token, path, { method: 'DELETE' });
+      } catch {
+        // ignore already deleted
+      }
+    };
+    if (problem && conflictSession) {
+      await cleanup(`/salas/${room.id}/problemas/${problem.id}/sessoes/${conflictSession.id}`);
+    }
+    if (problem && deletableSession) {
+      await cleanup(`/salas/${room.id}/problemas/${problem.id}/sessoes/${deletableSession.id}`);
+    }
+    if (problem) await cleanup(`/salas/${room.id}/problemas/${problem.id}`);
+    await cleanup(`/salas/${room.id}`);
+  });
+
+  test.beforeEach(async ({ page }) => {
+    await applySession(page, carlos);
+    await page.goto(`/turmas/${room.id}/problemas/${problem.id}/sessoes/gerenciar`);
+    await expect(page.getByRole('heading', { level: 3, name: conflictSessionTitle })).toBeVisible();
   });
 
   test('should display contextual message when session deletion returns 409 Conflict with detalhes', async ({
     page,
   }) => {
-    await page.route('**/api/salas/sala-1/problemas/prob-1/sessoes/sess-1', async (route) => {
-      if (route.request().method() === 'DELETE') {
-        await route.fulfill({
-          status: 409,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            statusCode: 409,
-            message: 'A sessão não pode ser excluída pois possui registros vinculados.',
-            error: 'Conflict',
-            detalhes: {
-              feedbacks: 3,
-              avaliacoes: 5,
-            },
-          }),
-        });
-      }
-    });
+    // Force 409 Conflict race ONLY on DELETE to test contextual details message
+    await page.route(
+      `**/api/salas/${room.id}/problemas/${problem.id}/sessoes/${conflictSession.id}`,
+      async (route) => {
+        if (route.request().method() === 'DELETE') {
+          await route.fulfill({
+            status: 409,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              statusCode: 409,
+              message: 'A sessão não pode ser excluída pois possui registros vinculados.',
+              error: 'Conflict',
+              detalhes: {
+                feedbacks: 3,
+                avaliacoes: 5,
+              },
+            }),
+          });
+          return;
+        }
+        await route.continue();
+      },
+    );
 
-    const deleteBtn = page.getByRole('button', { name: 'Excluir Sessão 1 - Abertura' });
+    const deleteBtn = page.getByRole('button', { name: `Excluir ${conflictSessionTitle}` });
     await expect(deleteBtn).toBeVisible();
     await deleteBtn.click();
 
@@ -142,33 +134,23 @@ test.describe('Session Deletion Flow & Conflict Handling (ManageSessionsPage)', 
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('heading', { name: 'Excluir sessão?' })).toBeVisible();
 
-    const confirmBtn = dialog.getByRole('button', { name: 'Sim, excluir sessão' });
-    await expect(confirmBtn).toBeVisible();
-    await confirmBtn.click();
+    await dialog.getByRole('button', { name: 'Sim, excluir sessão' }).click();
 
-    const expectedMessage =
-      'Não é possível excluir: existem 3 feedbacks e 5 avaliações vinculados a esta sessão.';
-
-    await expect(dialog.getByRole('alert')).toContainText(expectedMessage);
+    await expect(dialog.getByRole('alert')).toContainText(
+      'Não é possível excluir: existem 3 feedbacks e 5 avaliações vinculados a esta sessão.',
+    );
     await expect(
       dialog.getByRole('heading', { name: 'Não é possível excluir a sessão' }),
     ).toBeVisible();
 
-    const entendiBtn = dialog.getByRole('button', { name: 'Entendi' });
-    await expect(entendiBtn).toBeVisible();
-    await entendiBtn.click();
-
+    await dialog.getByRole('button', { name: 'Entendi' }).click();
     await expect(dialog).not.toBeVisible();
   });
 
-  test('should successfully delete session when API returns 204', async ({ page }) => {
-    await page.route('**/api/salas/sala-1/problemas/prob-1/sessoes/sess-1', async (route) => {
-      if (route.request().method() === 'DELETE') {
-        await route.fulfill({ status: 204 });
-      }
-    });
-
-    const deleteBtn = page.getByRole('button', { name: 'Excluir Sessão 1 - Abertura' });
+  test('should successfully delete session via real API and persist across reload', async ({
+    page,
+  }) => {
+    const deleteBtn = page.getByRole('button', { name: `Excluir ${deletableSessionTitle}` });
     await deleteBtn.click();
 
     const dialog = page.getByRole('dialog');
@@ -178,5 +160,13 @@ test.describe('Session Deletion Flow & Conflict Handling (ManageSessionsPage)', 
 
     await expect(dialog).not.toBeVisible();
     await expect(page.getByText('Sessão excluída com sucesso!')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 3, name: deletableSessionTitle }),
+    ).not.toBeVisible();
+
+    await page.reload();
+    await expect(
+      page.getByRole('heading', { level: 3, name: deletableSessionTitle }),
+    ).not.toBeVisible();
   });
 });
