@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { type EntityManager, Repository } from 'typeorm';
+import { ConflictError } from '@/shared/errors/application.error';
 import { firstRowOrNull, requireFirstRow } from '@/shared/database/rows';
 import { AttachmentCategory } from '../../domain/enums/attachment-category.enum';
 import { SessionAttachment } from '../../domain/entities/session-attachment.entity';
 import type {
   ProblemTableReportSummary,
+  SessionAttachmentDetails,
   SessionAttachmentFile,
   SessionAttachmentRepository,
   SessionAttachmentSummary,
@@ -68,7 +70,7 @@ const FILE_SQL = `
   FROM session_attachments WHERE session_id = $1 AND id = $2;`;
 
 const UPLOADER_SQL = `
-  SELECT uploaded_by AS "uploadedBy"
+  SELECT uploaded_by AS "uploadedBy", category
   FROM session_attachments WHERE session_id = $1 AND id = $2;`;
 
 const DELETE_SQL = 'DELETE FROM session_attachments WHERE id = $1;';
@@ -101,16 +103,7 @@ export class PgSessionAttachmentRepository implements SessionAttachmentRepositor
   ) {}
 
   async create(attachment: SessionAttachment): Promise<SessionAttachmentSummary> {
-    const rows = await this.attachments.query<SummaryRow[]>(INSERT_SQL, [
-      attachment.sessionId,
-      attachment.uploadedBy,
-      attachment.fileName,
-      attachment.mimeType,
-      attachment.sizeBytes,
-      attachment.category,
-      attachment.content,
-    ]);
-    return toSummary(requireFirstRow(rows, 'Failed to persist session attachment.'));
+    return this.attachments.manager.transaction((manager) => this.insert(manager, attachment));
   }
 
   async listBySession(sessionId: string): Promise<SessionAttachmentSummary[]> {
@@ -137,15 +130,56 @@ export class PgSessionAttachmentRepository implements SessionAttachmentRepositor
     return firstRowOrNull(rows);
   }
 
-  async findUploader(sessionId: string, attachmentId: string): Promise<string | null> {
-    const rows = await this.attachments.query<{ uploadedBy: string }[]>(UPLOADER_SQL, [
+  async findDetails(
+    sessionId: string,
+    attachmentId: string,
+  ): Promise<SessionAttachmentDetails | null> {
+    const rows = await this.attachments.query<SessionAttachmentDetails[]>(UPLOADER_SQL, [
       sessionId,
       attachmentId,
     ]);
-    return firstRowOrNull(rows)?.uploadedBy ?? null;
+    return firstRowOrNull(rows);
   }
 
   async delete(attachmentId: string): Promise<void> {
     await this.attachments.query(DELETE_SQL, [attachmentId]);
+  }
+
+  private async insert(
+    manager: EntityManager,
+    attachment: SessionAttachment,
+  ): Promise<SessionAttachmentSummary> {
+    await this.assertTableReportIsAvailable(manager, attachment);
+    const rows = await manager.query<SummaryRow[]>(INSERT_SQL, this.insertValues(attachment));
+    return toSummary(requireFirstRow(rows, 'Failed to persist session attachment.'));
+  }
+
+  private async assertTableReportIsAvailable(
+    manager: EntityManager,
+    attachment: SessionAttachment,
+  ): Promise<void> {
+    if (attachment.category !== AttachmentCategory.TABLE_REPORT) return;
+    await manager.query('SELECT id FROM sessions WHERE id = $1 FOR UPDATE;', [
+      attachment.sessionId,
+    ]);
+    const existing = await manager.query<Array<{ id: string }>>(
+      'SELECT id FROM session_attachments WHERE session_id = $1 AND category = $2 LIMIT 1;',
+      [attachment.sessionId, AttachmentCategory.TABLE_REPORT],
+    );
+    if (existing.length > 0) {
+      throw new ConflictError('Esta sessão já possui um relatório de mesa.');
+    }
+  }
+
+  private insertValues(attachment: SessionAttachment): unknown[] {
+    return [
+      attachment.sessionId,
+      attachment.uploadedBy,
+      attachment.fileName,
+      attachment.mimeType,
+      attachment.sizeBytes,
+      attachment.category,
+      attachment.content,
+    ];
   }
 }
