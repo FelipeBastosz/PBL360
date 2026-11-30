@@ -135,6 +135,14 @@ async function setupCommonRoutes(page: Page) {
     });
   });
 
+  await page.route('**/api/sessoes/sess-1/autoavaliacao', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ status: 'BLOQUEADA', papel: null, criterios: [], itens: [] }),
+    });
+  });
+
   await page.route(/\/api\/sessoes\/[^/]+\/poker\/disponibilidade/, async (route) => {
     await route.fulfill({
       status: 200,
@@ -215,7 +223,9 @@ test.describe('Session General Evaluations Flow', () => {
 
     await page.goto('/turmas/sala-1/problemas/prob-1/sessoes/sess-1');
 
-    const generalCard = page.locator('div.lg\\:col-span-2');
+    const generalCard = page.locator('div.lg\\:col-span-2', {
+      has: page.getByRole('heading', { name: 'Feedback Geral da Sessão' }),
+    });
     await expect(generalCard).toBeVisible();
     await expect(
       generalCard.getByRole('heading', { name: 'Feedback Geral da Sessão' }),
@@ -319,7 +329,9 @@ test.describe('Session General Evaluations Flow', () => {
 
     await page.goto('/turmas/sala-1/problemas/prob-1/sessoes/sess-1');
 
-    const generalCard = page.locator('div.lg\\:col-span-2');
+    const generalCard = page.locator('div.lg\\:col-span-2', {
+      has: page.getByRole('heading', { name: 'Feedback Geral da Sessão' }),
+    });
     await expect(generalCard).toBeVisible();
     await expect(
       generalCard.getByRole('heading', { name: 'Feedback Geral da Sessão' }),

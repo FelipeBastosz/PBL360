@@ -62,7 +62,7 @@ function useIsTableSecretary(sessionId: string, isStudent: boolean) {
     if (!sessionId || !isStudent) return;
     let active = true;
     evaluationService
-      .getSelfAssessment(sessionId)
+      .getSelfAssessment?.(sessionId)
       ?.then((res) => {
         if (active) {
           setSecretarySessionId(
