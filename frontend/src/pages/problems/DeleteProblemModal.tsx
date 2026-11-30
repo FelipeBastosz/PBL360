@@ -13,11 +13,55 @@ type DeleteModalProps = {
   onCancel: () => void;
 };
 
+function hasBlockingRecords(impact: ProblemDeletionImpact | null): boolean {
+  if (!impact) return false;
+  return (
+    impact.sessoes > 0 ||
+    impact.avaliacoes > 0 ||
+    impact.notas > 0 ||
+    impact.feedbacks > 0 ||
+    (impact.entregas ?? 0) > 0 ||
+    (impact.anexosGerais ?? 0) > 0
+  );
+}
+
 function DeleteIcon() {
   return (
     <div className="flex size-12 items-center justify-center rounded-full bg-danger/10 text-danger">
       <ExclamationTriangleIcon className="size-7" aria-hidden="true" />
     </div>
+  );
+}
+
+function SessionsImpactMessage({ impact }: { impact: ProblemDeletionImpact }) {
+  return (
+    <p className="text-sm font-medium text-danger leading-relaxed">
+      Este problema possui{' '}
+      <strong>
+        {impact.sessoes} {impact.sessoes === 1 ? 'sessão vinculada' : 'sessões vinculadas'}
+      </strong>
+      {impact.avaliacoes > 0 || impact.notas > 0 ? (
+        <>
+          {' '}
+          com <strong>{impact.avaliacoes} avaliações</strong> e{' '}
+          <strong>{impact.notas} notas</strong> registradas.
+        </>
+      ) : null}
+      . Não é possível excluí-lo enquanto houver sessões associadas. Remova as sessões primeiro.
+    </p>
+  );
+}
+
+function AttachmentsImpactMessage({ count }: { count: number }) {
+  return (
+    <p className="text-sm font-medium text-danger leading-relaxed">
+      Este problema possui{' '}
+      <strong>
+        {count} {count === 1 ? 'anexo geral vinculado' : 'anexos gerais vinculados'}
+      </strong>
+      . Não é possível excluí-lo enquanto houver anexos gerais associados. Remova os anexos
+      primeiro.
+    </p>
   );
 }
 
@@ -32,32 +76,24 @@ function ImpactDescription({ impact }: { impact: ProblemDeletionImpact | null })
     );
   }
 
-  if (impact.sessoes > 0) {
-    return (
-      <div className="mt-2 rounded-xl bg-danger/10 p-3 text-center">
-        <p className="text-sm font-medium text-danger leading-relaxed">
-          Este problema possui{' '}
-          <strong>
-            {impact.sessoes} {impact.sessoes === 1 ? 'sessão vinculada' : 'sessões vinculadas'}
-          </strong>
-          {impact.avaliacoes > 0 || impact.notas > 0 ? (
-            <>
-              {' '}
-              com <strong>{impact.avaliacoes} avaliações</strong> e{' '}
-              <strong>{impact.notas} notas</strong> registradas.
-            </>
-          ) : null}
-          . Não é possível excluí-lo enquanto houver sessões associadas. Remova as sessões primeiro.
-        </p>
-      </div>
-    );
-  }
+  const attachmentsCount = impact.anexosGerais ?? 0;
 
   return (
     <div className="mt-2 rounded-xl bg-danger/10 p-3 text-center">
-      <p className="text-sm font-medium text-danger leading-relaxed">
-        Atenção: esta ação é irreversível e excluirá permanentemente este problema da turma.
-      </p>
+      {impact.sessoes > 0 ? (
+        <SessionsImpactMessage impact={impact} />
+      ) : attachmentsCount > 0 ? (
+        <AttachmentsImpactMessage count={attachmentsCount} />
+      ) : hasBlockingRecords(impact) ? (
+        <p className="text-sm font-medium text-danger leading-relaxed">
+          Este problema possui registros vinculados. Não é possível excluí-lo enquanto houver
+          registros associados.
+        </p>
+      ) : (
+        <p className="text-sm font-medium text-danger leading-relaxed">
+          Atenção: esta ação é irreversível e excluirá permanentemente este problema da turma.
+        </p>
+      )}
     </div>
   );
 }
@@ -119,8 +155,7 @@ function ProblemModalContent({
   impact: ProblemDeletionImpact | null;
   errorMessage?: string | null;
 }) {
-  const hasSessions = (impact?.sessoes ?? 0) > 0;
-  const isBlocked = hasSessions || Boolean(errorMessage);
+  const isBlocked = hasBlockingRecords(impact) || Boolean(errorMessage);
   const title = isBlocked ? 'Não é possível excluir o problema' : 'Excluir problema?';
 
   return (
@@ -152,7 +187,7 @@ export function DeleteProblemModal({
   useEscapeKey(isOpen, onCancel, isLoading);
   if (!isOpen) return null;
 
-  const isBlocked = (impact?.sessoes ?? 0) > 0 || Boolean(errorMessage);
+  const isBlocked = hasBlockingRecords(impact) || Boolean(errorMessage);
 
   return (
     <div
