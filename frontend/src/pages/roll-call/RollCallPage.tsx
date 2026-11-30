@@ -1,4 +1,4 @@
-import { useLocation, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeftIcon } from '@heroicons/react/24/outline';
 import { UserMenuButton } from '@/components/layout/UserMenu';
 import { Alert } from '@/components/ui/Alert';
@@ -9,6 +9,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRollCall } from '@/hooks/useRollCall';
 import { useRollCallTitle } from '@/hooks/useRollCallTitle';
 import { ROUTES } from '@/routes/paths';
+import type { RollCallStudent } from '@/types/session';
 import { cn } from '@/utils/cn';
 import { LeaveDialog } from './LeaveDialog';
 import { RollCallScreen } from './RollCallScreen';
@@ -55,8 +56,50 @@ function RollCallHeader({
   );
 }
 
+function moreTagsPath(studentId: string, sessionId: string, roomId?: string, problemId?: string) {
+  return roomId && problemId
+    ? `/turmas/${roomId}/problemas/${problemId}/sessoes/${sessionId}/avaliar/${studentId}/marcacoes`
+    : `/sessoes/${sessionId}/avaliacao/${studentId}/marcacoes`;
+}
+
+function RollCallBody({
+  id,
+  rollCall,
+  onOpenMoreTags,
+}: {
+  id: string;
+  rollCall: ReturnType<typeof useRollCall>;
+  onOpenMoreTags: (student: RollCallStudent) => void;
+}) {
+  if (rollCall.error) {
+    return (
+      <div className="mx-auto mt-6 max-w-md px-4 animate-shake">
+        <Alert tone="error">{rollCall.error.message}</Alert>
+      </div>
+    );
+  }
+  if (rollCall.isLoading && !rollCall.board) {
+    return (
+      <div className="mt-16 flex justify-center">
+        <Spinner className="size-8 text-brand-accent" />
+      </div>
+    );
+  }
+  if (!rollCall.rollCall || !rollCall.board) return null;
+  return (
+    <RollCallScreen
+      {...rollCall}
+      sessionId={id}
+      rollCall={rollCall.rollCall}
+      board={rollCall.board}
+      onOpenMoreTags={onOpenMoreTags}
+    />
+  );
+}
+
 export default function RollCallPage() {
   const { sessaoId, sessionId, roomId, problemId } = useParams<RollCallParams>();
+  const navigate = useNavigate();
   const id = sessaoId ?? sessionId ?? '';
   const state = useLocation().state as RollCallLocationState;
   const heading = useRollCallTitle({
@@ -70,6 +113,13 @@ export default function RollCallPage() {
     roomId && problemId ? `/turmas/${roomId}/problemas/${problemId}/sessoes/${id}` : ROUTES.rooms;
   const guard = useLeaveGuard(rollCall.isDirty, backPath);
 
+  function openMoreTags(student: RollCallStudent) {
+    rollCall.saveDraft();
+    navigate(moreTagsPath(student.alunoId, id, roomId, problemId), {
+      state: { studentName: student.nome },
+    });
+  }
+
   return (
     <div className="min-h-dvh bg-surface">
       <RollCallHeader
@@ -77,25 +127,15 @@ export default function RollCallPage() {
         subtitle={heading.subtitle}
         onBack={guard.requestLeave}
       />
-      {rollCall.error && (
-        <div className="mx-auto mt-6 max-w-md px-4 animate-shake">
-          <Alert tone="error">{rollCall.error.message}</Alert>
-        </div>
-      )}
-      {rollCall.isLoading && !rollCall.board && (
-        <div className="mt-16 flex justify-center">
-          <Spinner className="size-8 text-brand-accent" />
-        </div>
-      )}
-      {rollCall.rollCall && rollCall.board && (
-        <RollCallScreen
-          {...rollCall}
-          sessionId={id}
-          rollCall={rollCall.rollCall}
-          board={rollCall.board}
-        />
-      )}
-      <LeaveDialog isOpen={guard.isAsking} onStay={guard.stay} onLeave={guard.confirmLeave} />
+      <RollCallBody id={id} rollCall={rollCall} onOpenMoreTags={openMoreTags} />
+      <LeaveDialog
+        isOpen={guard.isAsking}
+        onStay={guard.stay}
+        onLeave={() => {
+          rollCall.clearDraft();
+          guard.confirmLeave();
+        }}
+      />
     </div>
   );
 }

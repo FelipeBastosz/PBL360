@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/services/apiError';
+import { observationService } from '@/services/observation.service';
 import { problemService } from '@/services/problem.service';
 import { sessionService } from '@/services/session.service';
 import { sessionStore } from '@/services/sessionStore';
@@ -9,6 +10,7 @@ import { renderApp, sessionFor } from '@/testing/renderApp';
 import type { UserResponse } from '@/types/auth';
 import type { RollCall, RollCallStudent } from '@/types/session';
 
+vi.mock('@/services/observation.service');
 vi.mock('@/services/session.service');
 vi.mock('@/services/problem.service');
 vi.mock('@/services/user.service');
@@ -82,6 +84,11 @@ describe('RollCallPage', () => {
     vi.mocked(sessionService.listRoles).mockResolvedValue([]);
     vi.mocked(problemService.getById).mockResolvedValue({} as never);
     vi.mocked(sessionService.getById).mockResolvedValue({} as never);
+    vi.mocked(observationService.listTags).mockResolvedValue([]);
+    vi.mocked(observationService.listStudentObservations).mockResolvedValue({
+      observacoes: [],
+      contagem: {},
+    });
   });
 
   afterEach(() => {
@@ -89,6 +96,7 @@ describe('RollCallPage', () => {
     vi.useRealTimers();
     vi.resetAllMocks();
     localStorage.clear();
+    sessionStorage.clear();
     Reflect.deleteProperty(document, 'elementFromPoint');
   });
 
@@ -437,5 +445,94 @@ describe('RollCallPage', () => {
     expect(screen.getByRole('dialog', { name: 'Sair sem salvar?' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Continuar editando' }));
     expect(screen.queryByRole('dialog', { name: 'Sair sem salvar?' })).not.toBeInTheDocument();
+  });
+
+  it('loads observations on demand only when opening a student, supports increment/decrement, and rolls back 403 undo', async () => {
+    vi.mocked(observationService.listTags).mockResolvedValue([
+      { id: 't1', nome: 'Atraso' },
+      { id: 't2', nome: 'Colaboração em Equipe' },
+    ]);
+    vi.mocked(observationService.listStudentObservations).mockResolvedValue({
+      observacoes: [
+        {
+          id: 'obs-1',
+          marcacoes: [{ id: 't1', nome: 'Atraso' }],
+          texto: null,
+          criadaEm: '2026-11-29T10:00:00.000Z',
+        },
+        {
+          id: 'obs-old',
+          marcacoes: [{ id: 't-deleted', nome: 'Tag Antiga' }],
+          texto: null,
+          criadaEm: '2026-11-29T09:00:00.000Z',
+        },
+      ],
+      contagem: { t1: 1, 't-deleted': 2 },
+    });
+    vi.mocked(observationService.registerObservation).mockResolvedValue({
+      id: 'obs-2',
+      marcacoes: [{ id: 't1', nome: 'Atraso' }],
+      texto: null,
+      criadaEm: '2026-11-29T11:00:00.000Z',
+    });
+    vi.mocked(observationService.undoObservation).mockRejectedValueOnce(
+      new ApiError(403, ['Só quem registrou a observação pode desfazê-la.']),
+    );
+
+    const { user } = openRollCall(
+      rollCall([student('ana', 'Ana Souza', { lugar: 1, status: 'PRESENTE' }), bruno], {
+        origem: 'REGISTRADA',
+      }),
+    );
+
+    const seat = await screen.findByRole('button', { name: 'Lugar 1: Ana Souza, Presente' });
+    expect(observationService.listStudentObservations).not.toHaveBeenCalled();
+
+    await user.click(seat);
+
+    expect(observationService.listStudentObservations).toHaveBeenCalledTimes(1);
+    expect(observationService.listStudentObservations).toHaveBeenCalledWith('s1', 'ana');
+
+    const obsTab = await screen.findByRole('tab', { name: /Observações/i });
+    expect(within(obsTab).getByLabelText('3 marcações')).toHaveTextContent('3');
+
+    await user.click(obsTab);
+    expect(await screen.findByText('Atraso')).toBeInTheDocument();
+    expect(screen.getByText('Tag Antiga')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Aumentar marcação Tag Antiga' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Aumentar marcação Atraso' }));
+    expect(observationService.registerObservation).toHaveBeenCalledWith('s1', 'ana', {
+      marcacaoIds: ['t1'],
+    });
+    expect(within(obsTab).getByLabelText('4 marcações')).toHaveTextContent('4');
+
+    await user.click(screen.getByRole('button', { name: 'Diminuir marcação Tag Antiga' }));
+    expect(
+      await screen.findByText('Só quem registrou a observação pode desfazê-la.'),
+    ).toBeInTheDocument();
+    expect(within(obsTab).getByLabelText('4 marcações')).toHaveTextContent('4');
+  });
+
+  it('navigates to Outras marcações from PresenceSheet and preserves unsaved roll call draft on return', async () => {
+    vi.mocked(observationService.listTags).mockResolvedValue([{ id: 't1', nome: 'Atraso' }]);
+    const { user } = openRollCall(rollCall([ana, bruno]));
+
+    await user.click(await screen.findByRole('button', { name: 'Todos presentes' }));
+    await user.click(screen.getByRole('button', { name: 'Lugar 1: Ana Souza, Presente' }));
+
+    await user.click(screen.getByRole('tab', { name: /Observações/i }));
+    expect(
+      await screen.findByText('Nenhuma marcação registrada nesta sessão.'),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Outras marcações' }));
+    expect(await screen.findByText('Todas as marcações: Ana Souza')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Concluir' }));
+    expect(
+      await screen.findByRole('button', { name: 'Lugar 1: Ana Souza, Presente' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Há alterações não salvas.')).toBeInTheDocument();
   });
 });

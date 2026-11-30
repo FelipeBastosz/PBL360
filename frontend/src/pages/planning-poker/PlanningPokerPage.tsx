@@ -37,6 +37,7 @@ export default function PlanningPokerPage() {
     if (isProfessor) {
       return (
         <TutorPokerScreen
+          sessionId={sessionId}
           state={poker.state}
           connection={poker.connection}
           sessionLabel={heading.sessionLabel}
