@@ -96,4 +96,22 @@ describe('api client', () => {
     expect(onUnauthorized).not.toHaveBeenCalled();
     unsubscribe();
   });
+
+  it('does not log out when changing password fails due to wrong current password', async () => {
+    saveSession();
+    const onUnauthorized = vi.fn();
+    const unsubscribe = setUnauthorizedHandler(onUnauthorized);
+    api.defaults.adapter = respondWith(401, {
+      statusCode: 401,
+      message: 'A senha atual informada está incorreta.',
+    });
+
+    await expect(api.patch('/usuarios/minha-senha', {})).rejects.toMatchObject({
+      status: 401,
+      messages: ['A senha atual informada está incorreta.'],
+    });
+
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    unsubscribe();
+  });
 });
