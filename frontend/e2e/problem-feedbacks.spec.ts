@@ -368,7 +368,7 @@ test.describe('Problem feedback scores', () => {
     await page.goto('/turmas/sala-1/problemas/prob-1/feedbacks');
     await expect(page.getByTestId('feedback-nota-final')).toHaveText('Nota final 8,5');
     await expect(page.getByTestId('feedback-nota')).toHaveText('Nota 8,5');
-    await expect(page.getByText('Sessão 1')).toBeVisible();
+    await expect(page.getByText('Sessão 1 · 10 abr')).toBeVisible();
     await expect(
       page.getByText('Nenhum feedback textual registrado para esta sessão.'),
     ).toBeVisible();

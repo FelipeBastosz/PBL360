@@ -1,10 +1,10 @@
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { formatDayShortMonth, formatDate } from '@/utils/date';
-import { formatGrade } from '@/utils/formatGrade';
 import type { FeedbackAuthor } from '@/types/feedback';
 import type { ReceivedSessionComponents } from '@/types/feedback';
 import { EvaluationComponentGrades } from './EvaluationComponentGrades';
 import { FeedbackBadge } from './FeedbackBadge';
+import { GradeTile } from './GradeTile';
 
 export type FeedbackCardProps = {
   autor: FeedbackAuthor;
@@ -13,7 +13,7 @@ export type FeedbackCardProps = {
   editadoEm?: string | null;
   novo?: boolean;
   nota?: number | null;
-  tag?: string;
+  subtitle?: string;
   avaliacoes?: ReceivedSessionComponents;
   emptyTextMessage?: string;
 };
@@ -21,12 +21,12 @@ export type FeedbackCardProps = {
 type FeedbackCardHeaderProps = {
   autor: FeedbackAuthor;
   criadoEm: string;
-  tag?: string;
+  subtitle?: string;
   nota?: number | null;
   novo?: boolean;
 };
 
-function FeedbackCardHeader({ autor, criadoEm, tag, nota, novo }: FeedbackCardHeaderProps) {
+function FeedbackCardHeader({ autor, criadoEm, subtitle, nota, novo }: FeedbackCardHeaderProps) {
   const displayDate = formatDayShortMonth(criadoEm);
   const formattedFullDate = formatDate(criadoEm);
 
@@ -36,27 +36,19 @@ function FeedbackCardHeader({ autor, criadoEm, tag, nota, novo }: FeedbackCardHe
         <UserAvatar user={{ id: autor.id, nome: autor.nome, possuiFoto: false }} />
         <div className="flex flex-col min-w-0">
           <span className="truncate text-sm font-semibold text-ink">{autor.nome}</span>
-          <time dateTime={criadoEm} title={formattedFullDate} className="text-xs text-muted">
-            {displayDate}
-          </time>
+          {subtitle ? (
+            <span className="text-xs text-muted">{subtitle}</span>
+          ) : (
+            <time dateTime={criadoEm} title={formattedFullDate} className="text-xs text-muted">
+              {displayDate}
+            </time>
+          )}
         </div>
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
-        {tag && (
-          <span className="rounded-md bg-surface px-2 py-0.5 text-xs font-medium text-muted">
-            {tag}
-          </span>
-        )}
-        {typeof nota === 'number' && Number.isFinite(nota) && (
-          <span
-            data-testid="feedback-nota"
-            className="rounded-lg bg-brand-soft px-2.5 py-1 text-xs font-bold text-brand-accent border border-brand-border"
-          >
-            Nota {formatGrade(nota)}
-          </span>
-        )}
         <FeedbackBadge isNew={novo} />
+        <GradeTile nota={nota} tone="tutor" />
       </div>
     </header>
   );
@@ -69,7 +61,7 @@ export function FeedbackCard({
   editadoEm,
   novo,
   nota,
-  tag,
+  subtitle,
   avaliacoes,
   emptyTextMessage,
 }: FeedbackCardProps) {
@@ -77,7 +69,13 @@ export function FeedbackCard({
 
   return (
     <article className="flex flex-col gap-3 rounded-2xl border border-border-subtle bg-elevated p-5 shadow-sm">
-      <FeedbackCardHeader autor={autor} criadoEm={criadoEm} tag={tag} nota={nota} novo={novo} />
+      <FeedbackCardHeader
+        autor={autor}
+        criadoEm={criadoEm}
+        subtitle={subtitle}
+        nota={nota}
+        novo={novo}
+      />
 
       <EvaluationComponentGrades avaliacoes={avaliacoes} />
 

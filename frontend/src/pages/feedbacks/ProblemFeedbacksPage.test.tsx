@@ -82,7 +82,7 @@ describe('ProblemFeedbacksPage', () => {
 
     expect(screen.getByRole('heading', { name: 'Por Sessão' })).toBeInTheDocument();
     expect(screen.getByText('Bom início de abertura.')).toBeInTheDocument();
-    expect(screen.getByText('Nota 8,5')).toBeInTheDocument();
+    expect(screen.getByTestId('feedback-nota')).toHaveTextContent('Nota 8,5');
     expect(screen.getByText('Feedback ainda não disponível para esta sessão.')).toBeInTheDocument();
   });
 
@@ -226,7 +226,7 @@ describe('ProblemFeedbacksPage', () => {
 
     expect(await screen.findByTestId('feedback-nota-final')).toHaveTextContent('Nota final 8,5');
     expect(screen.getByTestId('feedback-nota')).toHaveTextContent('Nota 8,5');
-    expect(screen.getByText('Sessão 1')).toBeInTheDocument();
+    expect(screen.getByText('Sessão 1 · 1 abr')).toBeInTheDocument();
     expect(
       screen.getByText('Nenhum feedback textual registrado para esta sessão.'),
     ).toBeInTheDocument();
