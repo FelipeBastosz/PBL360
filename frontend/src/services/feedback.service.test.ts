@@ -119,4 +119,26 @@ describe('feedbackService', () => {
     });
     expect(result).toBeNull();
   });
+
+  it('returns null when clearing student problem feedback returns null', async () => {
+    vi.mocked(api.put).mockResolvedValueOnce({ data: null });
+
+    const result = await feedbackService.saveStudentFeedback('room-1', 'prob-1', 'aluno-1', {
+      escopo: 'ALUNO',
+      destinatario_id: 'aluno-1',
+      nota: 8.5,
+      texto: '',
+    });
+
+    expect(api.put).toHaveBeenCalledWith(
+      '/salas/room-1/problemas/prob-1/feedbacks/alunos/aluno-1',
+      {
+        escopo: 'ALUNO',
+        destinatario_id: 'aluno-1',
+        nota: 8.5,
+        texto: '',
+      },
+    );
+    expect(result).toBeNull();
+  });
 });

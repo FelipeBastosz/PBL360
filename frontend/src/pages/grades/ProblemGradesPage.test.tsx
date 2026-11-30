@@ -260,4 +260,64 @@ describe('ProblemGradesPage', () => {
     expect(screen.getByText('26121190')).toBeInTheDocument();
     expect(screen.queryByText('Ana Silva')).not.toBeInTheDocument();
   });
+
+  it('clears a saved student comment from the modal and preserves grades when API returns null', async () => {
+    const user = userEvent.setup();
+    vi.mocked(feedbackService.getProblemFeedbacks)
+      .mockResolvedValueOnce({
+        geral: null,
+        alunos: [
+          {
+            alunoId: 'aluno-1',
+            nome: 'Ana Silva',
+            sessaoId: 'sess-1',
+            feedback: {
+              id: 'fb-stu-1',
+              escopo: 'ALUNO',
+              destinatarioId: 'aluno-1',
+              sessaoId: 'sess-1',
+              nota: 8.5,
+              texto: 'Comentário salvo anteriormente.',
+              criadoEm: '2026-10-01T10:00:00Z',
+              editadoEm: null,
+            },
+          },
+        ],
+      })
+      .mockResolvedValue({
+        geral: null,
+        alunos: [{ alunoId: 'aluno-1', nome: 'Ana Silva', sessaoId: 'sess-1', feedback: null }],
+      });
+    vi.mocked(feedbackService.saveStudentFeedback).mockResolvedValue(null);
+
+    renderPage();
+
+    const gradeCell = await screen.findByRole('button', { name: /Ana Silva.*S1/i });
+    await user.click(gradeCell);
+
+    const commentInput = screen.getByLabelText('Comentário de Feedback');
+    expect(commentInput).toHaveValue('Comentário salvo anteriormente.');
+
+    await user.clear(commentInput);
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    expect(feedbackService.saveStudentFeedback).toHaveBeenCalledWith(
+      'room-1',
+      'prob-1',
+      'aluno-1',
+      {
+        escopo: 'ALUNO',
+        destinatario_id: 'aluno-1',
+        sessao_id: 'sess-1',
+        nota: 8.5,
+        texto: '',
+      },
+    );
+    expect(screen.getByText('8,5')).toBeInTheDocument();
+    expect(screen.getByText('8,6')).toBeInTheDocument();
+  });
 });

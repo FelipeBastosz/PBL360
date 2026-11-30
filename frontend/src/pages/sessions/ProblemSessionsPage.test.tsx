@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext } from '@/contexts/authContext';
 import { roomService } from '@/services/room.service';
@@ -332,6 +332,133 @@ describe('ProblemSessionsPage', () => {
         'Erro de conexão ao salvar feedback.',
       );
       expect(textarea).toHaveValue('Rascunho importante da turma.');
+    });
+
+    it('clears previous problem general feedback immediately on problemId navigation and ignores late stale responses', async () => {
+      const user = userEvent.setup();
+      let resolveProb2!: (value: { geral: null; alunos: [] }) => void;
+      const prob2Promise = new Promise<{ geral: null; alunos: [] }>((resolve) => {
+        resolveProb2 = resolve;
+      });
+      let resolveLateProb3!: (value: {
+        geral: {
+          id: string;
+          escopo: 'PROBLEMA';
+          texto: string;
+          criadoEm: string;
+          editadoEm: null;
+        };
+        alunos: [];
+      }) => void;
+      const prob3Promise = new Promise<{
+        geral: {
+          id: string;
+          escopo: 'PROBLEMA';
+          texto: string;
+          criadoEm: string;
+          editadoEm: null;
+        };
+        alunos: [];
+      }>((resolve) => {
+        resolveLateProb3 = resolve;
+      });
+
+      vi.mocked(problemService.getById).mockImplementation(async (_roomId, problemId) => ({
+        ...mockProblem,
+        id: problemId,
+        titulo: `Problema ${problemId}`,
+      }));
+      vi.mocked(feedbackService.getProblemFeedbacks).mockImplementation((_roomId, problemId) => {
+        if (problemId === 'prob-1') {
+          return Promise.resolve({
+            geral: {
+              id: 'fb-prob-1',
+              escopo: 'PROBLEMA',
+              texto: 'Parecer exclusivo do Problema 01.',
+              criadoEm: '2026-10-01T10:00:00Z',
+              editadoEm: null,
+            },
+            alunos: [],
+          });
+        }
+        if (problemId === 'prob-3') return prob3Promise;
+        return prob2Promise;
+      });
+
+      function SwitchProblemButtons() {
+        const navigate = useNavigate();
+        return (
+          <>
+            <button type="button" onClick={() => navigate('/turmas/room-1/problemas/prob-3')}>
+              Ir para Problema 03
+            </button>
+            <button type="button" onClick={() => navigate('/turmas/room-1/problemas/prob-2')}>
+              Ir para Problema 02
+            </button>
+          </>
+        );
+      }
+
+      render(
+        <AuthContext.Provider
+          value={{
+            user: mockTeacher,
+            isAuthenticated: true,
+            login: vi.fn(),
+            logout: vi.fn(),
+          }}
+        >
+          <MemoryRouter initialEntries={['/turmas/room-1/problemas/prob-1']}>
+            <SwitchProblemButtons />
+            <Routes>
+              <Route
+                path="/turmas/:roomId/problemas/:problemId"
+                element={<ProblemSessionsPage />}
+              />
+            </Routes>
+          </MemoryRouter>
+        </AuthContext.Provider>,
+      );
+
+      expect(await screen.findByText('Feedback registrado')).toBeInTheDocument();
+
+      // Open modal on prob-1 to ensure navigation also closes it
+      await user.click(screen.getByRole('button', { name: /feedback geral/i }));
+      expect(screen.getByRole('dialog', { name: 'Feedback Geral da Turma' })).toBeInTheDocument();
+
+      // Navigate to prob-3 (stays pending), then to prob-2 (also pending)
+      await user.click(screen.getByRole('button', { name: 'Ir para Problema 03' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByText('Feedback registrado')).not.toBeInTheDocument();
+      expect(screen.getByText('Carregando feedback...')).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Ir para Problema 02' }));
+      expect(screen.queryByText('Feedback registrado')).not.toBeInTheDocument();
+      expect(screen.getByText('Carregando feedback...')).toBeInTheDocument();
+
+      // prob-2 resolves with no general feedback
+      await act(async () => {
+        resolveProb2({ geral: null, alunos: [] });
+      });
+      expect(await screen.findByText('Parecer geral da turma')).toBeInTheDocument();
+
+      // Late response from prob-3 resolves afterwards and must NOT overwrite prob-2
+      await act(async () => {
+        resolveLateProb3({
+          geral: {
+            id: 'fb-prob-3',
+            escopo: 'PROBLEMA',
+            texto: 'Parecer atrasado do Problema 03.',
+            criadoEm: '2026-10-03T10:00:00Z',
+            editadoEm: null,
+          },
+          alunos: [],
+        });
+        await Promise.resolve();
+      });
+
+      expect(screen.getByText('Parecer geral da turma')).toBeInTheDocument();
+      expect(screen.queryByText('Feedback registrado')).not.toBeInTheDocument();
     });
   });
 

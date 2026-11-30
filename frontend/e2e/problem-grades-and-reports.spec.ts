@@ -222,6 +222,14 @@ test.describe('Professor Flows - Problem Grades & Reports', () => {
       });
     });
 
+    await page.route('**/api/salas/sala-1/problemas/prob-1/anexos', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([]),
+      });
+    });
+
     await page.route('**/api/salas/sala-1/problemas/prob-1/notas', async (route) => {
       await route.fulfill({
         status: 200,
@@ -469,6 +477,102 @@ test.describe('Professor Flows - Problem Grades & Reports', () => {
 
     await expect(dialog).not.toBeVisible();
     expect(studentFeedbackPut).toBe(true);
+  });
+
+  test('should allow professor to clear existing student feedback comment without asterisk while keeping grade intact', async ({
+    page,
+  }) => {
+    let savedPayload: unknown = null;
+    let currentStudentFeedback: {
+      id: string;
+      escopo: 'ALUNO';
+      destinatarioId: string;
+      sessaoId: string;
+      nota: number;
+      texto: string;
+      criadoEm: string;
+      editadoEm: string | null;
+    } | null = {
+      id: 'fb-student-1',
+      escopo: 'ALUNO',
+      destinatarioId: 'aluno-1',
+      sessaoId: 'sess-1',
+      nota: 8.5,
+      texto: 'Comentário inicial que será removido.',
+      criadoEm: '2026-02-01T15:00:00.000Z',
+      editadoEm: null,
+    };
+
+    await page.route('**/api/salas/sala-1/problemas/prob-1/feedbacks', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          geral: null,
+          alunos: [
+            {
+              alunoId: 'aluno-1',
+              nome: 'Ana Silva',
+              sessaoId: 'sess-1',
+              feedback: currentStudentFeedback,
+            },
+            { alunoId: 'aluno-2', nome: 'Bruno Mendes', feedback: null },
+          ],
+        }),
+      });
+    });
+
+    await page.route(
+      '**/api/salas/sala-1/problemas/prob-1/feedbacks/alunos/aluno-1',
+      async (route) => {
+        if (route.request().method() === 'PUT') {
+          savedPayload = route.request().postDataJSON();
+          currentStudentFeedback = {
+            id: 'fb-student-1',
+            escopo: 'ALUNO',
+            destinatarioId: 'aluno-1',
+            sessaoId: 'sess-1',
+            nota: 8.5,
+            texto: '',
+            criadoEm: '2026-02-01T15:00:00.000Z',
+            editadoEm: new Date().toISOString(),
+          };
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(currentStudentFeedback),
+          });
+        }
+      },
+    );
+
+    await page.goto('/turmas/sala-1/problemas/prob-1/notas');
+
+    const gradeCell = page.getByRole('button', { name: /Ana Silva.*Abertura/i });
+    await gradeCell.click();
+
+    const dialog = page.getByRole('dialog', { name: /Feedback - Abertura/i });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('label[for="student-feedback-text"]')).toHaveText(
+      'Comentário de Feedback',
+    );
+
+    const commentField = dialog.getByLabel('Comentário de Feedback');
+    await expect(commentField).toHaveValue('Comentário inicial que será removido.');
+    await commentField.fill('');
+    await expect(dialog.getByText('0 / 2000')).toBeVisible();
+
+    await dialog.getByRole('button', { name: 'Salvar' }).click();
+    await expect(dialog).not.toBeVisible();
+
+    expect(savedPayload).toEqual({
+      escopo: 'ALUNO',
+      destinatario_id: 'aluno-1',
+      sessao_id: 'sess-1',
+      nota: 8.5,
+      texto: '',
+    });
+    await expect(page.getByRole('table').getByText('8,5')).toBeVisible();
   });
 
   test('should allow professor to select a feedback template, concatenate, manually edit and submit', async ({

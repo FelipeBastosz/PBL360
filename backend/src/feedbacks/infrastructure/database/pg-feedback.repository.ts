@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { firstRowOrNull, requireFirstRow } from '@/shared/database/rows';
+import { firstRowOrNull } from '@/shared/database/rows';
 import { Feedback } from '../../domain/entities/feedback.entity';
 import type { FeedbackRevision } from '../../domain/entities/feedback-revision.entity';
 import type {
@@ -35,6 +35,7 @@ import {
   type ProblemFeedbackDetailRow,
   type StudentFeedbackRow,
 } from './feedback-row.mapper';
+import { resolveFeedbackInsertConflict } from './feedback-conflict.persistence';
 
 @Injectable()
 export class PgFeedbackRepository implements FeedbackRepository {
@@ -164,7 +165,9 @@ export class PgFeedbackRepository implements FeedbackRepository {
       INSERT_FEEDBACK_QUERY,
       toFeedbackParams(feedback),
     );
-    return this.toEntity(requireFirstRow(rows, 'Failed to insert feedback.'));
+    const row = firstRowOrNull(rows);
+    if (row) return this.toEntity(row);
+    return resolveFeedbackInsertConflict(this.dataSource, feedback);
   }
 
   private async updateFeedbackWithRevision(

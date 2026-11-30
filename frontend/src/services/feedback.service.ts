@@ -24,13 +24,13 @@ export const feedbackService = {
     problemId: string,
     alunoId: string,
     payload: SaveStudentFeedbackPayload,
-  ): Promise<StudentProblemFeedbackResponse> =>
+  ): Promise<StudentProblemFeedbackResponse | null> =>
     api
-      .put<StudentProblemFeedbackResponse>(
+      .put<StudentProblemFeedbackResponse | null>(
         `/salas/${roomId}/problemas/${problemId}/feedbacks/alunos/${alunoId}`,
         payload,
       )
-      .then((r) => r.data),
+      .then((r) => r.data ?? null),
 
   saveGeneralFeedback: (
     roomId: string,

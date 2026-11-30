@@ -398,4 +398,140 @@ describe('Feedbacks (e2e)', () => {
         .expect(403);
     });
   });
+
+  describe('Optional student problem feedback and concurrent saves', () => {
+    it('clears student problem feedback idempotently, preserves session grade overrides, and rejects over 2000 chars', async () => {
+      // Idempotent when clearing a feedback that does not exist yet
+      const initialEmpty = await server()
+        .put(`/api/salas/${roomId}/problemas/${problemId}/feedbacks/alunos/${student1Id}`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ texto: '' })
+        .expect(200);
+      expect(initialEmpty.text).toBe('null');
+
+      // Save problem-level student feedback without session, then clear it with whitespace
+      await server()
+        .put(`/api/salas/${roomId}/problemas/${problemId}/feedbacks/alunos/${student1Id}`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ nota: null, texto: 'Comentário individual inicial.' })
+        .expect(200);
+
+      const cleared = await server()
+        .put(`/api/salas/${roomId}/problemas/${problemId}/feedbacks/alunos/${student1Id}`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ nota: null, texto: '   ' })
+        .expect(200);
+      expect(cleared.text).toBe('null');
+
+      // Save session-linked student feedback with grade, then clear only comment preserving grade
+      await server()
+        .put(`/api/salas/${roomId}/problemas/${problemId}/feedbacks/alunos/${student1Id}`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ sessao_id: sessionId, nota: 9.5, texto: 'Comentário da sessão.' })
+        .expect(200);
+
+      const clearedWithGrade = await server()
+        .put(`/api/salas/${roomId}/problemas/${problemId}/feedbacks/alunos/${student1Id}`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ sessao_id: sessionId, nota: 9.5, texto: '' })
+        .expect(200);
+      expect(clearedWithGrade.body).toMatchObject({
+        escopo: 'ALUNO',
+        sessaoId: sessionId,
+        nota: 9.5,
+        texto: '',
+      });
+
+      const gradesRes = await server()
+        .get(`/api/salas/${roomId}/problemas/${problemId}/notas`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(200);
+      const studentGrades = (
+        gradesRes.body as {
+          alunos: Array<{ alunoId: string; sessoes: Array<{ sessaoId: string; nota: number }> }>;
+        }
+      ).alunos.find((a) => a.alunoId === student1Id);
+      expect(studentGrades?.sessoes.find((s) => s.sessaoId === sessionId)?.nota).toBe(9.5);
+
+      await server()
+        .put(`/api/salas/${roomId}/problemas/${problemId}/feedbacks/alunos/${student1Id}`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ nota: 9.5, texto: 'a'.repeat(2001) })
+        .expect(400);
+    });
+
+    it('prevents duplicate rows under concurrent saves across general, session, and student scopes', async () => {
+      const generalResponses = await Promise.all([
+        server()
+          .put(`/api/salas/${roomId}/problemas/${problemId}/feedbacks/geral`)
+          .set('Authorization', `Bearer ${ownerToken}`)
+          .send({ texto: 'Feedback geral concorrente A.' }),
+        server()
+          .put(`/api/salas/${roomId}/problemas/${problemId}/feedbacks/geral`)
+          .set('Authorization', `Bearer ${coTutorToken}`)
+          .send({ texto: 'Feedback geral concorrente B.' }),
+      ]);
+      expect(generalResponses.map((r) => r.status)).toEqual([200, 200]);
+
+      const [generalCount] = await dataSource.query<[{ count: string }]>(
+        `SELECT COUNT(*)::text AS count FROM feedback WHERE problema_id = $1 AND escopo = 'PROBLEMA';`,
+        [problemId],
+      );
+      expect(Number(generalCount.count)).toBe(1);
+
+      const sessionResponses = await Promise.all([
+        server()
+          .put(`/api/sessoes/${sessionId}/alunos/${student1Id}/feedback`)
+          .set('Authorization', `Bearer ${ownerToken}`)
+          .send({ texto: 'Feedback sessão concorrente A.' }),
+        server()
+          .put(`/api/sessoes/${sessionId}/alunos/${student1Id}/feedback`)
+          .set('Authorization', `Bearer ${coTutorToken}`)
+          .send({ texto: 'Feedback sessão concorrente B.' }),
+      ]);
+      expect(sessionResponses.map((r) => r.status)).toEqual([200, 200]);
+
+      const [sessionCount] = await dataSource.query<[{ count: string }]>(
+        `SELECT COUNT(*)::text AS count FROM feedback WHERE sessao_id = $1 AND destinatario_id = $2 AND escopo = 'SESSAO';`,
+        [sessionId, student1Id],
+      );
+      expect(Number(sessionCount.count)).toBe(1);
+
+      const studentNullSessionResponses = await Promise.all([
+        server()
+          .put(`/api/salas/${roomId}/problemas/${problemId}/feedbacks/alunos/${student1Id}`)
+          .set('Authorization', `Bearer ${ownerToken}`)
+          .send({ nota: 8.5, texto: 'Feedback aluno concorrente A.' }),
+        server()
+          .put(`/api/salas/${roomId}/problemas/${problemId}/feedbacks/alunos/${student1Id}`)
+          .set('Authorization', `Bearer ${coTutorToken}`)
+          .send({ nota: 8.5, texto: 'Feedback aluno concorrente B.' }),
+      ]);
+      expect(studentNullSessionResponses.map((r) => r.status)).toEqual([200, 200]);
+
+      const [studentNullCount] = await dataSource.query<[{ count: string }]>(
+        `SELECT COUNT(*)::text AS count FROM feedback WHERE problema_id = $1 AND destinatario_id = $2 AND escopo = 'ALUNO' AND sessao_id IS NULL;`,
+        [problemId, student1Id],
+      );
+      expect(Number(studentNullCount.count)).toBe(1);
+
+      const studentSessionResponses = await Promise.all([
+        server()
+          .put(`/api/salas/${roomId}/problemas/${problemId}/feedbacks/alunos/${student1Id}`)
+          .set('Authorization', `Bearer ${ownerToken}`)
+          .send({ sessao_id: sessionId, nota: 9.0, texto: 'Feedback aluno sessão A.' }),
+        server()
+          .put(`/api/salas/${roomId}/problemas/${problemId}/feedbacks/alunos/${student1Id}`)
+          .set('Authorization', `Bearer ${coTutorToken}`)
+          .send({ sessao_id: sessionId, nota: 9.0, texto: 'Feedback aluno sessão B.' }),
+      ]);
+      expect(studentSessionResponses.map((r) => r.status)).toEqual([200, 200]);
+
+      const [studentSessionCount] = await dataSource.query<[{ count: string }]>(
+        `SELECT COUNT(*)::text AS count FROM feedback WHERE problema_id = $1 AND destinatario_id = $2 AND escopo = 'ALUNO' AND sessao_id = $3;`,
+        [problemId, student1Id, sessionId],
+      );
+      expect(Number(studentSessionCount.count)).toBe(1);
+    });
+  });
 });

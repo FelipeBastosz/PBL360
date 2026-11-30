@@ -176,7 +176,8 @@ function useProblemSessionsView() {
   const { user } = useAuth();
   const [query, setQuery] = useState('');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
+  const currentScope = `${currentRoomId}:${problemId}`;
+  const [feedbackModalScope, setFeedbackModalScope] = useState<string | null>(null);
   const isProfessor = user?.tipo === 'PROFESSOR';
   const closeCreate = () => setIsCreateOpen(false);
   const sessionsState = useProblemSessions(isProfessor, currentRoomId, problemId, closeCreate);
@@ -194,8 +195,9 @@ function useProblemSessionsView() {
     isCreateOpen,
     setIsCreateOpen,
     closeCreate,
-    isFeedbackOpen,
-    setIsFeedbackOpen,
+    isFeedbackOpen: feedbackModalScope === currentScope,
+    openFeedback: () => setFeedbackModalScope(currentScope),
+    closeFeedback: () => setFeedbackModalScope(null),
     isProfessor,
     sessionsState,
     generalFeedback,
@@ -225,7 +227,7 @@ export default function ProblemSessionsPage() {
         problemId={v.problemId}
         generalFeedback={v.generalFeedback.feedback}
         isGeneralFeedbackLoading={v.generalFeedback.isLoading}
-        onOpenGeneralFeedback={() => v.setIsFeedbackOpen(true)}
+        onOpenGeneralFeedback={v.openFeedback}
       />
       <SessionsFabMenu
         isProfessor={v.isProfessor}
@@ -241,7 +243,7 @@ export default function ProblemSessionsPage() {
         onCloseCreate={v.closeCreate}
         onSessionCreated={v.sessionsState.handleSessionCreated}
         isGeneralFeedbackOpen={v.isFeedbackOpen}
-        onCloseGeneralFeedback={() => v.setIsFeedbackOpen(false)}
+        onCloseGeneralFeedback={v.closeFeedback}
         generalFeedback={v.generalFeedback}
       />
     </div>

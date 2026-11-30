@@ -1,6 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { feedbackService } from '@/services/feedback.service';
 import type { GeneralFeedbackResponse } from '@/types/feedback';
+
+type GeneralFeedbackState = {
+  scopeKey: string | null;
+  feedback: GeneralFeedbackResponse | null;
+  isLoading: boolean;
+  error: string | null;
+};
 
 function resolveLoadError(err: unknown): string {
   return (
@@ -8,42 +15,74 @@ function resolveLoadError(err: unknown): string {
   );
 }
 
-export function useProblemGeneralFeedback(roomId: string, problemId: string, isProfessor: boolean) {
-  const canLoad = isProfessor && Boolean(roomId && problemId);
-  const [feedback, setFeedback] = useState<GeneralFeedbackResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(canLoad);
-  const [error, setError] = useState<string | null>(null);
-  const [reloadCount, setReloadCount] = useState(0);
+function useFetchGeneralFeedback(
+  scopeKey: string | null,
+  roomId: string,
+  problemId: string,
+  reloadCount: number,
+  setState: (next: GeneralFeedbackState) => void,
+) {
+  const requestIdRef = useRef(0);
 
   useEffect(() => {
-    if (!canLoad) return;
+    if (!scopeKey) return;
     let active = true;
+    const requestId = ++requestIdRef.current;
 
     feedbackService
       .getProblemFeedbacks(roomId, problemId)
       .then((response) => {
-        if (!active) return;
-        setFeedback(response.geral ?? null);
-        setError(null);
-        setIsLoading(false);
+        if (!active || requestId !== requestIdRef.current) return;
+        setState({ scopeKey, feedback: response.geral ?? null, error: null, isLoading: false });
       })
       .catch((err: unknown) => {
-        if (!active) return;
-        setError(resolveLoadError(err));
-        setIsLoading(false);
+        if (!active || requestId !== requestIdRef.current) return;
+        setState({ scopeKey, feedback: null, error: resolveLoadError(err), isLoading: false });
       });
 
     return () => {
       active = false;
     };
-  }, [canLoad, roomId, problemId, reloadCount]);
+  }, [scopeKey, roomId, problemId, reloadCount, setState]);
+}
+
+export function useProblemGeneralFeedback(roomId: string, problemId: string, isProfessor: boolean) {
+  const canLoad = isProfessor && Boolean(roomId && problemId);
+  const scopeKey = canLoad ? `${roomId}:${problemId}` : null;
+  const [reloadCount, setReloadCount] = useState(0);
+  const [state, setState] = useState<GeneralFeedbackState>({
+    scopeKey,
+    feedback: null,
+    isLoading: canLoad,
+    error: null,
+  });
+
+  useFetchGeneralFeedback(scopeKey, roomId, problemId, reloadCount, setState);
+
+  const setFeedback = useCallback(
+    (next: GeneralFeedbackResponse | null) => {
+      setState({ scopeKey, feedback: next, isLoading: false, error: null });
+    },
+    [scopeKey],
+  );
 
   const reload = useCallback(() => {
-    if (!canLoad) return;
-    setIsLoading(true);
-    setError(null);
+    if (!scopeKey) return;
+    setState((prev) => ({
+      scopeKey,
+      feedback: prev.scopeKey === scopeKey ? prev.feedback : null,
+      isLoading: true,
+      error: null,
+    }));
     setReloadCount((count) => count + 1);
-  }, [canLoad]);
+  }, [scopeKey]);
 
-  return { feedback, setFeedback, isLoading, error, reload };
+  const isCurrentScope = scopeKey !== null && state.scopeKey === scopeKey;
+  return {
+    feedback: isCurrentScope ? state.feedback : null,
+    setFeedback,
+    isLoading: isCurrentScope ? state.isLoading : canLoad,
+    error: isCurrentScope ? state.error : null,
+    reload,
+  };
 }

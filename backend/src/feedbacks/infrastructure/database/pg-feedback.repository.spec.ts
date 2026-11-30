@@ -211,9 +211,45 @@ describe('PgFeedbackRepository', () => {
     ]);
   });
 
-  it('throws when the insert does not return a row', async () => {
+  it('resolves concurrent insert conflicts by updating the existing row with a revision', async () => {
+    const managerQuery = jest
+      .fn()
+      .mockResolvedValueOnce([feedbackRow])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
+    const transaction = jest.fn((work: (manager: { query: jest.Mock }) => unknown) =>
+      work({ query: managerQuery }),
+    );
     const repository = new PgFeedbackRepository({
       query: jest.fn().mockResolvedValue([]),
+      transaction,
+    } as never);
+    const incoming = Feedback.create({
+      authorId: 'teacher-2',
+      problemId: 'problem-1',
+      recipientId: 'student-1',
+      scope: FeedbackScope.STUDENT,
+      score: 9.0,
+      text: 'Texto concorrente',
+    });
+
+    const saved = await repository.saveWithRevision(incoming, null);
+
+    expect(saved.id).toBe('feedback-1');
+    expect(saved.text).toBe('Texto concorrente');
+    expect(saved.score).toBe(9.0);
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(managerQuery).toHaveBeenCalledTimes(3);
+  });
+
+  it('throws when the insert and conflict retry do not return a row', async () => {
+    const managerQuery = jest.fn().mockResolvedValue([]);
+    const transaction = jest.fn((work: (manager: { query: jest.Mock }) => unknown) =>
+      work({ query: managerQuery }),
+    );
+    const repository = new PgFeedbackRepository({
+      query: jest.fn().mockResolvedValue([]),
+      transaction,
     } as never);
     const feedback = Feedback.create({
       authorId: 'teacher-1',

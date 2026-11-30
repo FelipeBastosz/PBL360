@@ -7,7 +7,6 @@ import { UuidParam } from '@/shared/decorators/uuid-param.decorator';
 import { UserType } from '@/users/domain/enums/user-type.enum';
 import { SaveStudentProblemFeedbackDto } from '../../application/dtos/save-student-problem-feedback.dto';
 import { SaveGeneralFeedbackDto } from '../../application/dtos/save-general-feedback.dto';
-import type { StudentProblemFeedbackResponseDto } from '../../application/dtos/student-problem-feedback-response.dto';
 import type { ProblemFeedbacksResponseDto } from '../../application/dtos/problem-feedbacks-response.dto';
 import {
   SaveStudentProblemFeedbackUseCase,
@@ -62,11 +61,14 @@ export class RoomFeedbacksController {
     @UuidParam('alunoId') studentId: string,
     @Body() dto: SaveStudentProblemFeedbackDto,
     @AuthenticatedUserId() tutorId: string,
-  ): Promise<StudentProblemFeedbackResponseDto> {
+    @Res() response: Response,
+  ): Promise<void> {
     const feedback = await this.saveStudentFeedback.execute(
       toSaveInput(roomId, problemId, studentId, tutorId, dto),
     );
-    return toStudentProblemFeedbackResponse(feedback);
+    response
+      .status(HttpStatus.OK)
+      .json(feedback ? toStudentProblemFeedbackResponse(feedback) : null);
   }
 
   @Put('geral')

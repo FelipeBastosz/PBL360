@@ -62,7 +62,7 @@ function ModalContent({
 
   return (
     <ProblemGeneralFeedbackForm
-      key={existingFeedback?.id ?? 'new-problem-general-feedback'}
+      key={`${roomId}-${problemId}-${existingFeedback?.id ?? 'new-problem-general-feedback'}`}
       existingFeedback={existingFeedback}
       roomId={roomId}
       problemId={problemId}

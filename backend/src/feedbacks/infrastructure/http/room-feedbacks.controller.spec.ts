@@ -43,18 +43,21 @@ describe('RoomFeedbacksController', () => {
     });
     feedback.id = 'fb-id';
     saveStudentUseCase.execute.mockResolvedValue(feedback);
+    const json = jest.fn();
+    const response = { status: jest.fn().mockReturnValue({ json }) } as unknown as Response;
 
-    const result = await controller.saveStudent(
+    await controller.saveStudent(
       'room-1',
       'problem-1',
       'student-1',
       { nota: 9.0, texto: 'Muito bom.' },
       'tutor-1',
+      response,
     );
 
-    expect(result.id).toBe('fb-id');
-    expect(result.nota).toBe(9.0);
-    expect(result.texto).toBe('Muito bom.');
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'fb-id', nota: 9.0, texto: 'Muito bom.' }),
+    );
     expect(saveStudentUseCase.execute).toHaveBeenCalledWith({
       roomId: 'room-1',
       problemId: 'problem-1',
@@ -65,6 +68,23 @@ describe('RoomFeedbacksController', () => {
       text: 'Muito bom.',
       justification: undefined,
     });
+  });
+
+  it('sends JSON null from saveStudent when feedback is cleared', async () => {
+    saveStudentUseCase.execute.mockResolvedValue(null);
+    const json = jest.fn();
+    const response = { status: jest.fn().mockReturnValue({ json }) } as unknown as Response;
+
+    await controller.saveStudent(
+      'room-1',
+      'problem-1',
+      'student-1',
+      { texto: '' },
+      'tutor-1',
+      response,
+    );
+
+    expect(json).toHaveBeenCalledWith(null);
   });
 
   it('handles saveGeneral endpoint', async () => {

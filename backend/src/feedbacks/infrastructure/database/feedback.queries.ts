@@ -141,7 +141,9 @@ export const INSERT_FEEDBACK_QUERY = `
     id, autor_id, problema_id, destinatario_id, sessao_id, escopo, nota, texto, criado_em, editado_em
   ) VALUES (
     gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9
-  ) RETURNING ${FEEDBACK_COLUMNS};
+  )
+  ON CONFLICT DO NOTHING
+  RETURNING ${FEEDBACK_COLUMNS};
 `;
 
 export const INSERT_FEEDBACK_REVISION_QUERY = `
