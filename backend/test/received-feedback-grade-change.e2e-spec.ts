@@ -84,6 +84,23 @@ describe('Session grade change justification in received feedbacks (e2e)', () =>
     expect((await readSession()).alteracaoNota).toEqual(session.alteracaoNota);
   });
 
+  it('shows the justification on a grade-only session without written feedback', async () => {
+    await db.query('DELETE FROM feedback WHERE sessao_id = $1 AND destinatario_id = $2', [
+      fixture.sessionId,
+      fixture.student.id,
+    ]);
+    await save(true, 7, 9);
+    await save(true, 8, 10, 'Nota revista sem comentário escrito.');
+    const session = await readProblem();
+    expect(session.feedback).toMatchObject({ texto: null, nota: 9.5 });
+    expect(session.alteracaoNota?.justificativa).toBe('Nota revista sem comentário escrito.');
+    expect(await readSession()).toMatchObject({
+      texto: null,
+      nota: 9.5,
+      alteracaoNota: { justificativa: 'Nota revista sem comentário escrito.' },
+    });
+  });
+
   it('keeps only the most recent change across adjustment sources and after reloading', async () => {
     await save(true, 7, 9);
     await save(true, 8, 10, 'Primeira revisão dos critérios.');

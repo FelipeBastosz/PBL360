@@ -4,12 +4,21 @@ import { Link } from 'react-router-dom';
 import { PAGE_CONTAINER_CLASS } from '@/components/ui/cardStyles';
 import { cn } from '@/utils/cn';
 
+export type FlowShellSize = 'compact' | 'medium' | 'wide';
+
+const SIZE_CLASSES: Record<FlowShellSize, string> = {
+  compact: 'max-w-sm sm:max-w-md',
+  medium: 'max-w-sm sm:max-w-lg',
+  wide: 'max-w-sm sm:max-w-xl',
+};
+
 type FlowShellProps = {
   title: string;
   subtitle?: string;
   trailing?: ReactNode;
   backTo: string;
   backLabel?: string;
+  size?: FlowShellSize;
   children: ReactNode;
 };
 
@@ -19,6 +28,7 @@ export function FlowShell({
   trailing,
   backTo,
   backLabel = 'Voltar',
+  size = 'compact',
   children,
 }: FlowShellProps) {
   return (
@@ -29,25 +39,27 @@ export function FlowShell({
             <Link
               to={backTo}
               aria-label={backLabel}
-              className="-ml-1 shrink-0 rounded-full p-2 transition-[background-color,scale] duration-200 hover:bg-white/10 active:scale-90 focus-visible:outline-2 focus-visible:outline-white"
+              className="-ml-1 shrink-0 rounded-full p-2 transition-[background-color,scale] duration-200 hover:bg-brand-on-primary/10 active:scale-90 focus-visible:outline-2 focus-visible:outline-brand-on-primary"
             >
               <ChevronLeftIcon className="size-6" aria-hidden />
             </Link>
             <div className="flex min-w-0 flex-col animate-slide-down">
               <h1 className="truncate text-base font-semibold leading-tight sm:text-lg">{title}</h1>
-              {subtitle && <span className="truncate text-xs text-white/70">{subtitle}</span>}
+              {subtitle && (
+                <span className="truncate text-xs text-brand-on-primary/75">{subtitle}</span>
+              )}
             </div>
           </div>
           {trailing && <div className="shrink-0 animate-pop-in">{trailing}</div>}
         </div>
       </header>
-      <main
-        className={cn(
-          'flex flex-1 justify-center px-6 pb-10 lg:items-start lg:pt-16',
-          subtitle ? 'pt-6' : 'pt-14',
-        )}
-      >
-        <div className="w-full max-w-sm lg:max-w-md lg:rounded-[20px] lg:border lg:border-border-subtle lg:p-10 lg:bg-elevated lg:shadow-xl">
+      <main className="flex flex-1 justify-center px-6 py-6 sm:items-start sm:py-8 lg:py-10">
+        <div
+          className={cn(
+            'w-full sm:rounded-[20px] sm:border sm:border-border-subtle sm:bg-elevated sm:p-8 sm:shadow-[0_4px_24px_rgb(0_0_0/0.12)]',
+            SIZE_CLASSES[size],
+          )}
+        >
           {children}
         </div>
       </main>

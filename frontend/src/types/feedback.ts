@@ -44,9 +44,6 @@ export interface SaveStudentFeedbackPayload {
 }
 
 export interface SaveGeneralFeedbackPayload {
-  escopo: 'PROBLEMA';
-  destinatario_id: null;
-  nota: null;
   texto: string;
 }
 
@@ -74,9 +71,9 @@ export interface ReceivedGradeChange {
 }
 
 export interface ReceivedFeedbackResponse {
-  id: string;
+  id: string | null;
   autor: FeedbackAuthor;
-  texto: string;
+  texto: string | null;
   criadoEm: string;
   editadoEm: string | null;
   novo: boolean;

@@ -4,7 +4,8 @@ import { PAGE_CONTAINER_CLASS } from '@/components/ui/cardStyles';
 import { Alert } from '@/components/ui/Alert';
 import { Spinner } from '@/components/ui/Spinner';
 import { formatGrade } from '@/utils/formatGrade';
-import { EvaluationComponentGrades } from './EvaluationComponentGrades';
+import { EvaluationGradeCard } from './EvaluationGradeCard';
+import { sessionSubtitle } from './sessionSubtitle';
 import { FeedbackCard } from './FeedbackCard';
 import { FeedbackEmptyState } from './FeedbackEmptyState';
 import { GradeChangeNotice } from './GradeChangeNotice';
@@ -14,15 +15,19 @@ import type { ReceivedProblemFeedbacksResponse, ReceivedSessionFeedback } from '
 import { cn } from '@/utils/cn';
 
 function SessionItem({ item }: { item: ReceivedSessionFeedback }) {
-  if (!item.feedback && item.avaliacoes) {
+  const avaliacoes = item.feedback?.avaliacoes ?? item.avaliacoes;
+  const subtitle = sessionSubtitle(item.rotulo, item.data);
+  const alteracao = item.alteracaoNota ?? item.feedback?.alteracaoNota;
+  if (avaliacoes) {
     return (
-      <div className="flex flex-col gap-2 rounded-2xl border border-border-subtle bg-elevated p-4 shadow-sm">
-        <span className="text-xs font-semibold text-muted uppercase tracking-wider">
-          {item.rotulo}
-        </span>
-        <GradeChangeNotice alteracao={item.alteracaoNota} />
-        <EvaluationComponentGrades avaliacoes={item.avaliacoes} />
-      </div>
+      <EvaluationGradeCard
+        avaliacoes={avaliacoes}
+        nota={item.feedback?.nota ?? item.nota}
+        subtitle={subtitle}
+        feedback={item.feedback}
+      >
+        <GradeChangeNotice alteracao={alteracao} />
+      </EvaluationGradeCard>
     );
   }
   if (!item.feedback) {
@@ -43,10 +48,11 @@ function SessionItem({ item }: { item: ReceivedSessionFeedback }) {
       editadoEm={item.feedback.editadoEm}
       novo={item.feedback.novo}
       nota={item.feedback.nota}
-      tag={item.rotulo}
+      subtitle={subtitle}
       avaliacoes={item.feedback.avaliacoes}
+      emptyTextMessage="Nenhum feedback textual registrado para esta sessão."
     >
-      <GradeChangeNotice alteracao={item.alteracaoNota ?? item.feedback.alteracaoNota} />
+      <GradeChangeNotice alteracao={alteracao} />
     </FeedbackCard>
   );
 }

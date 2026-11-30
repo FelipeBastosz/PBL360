@@ -24,16 +24,52 @@ describe('PgReceivedFeedbackRepository', () => {
     jest.mocked(readReceivedGradeChanges).mockResolvedValue(new Map());
   });
 
-  it('returns null when no submitted session feedback exists', async () => {
-    const managerQuery = jest.fn().mockResolvedValue([]);
+  it('returns null when no submitted session feedback or evaluation exists', async () => {
+    const managerQuery = jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([]);
     const transaction = jest.fn((work: (manager: { query: jest.Mock }) => unknown) =>
       work({ query: managerQuery }),
     );
     const repository = new PgReceivedFeedbackRepository({ transaction } as never);
 
     await expect(repository.readSession('session-1', 'student-1')).resolves.toBeNull();
-    expect(managerQuery).toHaveBeenCalledTimes(1);
+    expect(managerQuery).toHaveBeenCalledTimes(2);
     expect(readReceivedFeedbackGrades).not.toHaveBeenCalled();
+  });
+
+  it('returns grade-only session feedback without recording views when evaluation has no text', async () => {
+    const createdAt = new Date('2026-01-01T10:00:00Z');
+    const evaluation = {
+      sessionId: 'session-1',
+      authorId: 'teacher-1',
+      authorName: 'Docente',
+      createdAt,
+      problemId: 'problem-1',
+      roomId: 'room-1',
+    };
+    const managerQuery = jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([evaluation]);
+    const transaction = jest.fn((work: (manager: { query: jest.Mock }) => unknown) =>
+      work({ query: managerQuery }),
+    );
+    jest.mocked(readReceivedFeedbackGrades).mockResolvedValue(gradeResult);
+    const repository = new PgReceivedFeedbackRepository({ transaction } as never);
+
+    await expect(repository.readSession('session-1', 'student-1')).resolves.toEqual({
+      id: null,
+      author: { id: 'teacher-1', name: 'Docente' },
+      text: null,
+      createdAt,
+      editedAt: null,
+      isNew: false,
+      score: 9,
+      gradeChange: null,
+    });
+    expect(managerQuery).toHaveBeenCalledTimes(2);
+    expect(readReceivedFeedbackGrades).toHaveBeenCalledWith(
+      expect.anything(),
+      'room-1',
+      'problem-1',
+      'student-1',
+    );
   });
 
   it('returns submitted session feedback and records its first view', async () => {
@@ -120,6 +156,7 @@ describe('PgReceivedFeedbackRepository', () => {
       .fn()
       .mockResolvedValueOnce(sessions)
       .mockResolvedValueOnce(rows)
+      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ id: 'general' }, { id: 'session-feedback' }])
       .mockResolvedValueOnce([]);
     const transaction = jest.fn((work: (manager: { query: jest.Mock }) => unknown) =>
@@ -137,8 +174,8 @@ describe('PgReceivedFeedbackRepository', () => {
         ],
       },
     );
-    expect(managerQuery).toHaveBeenCalledTimes(4);
-    expect(managerQuery).toHaveBeenNthCalledWith(3, expect.any(String), [
+    expect(managerQuery).toHaveBeenCalledTimes(5);
+    expect(managerQuery).toHaveBeenNthCalledWith(4, expect.any(String), [
       ['general', 'session-feedback'],
       'student-1',
     ]);
@@ -151,7 +188,11 @@ describe('PgReceivedFeedbackRepository', () => {
   });
 
   it('skips persistence when the problem has no feedback views to record', async () => {
-    const managerQuery = jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    const managerQuery = jest
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
     const transaction = jest.fn((work: (manager: { query: jest.Mock }) => unknown) =>
       work({ query: managerQuery }),
     );
@@ -168,7 +209,51 @@ describe('PgReceivedFeedbackRepository', () => {
       general: null,
       sessions: [],
     });
-    expect(managerQuery).toHaveBeenCalledTimes(2);
+    expect(managerQuery).toHaveBeenCalledTimes(3);
+  });
+
+  it('skips view persistence for grade-only session cards in readProblem', async () => {
+    const createdAt = new Date('2026-01-02T10:00:00Z');
+    const sessions = [{ sessionId: 'session-1', label: 'Sessão 1', date: '2026-01-01' }];
+    const evaluations = [
+      {
+        sessionId: 'session-1',
+        authorId: 'teacher-1',
+        authorName: 'Docente',
+        createdAt,
+        problemId: 'problem-1',
+        roomId: 'room-1',
+      },
+    ];
+    const managerQuery = jest
+      .fn()
+      .mockResolvedValueOnce(sessions)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(evaluations);
+    const transaction = jest.fn((work: (manager: { query: jest.Mock }) => unknown) =>
+      work({ query: managerQuery }),
+    );
+    jest.mocked(readReceivedFeedbackGrades).mockResolvedValue(gradeResult);
+    const repository = new PgReceivedFeedbackRepository({ transaction } as never);
+
+    await expect(repository.readProblem('problem-1', 'student-1', 'room-1')).resolves.toMatchObject(
+      {
+        finalScore: 8.5,
+        general: null,
+        sessions: [
+          {
+            sessionId: 'session-1',
+            feedback: {
+              id: null,
+              text: null,
+              score: 9,
+              isNew: false,
+            },
+          },
+        ],
+      },
+    );
+    expect(managerQuery).toHaveBeenCalledTimes(3);
   });
 
   it('attaches the latest grade change to a visible session grade', async () => {

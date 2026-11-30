@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext } from '@/contexts/authContext';
+import { observationService } from '@/services/observation.service';
 import type { UserResponse } from '@/types/auth';
 import type { PlanningPokerState } from '@/types/planningPoker';
 import { aRound, aState, anActions } from './pokerTestFixtures';
@@ -10,6 +11,10 @@ import type { PokerActions } from './usePokerActions';
 
 vi.mock('@/services/user.service', () => ({
   userService: { getPhoto: vi.fn().mockRejectedValue(new Error('sem foto')) },
+}));
+
+vi.mock('@/services/observation.service', () => ({
+  observationService: { listTags: vi.fn(), listStudentObservations: vi.fn() },
 }));
 
 const student: UserResponse = {
@@ -37,6 +42,10 @@ const votingRound = (meuVoto: number | null) =>
   aState({ rodadaAtual: aRound({ souAvaliado: false, meuVoto, meuLugar: 2 }) });
 
 describe('StudentPokerScreen', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it('waits for the tutor between rounds', () => {
     renderStudent(aState());
 
@@ -116,5 +125,15 @@ describe('StudentPokerScreen', () => {
     renderStudent(aState({ participante: false }));
 
     expect(screen.getByText('Você não participou desta sessão')).toBeInTheDocument();
+  });
+
+  it('never fetches or renders behavior observations for student accounts', () => {
+    renderStudent(votingRound(8.5));
+
+    expect(
+      screen.queryByRole('button', { name: /Observações da sessão/i }),
+    ).not.toBeInTheDocument();
+    expect(observationService.listStudentObservations).not.toHaveBeenCalled();
+    expect(observationService.listTags).not.toHaveBeenCalled();
   });
 });

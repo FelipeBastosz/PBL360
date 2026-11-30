@@ -12,7 +12,7 @@ export type StudentFeedbackFormProps = {
   existingFeedback: StudentProblemFeedbackResponse | null;
   roomId: string;
   problemId: string;
-  onSaved: (feedback: StudentProblemFeedbackResponse) => void;
+  onSaved: (feedback: StudentProblemFeedbackResponse | null) => void;
   onClose: () => void;
   sessionId?: string;
   currentGrade?: number | string | null;

@@ -10,7 +10,7 @@ export type UseStudentFeedbackFormParams = {
   existingFeedback: StudentProblemFeedbackResponse | null;
   roomId: string;
   problemId: string;
-  onSaved: (feedback: StudentProblemFeedbackResponse) => void;
+  onSaved: (feedback: StudentProblemFeedbackResponse | null) => void;
   onClose: () => void;
   sessionId?: string;
   currentGrade?: number | string | null;
@@ -85,9 +85,7 @@ function validateStudentFeedback(
   const gradeErr = validateGrade(nota);
   const justErr = validateJustification(changed, just);
   if (gradeErr) errors.nota = gradeErr;
-  if (!texto.trim()) {
-    errors.texto = 'O comentário de feedback é obrigatório.';
-  } else if (texto.length > 2000) {
+  if (texto.length > 2000) {
     errors.texto = 'O comentário de feedback deve ter no máximo 2000 caracteres.';
   }
   if (justErr) errors.justificativa = justErr;
@@ -134,7 +132,7 @@ async function submitStudent(params: SubmitParams) {
 
 type SubmitCallbacks = {
   notify: (t: { tone: 'success' | 'error'; message: string }) => void;
-  onSaved: (feedback: StudentProblemFeedbackResponse) => void;
+  onSaved: (feedback: StudentProblemFeedbackResponse | null) => void;
   onClose: () => void;
   setApiError: (err: string | null) => void;
   setIsSubmitting: (sub: boolean) => void;

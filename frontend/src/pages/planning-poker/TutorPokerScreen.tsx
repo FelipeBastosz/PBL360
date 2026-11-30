@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { StudentObservationsAccordion } from '@/components/observations/StudentObservationsAccordion';
+import { useStudentObservations } from '@/hooks/useStudentObservations';
 import type { PlanningPokerState, PokerConnection, PokerStudent } from '@/types/planningPoker';
 import { firstName } from '@/utils/pokerFormat';
 import { AverageCenter, EvaluatedCenter, WaitingCenter } from './PokerCenter';
@@ -13,6 +15,7 @@ import type { PokerActions } from './usePokerActions';
 import { useWideLayout } from './useWideLayout';
 
 type TutorPokerScreenProps = {
+  sessionId: string;
   state: PlanningPokerState;
   connection: PokerConnection;
   sessionLabel: string;
@@ -47,10 +50,11 @@ type TutorPanelProps = {
   queue: PokerStudent[];
   isLive: boolean;
   actions: PokerActions;
+  observations: ReturnType<typeof useStudentObservations>;
   open: (overlay: TutorOverlay) => void;
 };
 
-function TutorPanel({ state, queue, isLive, actions, open }: TutorPanelProps) {
+function TutorPanel({ state, queue, isLive, actions, observations, open }: TutorPanelProps) {
   const round = state.rodadaAtual;
   if (!round) {
     return (
@@ -67,44 +71,58 @@ function TutorPanel({ state, queue, isLive, actions, open }: TutorPanelProps) {
       />
     );
   }
+  const accordion = (
+    <StudentObservationsAccordion key={round.avaliado.alunoId} observations={observations} />
+  );
   if (round.status === 'VOTANDO') {
     const missing = round.votaram < round.votantesEsperados;
     return (
-      <TutorVotingPanel
-        round={round}
-        canReveal={isLive && round.votaram > 0}
-        isBusy={actions.isBusy}
-        onReveal={() => (missing ? open('reveal') : void actions.reveal(round.rodadaId))}
-        onCancel={() => void actions.cancelRound(round.rodadaId)}
-      />
+      <>
+        {accordion}
+        <TutorVotingPanel
+          round={round}
+          canReveal={isLive && round.votaram > 0}
+          isBusy={actions.isBusy}
+          onReveal={() => (missing ? open('reveal') : void actions.reveal(round.rodadaId))}
+          onCancel={() => void actions.cancelRound(round.rodadaId)}
+        />
+      </>
     );
   }
   return (
-    <TutorRevealPanel
-      round={round}
-      isBusy={actions.isBusy}
-      onAccept={() => void actions.accept(round.rodadaId)}
-      onAdjust={() => open('adjust')}
-      onRevote={() => void actions.revote(round.rodadaId)}
-    />
+    <>
+      {accordion}
+      <TutorRevealPanel
+        round={round}
+        isBusy={actions.isBusy}
+        onAccept={() => void actions.accept(round.rodadaId)}
+        onAdjust={() => open('adjust')}
+        onRevote={() => void actions.revote(round.rodadaId)}
+      />
+    </>
   );
 }
 
+function tableCenter(
+  state: PlanningPokerState,
+  round: PlanningPokerState['rodadaAtual'],
+  queue: PokerStudent[],
+) {
+  if (!round) return <WaitingCenter {...waitingCenterText(state, queue)} />;
+  if (round.status === 'VOTANDO') return <EvaluatedCenter student={round.avaliado} />;
+  return <AverageCenter average={round.revelacao?.media ?? null} name={round.avaliado.nome} />;
+}
+
 export function TutorPokerScreen(props: TutorPokerScreenProps) {
-  const { state, connection, actions } = props;
+  const { sessionId, state, connection, actions } = props;
   const wide = useWideLayout();
   const [overlay, setOverlay] = useState<TutorOverlay>(null);
   const { round, queue, seats } = useTutorTable(state, actions);
+  const observations = useStudentObservations(sessionId, round?.avaliado.alunoId ?? null, {
+    includeCatalog: false,
+  });
   const total = state.participantes.length;
   const isLive = connection === 'live';
-
-  const center = !round ? (
-    <WaitingCenter {...waitingCenterText(state, queue)} />
-  ) : round.status === 'VOTANDO' ? (
-    <EvaluatedCenter student={round.avaliado} />
-  ) : (
-    <AverageCenter average={round.revelacao?.media ?? null} name={round.avaliado.nome} />
-  );
 
   return (
     <PokerLayout
@@ -120,13 +138,26 @@ export function TutorPokerScreen(props: TutorPokerScreenProps) {
       onOpenProgress={() => setOverlay('progress')}
       table={
         <PokerTable seats={seats} wide={wide}>
-          {center}
+          {tableCenter(state, round, queue)}
         </PokerTable>
       }
     >
       {!isLive && <ReconnectingNotice />}
-      <TutorPanel state={state} queue={queue} isLive={isLive} actions={actions} open={setOverlay} />
-      <TutorOverlays {...props} overlay={overlay} queue={queue} onClose={() => setOverlay(null)} />
+      <TutorPanel
+        state={state}
+        queue={queue}
+        isLive={isLive}
+        actions={actions}
+        observations={observations}
+        open={setOverlay}
+      />
+      <TutorOverlays
+        {...props}
+        overlay={overlay}
+        queue={queue}
+        observations={observations}
+        onClose={() => setOverlay(null)}
+      />
     </PokerLayout>
   );
 }
