@@ -1,126 +1,68 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mockAuthenticatedShell } from './helpers/terms';
+import { loginAsStudent, skipIfBackendUnavailable } from './helpers/fullstack';
 
 const TINY_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2d8AAAAASUVORK5CYII=',
   'base64',
 );
 
-const TUTOR_SESSION = {
-  token: 'mock-jwt-token',
-  expiraEm: new Date(Date.now() + 3600 * 1000).toISOString(),
-  usuario: {
-    id: 'tutor-1',
-    nome: 'Carlos Silva',
-    email: 'carlos@uefs.br',
-    tipo: 'PROFESSOR',
-    ativo: true,
-    possuiFoto: false,
-  },
-};
+const ROBERTO_EMAIL = 'roberto@uefs.br';
+const DEFAULT_PASSWORD = 'senha-secreta';
+const ROBERTO_ORIGINAL_NAME = 'Roberto Almeida';
 
-const STUDENT_SESSION = {
-  token: 'mock-student-token',
-  expiraEm: new Date(Date.now() + 3600 * 1000).toISOString(),
-  usuario: {
-    id: 'student-1',
-    nome: 'Ana Souza',
-    email: '20240001@discente.uefs.br',
-    tipo: 'ALUNO',
-    matricula: '20240001',
-    ativo: true,
-    possuiFoto: true,
-  },
-};
-
-async function setupUser(page: Page, session: typeof TUTOR_SESSION | typeof STUDENT_SESSION) {
-  await page.addInitScript((s) => {
-    if (!sessionStorage.getItem('__e2e_session_seeded')) {
-      localStorage.setItem('pbl360.session', JSON.stringify(s));
-      sessionStorage.setItem('__e2e_session_seeded', '1');
-    }
-  }, session);
-  await mockAuthenticatedShell(page);
+async function loginWithCredentials(page: Page, email: string, password: string) {
+  await page.goto('/entrar');
+  await page.getByLabel('Email Institucional').fill(email);
+  await page.getByPlaceholder('Informe sua senha').fill(password);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page).toHaveURL(/\/turmas/, { timeout: 10_000 });
 }
 
-test.describe('Profile Management & Logout Flow', () => {
-  test('edits display name and updates profile state on /minha-conta', async ({ page }) => {
-    await setupUser(page, TUTOR_SESSION);
-    let currentName = 'Carlos Silva';
-
-    await page.route('**/api/usuarios/meu-perfil', async (route) => {
-      if (route.request().method() === 'PATCH') {
-        const body = route.request().postDataJSON() as { nome: string };
-        currentName = body.nome;
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          id: 'tutor-1',
-          nome: currentName,
-          email: 'carlos@uefs.br',
-          tipo: 'PROFESSOR',
-          matricula: null,
-          possuiFoto: false,
-          ativo: true,
-        }),
-      });
-    });
-
-    await page.goto('/minha-conta');
-
-    await expect(page.getByText('carlos@uefs.br')).toBeVisible();
-    await page.getByRole('button', { name: 'Editar nome completo' }).click();
-    await page.getByLabel('Editar nome completo').fill('Carlos Eduardo Silva');
-    await page.getByRole('button', { name: 'Salvar' }).click();
-
-    await expect(page.getByText('Nome atualizado com sucesso.')).toBeVisible();
-    await expect(page.getByText('Carlos Eduardo Silva')).toBeVisible();
+test.describe('E2E Full-Stack: minha conta, foto, senha e logout', () => {
+  test.beforeEach(async () => {
+    await skipIfBackendUnavailable();
   });
 
-  test('uploads and removes profile photo for tutor, and hides removal for student', async ({
+  test('edita o nome completo com persistência no banco e restaura o original', async ({
     page,
   }) => {
-    await setupUser(page, TUTOR_SESSION);
-    let hasPhoto = false;
-    let uploaded = false;
-    let deleted = false;
+    await loginWithCredentials(page, ROBERTO_EMAIL, DEFAULT_PASSWORD);
+    const updatedName = `Roberto E2E ${Date.now().toString().slice(-4)}`;
 
-    await page.route('**/api/usuarios/meu-perfil', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          id: 'tutor-1',
-          nome: 'Carlos Silva',
-          email: 'carlos@uefs.br',
-          tipo: 'PROFESSOR',
-          matricula: null,
-          possuiFoto: hasPhoto,
-          ativo: true,
-        }),
-      }),
-    );
+    try {
+      await page.goto('/minha-conta');
+      await expect(page.getByText(ROBERTO_EMAIL)).toBeVisible({ timeout: 10_000 });
 
-    await page.route('**/api/usuarios/minha-foto', (route) => {
-      if (route.request().method() === 'PUT') {
-        uploaded = true;
-        hasPhoto = true;
-        return route.fulfill({ status: 204 });
-      }
-      deleted = true;
-      hasPhoto = false;
-      return route.fulfill({ status: 204 });
-    });
+      await page.getByRole('button', { name: 'Editar nome completo' }).click();
+      await page.getByLabel('Editar nome completo').fill(updatedName);
+      await page.getByRole('button', { name: 'Salvar' }).click();
 
-    await page.route('**/api/usuarios/tutor-1/foto', (route) =>
-      hasPhoto
-        ? route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG })
-        : route.fulfill({ status: 404 }),
-    );
+      await expect(page.getByText('Nome atualizado com sucesso.')).toBeVisible();
+      await page.reload();
+      await expect(page.getByText(updatedName)).toBeVisible({ timeout: 10_000 });
+    } finally {
+      await page.evaluate(async (originalName) => {
+        const stored = localStorage.getItem('pbl360.session');
+        const token = stored ? (JSON.parse(stored) as { token?: string }).token : undefined;
+        if (!token) return;
+        await fetch('/api/usuarios/meu-perfil', {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ nome: originalName }),
+        });
+      }, ROBERTO_ORIGINAL_NAME);
+    }
+  });
 
+  test('envia foto de perfil, confirma persistência após reload e remove a foto', async ({
+    page,
+  }) => {
+    await loginWithCredentials(page, ROBERTO_EMAIL, DEFAULT_PASSWORD);
     await page.goto('/minha-conta');
+    await expect(page.getByText(ROBERTO_EMAIL)).toBeVisible({ timeout: 10_000 });
 
     await page.getByTestId('photo-input').setInputFiles({
       name: 'avatar.png',
@@ -129,107 +71,97 @@ test.describe('Profile Management & Logout Flow', () => {
     });
 
     const removeButton = page.getByRole('button', { name: 'Remover foto' });
-    await expect(removeButton).toBeVisible();
-    expect(uploaded).toBe(true);
-    await removeButton.click();
+    await expect(removeButton).toBeVisible({ timeout: 10_000 });
 
-    await expect(removeButton).toHaveCount(0);
-    expect(deleted).toBe(true);
-  });
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Remover foto' })).toBeVisible({
+      timeout: 10_000,
+    });
 
-  test('hides photo removal for students and displays student registration number', async ({
-    page,
-  }) => {
-    await setupUser(page, STUDENT_SESSION);
+    await page.getByRole('button', { name: 'Remover foto' }).click();
+    await expect(page.getByRole('button', { name: 'Remover foto' })).toHaveCount(0);
 
-    await page.route('**/api/usuarios/meu-perfil', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          id: 'student-1',
-          nome: 'Ana Souza',
-          email: '20240001@discente.uefs.br',
-          tipo: 'ALUNO',
-          matricula: '20240001',
-          possuiFoto: true,
-          ativo: true,
-        }),
-      }),
-    );
-
-    await page.route('**/api/usuarios/student-1/foto', (route) =>
-      route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG }),
-    );
-
-    await page.goto('/minha-conta');
-
-    await expect(page.getByText('20240001', { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(ROBERTO_EMAIL)).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole('button', { name: 'Remover foto' })).toHaveCount(0);
   });
 
-  test('handles wrong current password error and succeeds changing password', async ({ page }) => {
-    await setupUser(page, TUTOR_SESSION);
-    let attempts = 0;
-
-    await page.route('**/api/usuarios/meu-perfil', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          id: 'tutor-1',
-          nome: 'Carlos Silva',
-          email: 'carlos@uefs.br',
-          tipo: 'PROFESSOR',
-          matricula: null,
-          possuiFoto: false,
-          ativo: true,
-        }),
-      }),
-    );
-
-    await page.route('**/api/usuarios/minha-senha', (route) => {
-      attempts += 1;
-      if (attempts === 1) {
-        return route.fulfill({
-          status: 400,
-          contentType: 'application/json',
-          body: JSON.stringify({ statusCode: 400, message: 'Senha atual incorreta.' }),
-        });
-      }
-      return route.fulfill({ status: 204 });
-    });
-
+  test('exibe matrícula do aluno e não permite remover foto de aluno', async ({ page }) => {
+    await loginAsStudent(page);
     await page.goto('/minha-conta');
-    await page.getByRole('button', { name: 'Alterar senha' }).click();
 
-    await page.getByPlaceholder('Digite sua senha atual').fill('SenhaErrada1');
-    await page.getByPlaceholder('Digite sua nova senha').fill('NovaSenha123');
-    await page.getByPlaceholder('Repita a nova senha').fill('NovaSenha123');
-    await page.getByRole('button', { name: 'Salvar nova senha' }).click();
-
-    await expect(page.getByRole('alert')).toContainText('Senha atual incorreta.');
-
-    await page.getByPlaceholder('Digite sua senha atual').fill('SenhaAtual123');
-    await page.getByRole('button', { name: 'Salvar nova senha' }).click();
-
-    await expect(page.getByText('Senha alterada com sucesso.')).toBeVisible();
-    expect(attempts).toBe(2);
+    await expect(page.getByText('20240001', { exact: true })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('button', { name: 'Remover foto' })).toHaveCount(0);
   });
 
-  test('logs out from account menu, clears session, and blocks protected routes', async ({
+  test('rejeita senha atual incorreta, altera senha de verdade e restaura a senha padrão', async ({
     page,
   }) => {
-    await setupUser(page, TUTOR_SESSION);
-    await page.route('**/api/salas', (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-    );
+    await loginWithCredentials(page, ROBERTO_EMAIL, DEFAULT_PASSWORD);
+    const temporaryPassword = 'nova-senha-e2e-123';
+    let passwordChanged = false;
 
-    await page.goto('/turmas');
+    try {
+      await page.goto('/minha-conta');
+      await expect(page.getByText(ROBERTO_EMAIL)).toBeVisible({ timeout: 10_000 });
+
+      await page.getByRole('button', { name: 'Alterar senha' }).click();
+      await page.getByPlaceholder('Digite sua senha atual').fill('senha-errada-999');
+      await page.getByPlaceholder('Digite sua nova senha').fill(temporaryPassword);
+      await page.getByPlaceholder('Repita a nova senha').fill(temporaryPassword);
+      await page.getByRole('button', { name: 'Salvar nova senha' }).click();
+
+      await expect(page.getByRole('alert')).toContainText(
+        'A senha atual informada está incorreta.',
+        { timeout: 10_000 },
+      );
+
+      await page.getByPlaceholder('Digite sua senha atual').fill(DEFAULT_PASSWORD);
+      await page.getByRole('button', { name: 'Salvar nova senha' }).click();
+
+      await expect(page.getByText('Senha alterada com sucesso.')).toBeVisible({ timeout: 10_000 });
+      passwordChanged = true;
+    } finally {
+      if (passwordChanged) {
+        await page.evaluate(
+          async ({ email, currentPassword, nextPassword }) => {
+            const loginRes = await fetch('/api/autenticacao/login', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email, senha: currentPassword }),
+            });
+            if (!loginRes.ok) return;
+            const { token } = (await loginRes.json()) as { token?: string };
+            if (!token) return;
+            await fetch('/api/usuarios/minha-senha', {
+              method: 'PATCH',
+              headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ senhaAtual: currentPassword, novaSenha: nextPassword }),
+            });
+          },
+          {
+            email: ROBERTO_EMAIL,
+            currentPassword: temporaryPassword,
+            nextPassword: DEFAULT_PASSWORD,
+          },
+        );
+      }
+    }
+  });
+
+  test('encerra a sessão pelo menu da conta e bloqueia acesso a rotas protegidas', async ({
+    page,
+  }) => {
+    await loginWithCredentials(page, ROBERTO_EMAIL, DEFAULT_PASSWORD);
+    await expect(page).toHaveURL(/\/turmas/);
+
     await page.getByRole('button', { name: 'Abrir menu da conta' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Sair da conta' }).click();
 
-    await expect(page).toHaveURL(/\/entrar/);
+    await expect(page).toHaveURL(/\/entrar/, { timeout: 10_000 });
     const session = await page.evaluate(() => localStorage.getItem('pbl360.session'));
     expect(session).toBeNull();
 
