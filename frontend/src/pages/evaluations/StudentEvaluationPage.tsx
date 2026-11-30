@@ -85,10 +85,7 @@ function EvaluationCards({
         onCargoScoreChange={state.papel ? state.setNotaCargo : undefined}
       />
       <QuickObservationsCard
-        tags={state.tags}
-        counts={state.counts}
-        onIncrement={state.handleTagClick}
-        onDecrement={state.handleTagDecrement}
+        observations={state.observations}
         onNavigateMoreTags={onNavigateMoreTags}
       />
     </>

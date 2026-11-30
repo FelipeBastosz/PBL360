@@ -1,11 +1,16 @@
 import { useState } from 'react';
+import { StudentObservationsAccordion } from '@/components/observations/StudentObservationsAccordion';
 import { Button } from '@/components/ui/Button';
+import type { useStudentObservations } from '@/hooks/useStudentObservations';
 import { cn } from '@/utils/cn';
 import { formatPokerGrade, parsePokerGrade, roundToTenths } from '@/utils/pokerFormat';
 import { TextLink } from './PokerCard';
 import { PokerModal } from './PokerModal';
 
 type AdjustGradeModalProps = {
+  sessionId?: string;
+  studentId?: string;
+  observations?: ReturnType<typeof useStudentObservations>;
   studentName: string;
   average: number | null;
   isBusy: boolean;
@@ -120,13 +125,9 @@ function GradeFields({ average, grade, onGrade }: GradeFieldsProps) {
   );
 }
 
-export function AdjustGradeModal({
-  studentName,
-  average,
-  isBusy,
-  onSave,
-  onClose,
-}: AdjustGradeModalProps) {
+export function AdjustGradeModal(props: AdjustGradeModalProps) {
+  const { sessionId, studentId, observations, studentName, average, isBusy, onSave, onClose } =
+    props;
   const [grade, setGrade] = useState(roundToTenths(average ?? 0));
   const [justification, setJustification] = useState('');
   const [hasError, setHasError] = useState(false);
@@ -146,6 +147,11 @@ export function AdjustGradeModal({
           {studentName}. A nota ajustada substitui a média para este aluno e fica marcada como
           reajustada.
         </p>
+        <StudentObservationsAccordion
+          sessionId={sessionId}
+          studentId={studentId}
+          observations={observations}
+        />
         <GradeFields average={average} grade={grade} onGrade={setGrade} />
         <JustificationField
           value={justification}

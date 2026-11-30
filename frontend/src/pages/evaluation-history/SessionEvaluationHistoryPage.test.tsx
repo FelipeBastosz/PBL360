@@ -6,6 +6,7 @@ import { AuthContext } from '@/contexts/authContext';
 import { ApiError } from '@/services/apiError';
 import { evaluationService } from '@/services/evaluation.service';
 import { evaluationHistoryService } from '@/services/evaluationHistory.service';
+import { observationService } from '@/services/observation.service';
 import type { UserResponse } from '@/types/auth';
 import type { StudentEvaluationHistoryItem } from '@/types/evaluationHistory';
 import SessionEvaluationHistoryPage from './SessionEvaluationHistoryPage';
@@ -15,6 +16,9 @@ vi.mock('@/services/evaluationHistory.service', () => ({
 }));
 vi.mock('@/services/evaluation.service', () => ({
   evaluationService: { adjustSelfAssessment: vi.fn() },
+}));
+vi.mock('@/services/observation.service', () => ({
+  observationService: { listTags: vi.fn(), listStudentObservations: vi.fn() },
 }));
 const notify = vi.fn();
 vi.mock('@/hooks/useToast', () => ({ useToast: () => ({ notify }) }));
@@ -163,6 +167,11 @@ describe('SessionEvaluationHistoryPage', () => {
     vi.clearAllMocks();
     vi.mocked(evaluationHistoryService.list).mockResolvedValue({ alunos: students });
     vi.mocked(evaluationHistoryService.detail).mockResolvedValue(emptyDetail);
+    vi.mocked(observationService.listTags).mockResolvedValue([]);
+    vi.mocked(observationService.listStudentObservations).mockResolvedValue({
+      observacoes: [],
+      contagem: {},
+    });
   });
 
   it('shows every score with a single decimal place and a comma', async () => {
@@ -476,6 +485,75 @@ describe('SessionEvaluationHistoryPage', () => {
         screen.queryByText('Não foi possível carregar o histórico do aluno.'),
       ).not.toBeInTheDocument();
       expect(evaluationHistoryService.detail).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('student observations accordion', () => {
+    it('loads observations on demand only when opening modal and displays read-only accordion with header count', async () => {
+      vi.mocked(observationService.listStudentObservations).mockResolvedValue({
+        observacoes: [
+          {
+            id: 'obs-1',
+            marcacoes: [{ id: 't1', nome: 'Celular fora de contexto' }],
+            texto: null,
+            criadaEm: '2026-10-15T10:00:00Z',
+          },
+          {
+            id: 'obs-2',
+            marcacoes: [{ id: 't2', nome: 'Contribuição relevante' }],
+            texto: null,
+            criadaEm: '2026-10-15T10:05:00Z',
+          },
+        ],
+        contagem: { t1: 2, t2: 1 },
+      });
+
+      renderPage();
+      await screen.findByRole('heading', { name: 'Elisa Nunes' });
+
+      expect(observationService.listStudentObservations).not.toHaveBeenCalled();
+      expect(observationService.listTags).not.toHaveBeenCalled();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Ajustar nota de Elisa Nunes' }));
+
+      const dialog = screen.getByRole('dialog', { name: 'Elisa Nunes' });
+      expect(observationService.listStudentObservations).toHaveBeenCalledTimes(1);
+      expect(observationService.listStudentObservations).toHaveBeenCalledWith('sess-1', 'aluno-1');
+      expect(observationService.listTags).not.toHaveBeenCalled();
+
+      const accordionBtn = await within(dialog).findByRole('button', {
+        name: /Observações da sessão/i,
+      });
+      expect(within(accordionBtn).getByLabelText('3 marcações')).toHaveTextContent('3');
+
+      await userEvent.click(accordionBtn);
+      expect(within(dialog).getByText('Celular fora de contexto')).toBeInTheDocument();
+      expect(within(dialog).getByText('Contribuição relevante')).toBeInTheDocument();
+      expect(
+        within(dialog).queryByRole('button', {
+          name: /Aumentar|Diminuir|Marcar|Outras marcações/i,
+        }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('shows error alert with retry inside modal when observations fail to load', async () => {
+      vi.mocked(observationService.listStudentObservations)
+        .mockRejectedValueOnce(new ApiError(500, ['Falha ao buscar marcações.']))
+        .mockResolvedValueOnce({ observacoes: [], contagem: {} });
+
+      renderPage();
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Ajustar nota de Elisa Nunes' }),
+      );
+
+      const dialog = screen.getByRole('dialog', { name: 'Elisa Nunes' });
+      expect(await within(dialog).findByText('Falha ao buscar marcações.')).toBeInTheDocument();
+
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Tentar novamente' }));
+      const accordionBtn = await within(dialog).findByRole('button', {
+        name: /Observações da sessão/i,
+      });
+      expect(within(accordionBtn).getByLabelText('0 marcações')).toHaveTextContent('0');
     });
   });
 });

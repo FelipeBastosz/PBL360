@@ -1,3 +1,4 @@
+import type { useStudentObservations } from '@/hooks/useStudentObservations';
 import type { PlanningPokerState, PokerStudent } from '@/types/planningPoker';
 import { AdjustGradeModal } from './AdjustGradeModal';
 import { ConfirmRevealModal } from './ConfirmRevealModal';
@@ -9,11 +10,13 @@ import type { PokerActions } from './usePokerActions';
 export type TutorOverlay = 'reveal' | 'adjust' | 'end' | 'progress' | 'queue' | null;
 
 type TutorOverlaysProps = {
+  sessionId: string;
   state: PlanningPokerState;
   overlay: TutorOverlay;
   queue: PokerStudent[];
   sessionLabel: string;
   actions: PokerActions;
+  observations: ReturnType<typeof useStudentObservations>;
   onClose: () => void;
   onClosed: () => void;
 };
@@ -26,7 +29,14 @@ function missingNames(state: PlanningPokerState): string[] {
     .map((seat) => seat.nome!);
 }
 
-function RoundOverlays({ state, overlay, actions, onClose }: TutorOverlaysProps) {
+function RoundOverlays({
+  sessionId,
+  state,
+  overlay,
+  actions,
+  observations,
+  onClose,
+}: TutorOverlaysProps) {
   const round = state.rodadaAtual;
   const after = (done: boolean) => done && onClose();
   return (
@@ -41,6 +51,9 @@ function RoundOverlays({ state, overlay, actions, onClose }: TutorOverlaysProps)
       />
       {overlay === 'adjust' && round && (
         <AdjustGradeModal
+          sessionId={sessionId}
+          studentId={round.avaliado.alunoId}
+          observations={observations}
           studentName={round.avaliado.nome}
           average={round.revelacao?.media ?? null}
           isBusy={actions.isBusy}

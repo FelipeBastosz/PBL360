@@ -4,7 +4,7 @@ import { useToast } from '@/hooks/useToast';
 import { useAsyncAction } from '@/hooks/useAsyncAction';
 import { evaluationService } from '@/services/evaluation.service';
 import { isFeedbackOverLimit } from '@/utils/feedbackTemplates';
-import { useStudentObservationTags } from './useStudentObservationTags';
+import { useStudentObservations } from '@/hooks/useStudentObservations';
 import type {
   EvaluationCriterion,
   EvaluationFormula,
@@ -204,7 +204,7 @@ export function useStudentEvaluation(sessionId: string, studentId: string) {
   const navigate = useNavigate();
   const { notify } = useToast();
   const evalData = useFetchStudentEvaluation(sessionId, studentId);
-  const tagData = useStudentObservationTags(sessionId, studentId);
+  const observations = useStudentObservations(sessionId, studentId);
   const { run: runSave, isLoading: isSaving } = useAsyncAction(evaluationService.saveEvaluation);
 
   const handleScoreChange = (id: string, val: number) =>
@@ -238,7 +238,7 @@ export function useStudentEvaluation(sessionId: string, studentId: string) {
 
   return {
     ...evalData,
-    ...tagData,
+    observations,
     isSaving,
     handleScoreChange,
     submitEvaluation,
