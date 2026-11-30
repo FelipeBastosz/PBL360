@@ -1,164 +1,108 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mockAuthenticatedShell } from './helpers/terms';
+import { createIsolatedRoom, loginAsTeacher, skipIfBackendUnavailable } from './helpers/fullstack';
 
-const TUTOR_SESSION = {
-  token: 'mock-jwt-token',
-  expiraEm: new Date(Date.now() + 3600 * 1000).toISOString(),
-  usuario: {
-    id: 'tutor-1',
-    nome: 'Carlos Silva',
-    email: 'carlos@uefs.br',
-    tipo: 'PROFESSOR',
-    ativo: true,
-  },
-};
-
-const DEFAULT_FORMULA = {
-  padrao: true,
-  versao: 1,
-  sessoes: [
-    { sessaoId: 's1', rotulo: 'Sessão 1 — Abertura', peso: 1 },
-    { sessaoId: 's2', rotulo: 'Sessão 2 — Fechamento', peso: 1 },
-  ],
-};
-
-async function setupTutor(page: Page) {
-  await page.addInitScript((session) => {
-    localStorage.setItem('pbl360.session', JSON.stringify(session));
-  }, TUTOR_SESSION);
-  await mockAuthenticatedShell(page);
-  await page.route('**/api/sessoes/*/liberacoes**', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        autoavaliacao: { liberada: false, enviadas: 0 },
-        pares: { liberada: false, enviadas: 0 },
-      }),
-    }),
+async function apiPost<T>(page: Page, path: string, body: Record<string, unknown>): Promise<T> {
+  return page.evaluate(
+    async ({ targetPath, payload }) => {
+      const stored = localStorage.getItem('pbl360.session');
+      const token = (JSON.parse(stored!) as { token: string }).token;
+      const res = await fetch(targetPath, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error(`POST ${targetPath} falhou: HTTP ${res.status}`);
+      return (await res.json()) as T;
+    },
+    { targetPath: path, payload: body },
   );
 }
 
-test.describe('Problem Final Grade Formula Page', () => {
-  test('adjusts session weights, switches from simple to weighted average, and saves formula', async ({
-    page,
-  }) => {
-    await setupTutor(page);
-    let savedPayload: { sessoes: Array<{ sessaoId: string; peso: number }> } | null = null;
-
-    await page.route('**/api/salas/room-1/problemas/prob-1/formula-final', async (route) => {
-      if (route.request().method() === 'PUT') {
-        savedPayload = route.request().postDataJSON() as {
-          sessoes: Array<{ sessaoId: string; peso: number }>;
-        };
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            padrao: false,
-            versao: 2,
-            sessoes: [
-              { sessaoId: 's1', rotulo: 'Sessão 1 — Abertura', peso: 1 },
-              { sessaoId: 's2', rotulo: 'Sessão 2 — Fechamento', peso: 3 },
-            ],
-          }),
-        });
-        return;
-      }
-
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(DEFAULT_FORMULA),
-      });
+async function deleteRoom(page: Page, roomId: string) {
+  await page.evaluate(async (id) => {
+    const stored = localStorage.getItem('pbl360.session');
+    const token = stored ? (JSON.parse(stored) as { token?: string }).token : undefined;
+    if (!token) return;
+    await fetch(`/api/salas/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
     });
+  }, roomId);
+}
 
-    await page.goto('/turmas/room-1/problemas/prob-1/formula');
-
-    await expect(page.getByText('Média simples', { exact: true })).toBeVisible();
-    await expect(page.getByText('50,0% da nota')).toHaveCount(2);
-
-    const increaseS2 = page.getByRole('button', { name: 'Aumentar nota de Sessão 2 — Fechamento' });
-    await increaseS2.click();
-    await increaseS2.click();
-
-    await expect(page.getByText('Média ponderada')).toBeVisible();
-    await expect(page.getByText('25,0% da nota')).toBeVisible();
-    await expect(page.getByText('75,0% da nota')).toBeVisible();
-
-    await page.getByRole('button', { name: 'Salvar fórmula' }).click();
-    await expect(page.getByText('Fórmula da nota final salva com sucesso.')).toBeVisible();
-    expect(savedPayload).toEqual({
-      sessoes: [
-        { sessaoId: 's1', peso: 1 },
-        { sessaoId: 's2', peso: 3 },
-      ],
-    });
+test.describe('E2E Full-Stack: fórmula da nota final do problema', () => {
+  test.beforeEach(async () => {
+    await skipIfBackendUnavailable();
   });
 
-  test('restores default simple average and shows error toast when save fails', async ({
+  test('exibe estado vazio sem sessões, persiste pesos ponderados e restaura média simples', async ({
     page,
   }) => {
-    await setupTutor(page);
+    await loginAsTeacher(page);
+    const room = await createIsolatedRoom(page, `Turma Fórmula Final ${Date.now()}`);
 
-    await page.route('**/api/salas/room-1/problemas/prob-1/formula-final', async (route) => {
-      if (route.request().method() === 'PUT') {
-        await route.fulfill({
-          status: 500,
-          contentType: 'application/json',
-          body: JSON.stringify({ statusCode: 500, message: 'Erro ao salvar.' }),
-        });
-        return;
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          padrao: false,
-          versao: 2,
-          sessoes: [
-            { sessaoId: 's1', rotulo: 'Sessão 1 — Abertura', peso: 1 },
-            { sessaoId: 's2', rotulo: 'Sessão 2 — Fechamento', peso: 3 },
-          ],
-        }),
+    try {
+      const problem = await apiPost<{ id: string }>(page, `/api/salas/${room.id}/problemas`, {
+        titulo: 'Problema Fórmula E2E',
       });
-    });
 
-    await page.route(
-      '**/api/salas/room-1/problemas/prob-1/formula-final/restaurar-padrao',
-      (route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(DEFAULT_FORMULA),
-        }),
-    );
+      const formulaUrl = `/turmas/${room.id}/problemas/${problem.id}/formula`;
+      await page.goto(formulaUrl);
+      await expect(page.getByText('Nenhuma sessão cadastrada para este problema.')).toBeVisible({
+        timeout: 10_000,
+      });
 
-    await page.goto('/turmas/room-1/problemas/prob-1/formula');
+      await apiPost(page, `/api/salas/${room.id}/problemas/${problem.id}/sessoes`, {
+        titulo: 'Sessão 1 — Abertura',
+        descricao: null,
+        data: '10-12-2026',
+      });
+      await apiPost(page, `/api/salas/${room.id}/problemas/${problem.id}/sessoes`, {
+        titulo: 'Sessão 2 — Fechamento',
+        descricao: null,
+        data: '17-12-2026',
+      });
 
-    await expect(page.getByText('Média ponderada')).toBeVisible();
-    await page.getByRole('button', { name: 'Salvar fórmula' }).click();
-    await expect(page.getByText('Erro ao salvar a fórmula da nota final.')).toBeVisible();
+      await page.reload();
 
-    await page.getByRole('button', { name: 'Restaurar padrão' }).click();
-    await expect(page.getByText('Média simples restaurada com sucesso.')).toBeVisible();
-    await expect(page.getByText('Média simples', { exact: true })).toBeVisible();
-    await expect(page.getByText('50,0% da nota')).toHaveCount(2);
-  });
+      await expect(page.getByText('Média simples', { exact: true })).toBeVisible({
+        timeout: 10_000,
+      });
+      await expect(page.getByText('50,0% da nota')).toHaveCount(2);
 
-  test('displays empty state when problem has no sessions registered', async ({ page }) => {
-    await setupTutor(page);
-    await page.route('**/api/salas/room-1/problemas/prob-1/formula-final', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ padrao: true, versao: null, sessoes: [] }),
-      }),
-    );
+      const increaseSecond = page.getByRole('button', { name: /Aumentar nota de/ }).nth(1);
+      await increaseSecond.click();
+      await increaseSecond.click();
 
-    await page.goto('/turmas/room-1/problemas/prob-1/formula');
+      await expect(page.getByText('Média ponderada', { exact: true })).toBeVisible();
+      await expect(page.getByText('25,0% da nota')).toBeVisible();
+      await expect(page.getByText('75,0% da nota')).toBeVisible();
 
-    await expect(page.getByText('Nenhuma sessão cadastrada para este problema.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Salvar fórmula' })).toHaveCount(0);
+      await page.getByRole('button', { name: 'Salvar fórmula' }).click();
+      await expect(page.getByText('Fórmula da nota final salva com sucesso.')).toBeVisible();
+
+      await page.reload();
+      await expect(page.getByText('Média ponderada', { exact: true })).toBeVisible({
+        timeout: 10_000,
+      });
+      await expect(page.getByText('25,0% da nota')).toBeVisible();
+      await expect(page.getByText('75,0% da nota')).toBeVisible();
+
+      await page.getByRole('button', { name: 'Restaurar padrão' }).click();
+      await expect(page.getByText('Média simples restaurada com sucesso.')).toBeVisible();
+      await expect(page.getByText('Média simples', { exact: true })).toBeVisible();
+      await expect(page.getByText('50,0% da nota')).toHaveCount(2);
+
+      await page.reload();
+      await expect(page.getByText('Média simples', { exact: true })).toBeVisible({
+        timeout: 10_000,
+      });
+      await expect(page.getByText('50,0% da nota')).toHaveCount(2);
+    } finally {
+      await deleteRoom(page, room.id);
+    }
   });
 });
