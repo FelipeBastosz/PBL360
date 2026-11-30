@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { type ApiError, toApiError } from '@/services/apiError';
 import { sessionService } from '@/services/session.service';
 import type { AttendanceStatus, RollCall, RollCallStudent } from '@/types/session';
 import {
@@ -12,6 +13,11 @@ import {
 import { useAsyncAction } from './useAsyncAction';
 
 type RollCallState = { rollCall: RollCall; board: RollCallBoard; baseline: RollCallBoard };
+type LoadedRollCall = {
+  sessionId: string;
+  state: RollCallState | null;
+  error: ApiError | null;
+};
 
 const VALID_STATUSES = new Set<AttendanceStatus>([
   'PRESENTE',
@@ -97,23 +103,46 @@ const fromRollCall = (rollCall: RollCall, draft: RollCallBoard | null = null): R
 });
 
 function useRollCallLoader(sessionId: string) {
-  const [state, setState] = useState<RollCallState | null>(null);
-  const { run: load, isLoading, error } = useAsyncAction(sessionService.getRollCall);
+  const [loaded, setLoaded] = useState<LoadedRollCall | null>(null);
 
   useEffect(() => {
     let active = true;
-    load(sessionId).then((result) => {
-      if (active && result.ok) {
-        setState(fromRollCall(result.data, consumeStoredDraft(sessionId)));
-      }
-    });
+    sessionService
+      .getRollCall(sessionId)
+      .then((data) => {
+        if (!active) return;
+        setLoaded({
+          sessionId,
+          state: fromRollCall(data, consumeStoredDraft(sessionId)),
+          error: null,
+        });
+      })
+      .catch((caught: unknown) => {
+        if (active) setLoaded({ sessionId, state: null, error: toApiError(caught) });
+      });
     return () => {
       active = false;
     };
-  }, [load, sessionId]);
+  }, [sessionId]);
 
-  const currentState = state?.rollCall.sessaoId === sessionId ? state : null;
-  return { currentState, setState, isLoading, error };
+  const setState = useCallback(
+    (update: (current: RollCallState) => RollCallState) => {
+      setLoaded((current) =>
+        current?.sessionId === sessionId && current.state
+          ? { sessionId, state: update(current.state), error: null }
+          : current,
+      );
+    },
+    [sessionId],
+  );
+
+  const isCurrent = loaded?.sessionId === sessionId;
+  return {
+    currentState: isCurrent ? loaded.state : null,
+    setState,
+    isLoading: !isCurrent,
+    error: isCurrent ? loaded.error : null,
+  };
 }
 
 export function useRollCall(sessionId: string) {
@@ -122,13 +151,9 @@ export function useRollCall(sessionId: string) {
 
   const change = useCallback(
     (update: (board: RollCallBoard) => RollCallBoard) => {
-      setState((current) =>
-        current?.rollCall.sessaoId === sessionId
-          ? { ...current, board: update(current.board) }
-          : current,
-      );
+      setState((current) => ({ ...current, board: update(current.board) }));
     },
-    [sessionId, setState],
+    [setState],
   );
 
   const persist = useCallback(async () => {
@@ -136,7 +161,7 @@ export function useRollCall(sessionId: string) {
     const result = await save(sessionId, toAttendanceRecords(currentState.board));
     if (result.ok) {
       clearStoredDraft(sessionId);
-      setState(fromRollCall(result.data));
+      setState(() => fromRollCall(result.data));
     }
     return result;
   }, [currentState, save, sessionId, setState]);

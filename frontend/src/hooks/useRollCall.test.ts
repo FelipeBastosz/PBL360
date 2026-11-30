@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/services/apiError';
 import { sessionService } from '@/services/session.service';
 import type { RollCall, RollCallStudent } from '@/types/session';
 import { seatStudent } from '@/utils/rollCallBoard';
@@ -83,8 +84,10 @@ describe('useRollCall', () => {
       await Promise.resolve();
     });
 
-    // StrictMode's cancelled first effect must not consume the draft from sessionStorage.
+    // StrictMode's cancelled first effect must not consume the draft or clear the loading state.
     expect(sessionStorage.getItem('roll_call_draft_s1')).not.toBeNull();
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.board).toBeNull();
 
     await act(async () => {
       secondCall.resolve(initial);
@@ -162,5 +165,113 @@ describe('useRollCall', () => {
     expect(result.current.rollCall?.sessaoId).toBe('s2');
     expect(result.current.board?.students.map((s) => s.alunoId)).toEqual(['bruno']);
     expect(sessionStorage.getItem('roll_call_draft_s1')).not.toBeNull();
+  });
+
+  it('ignores a delayed rejection from a previous sessionId without overwriting the current session', async () => {
+    const s1Call = deferred<RollCall>();
+    const s2Call = deferred<RollCall>();
+    const s2Data = makeRollCall('s2', [student('bruno', 'Bruno Martins')]);
+
+    vi.mocked(sessionService.getRollCall)
+      .mockReturnValueOnce(s1Call.promise)
+      .mockReturnValueOnce(s2Call.promise);
+
+    const { result, rerender } = renderHook(({ id }) => useRollCall(id), {
+      initialProps: { id: 's1' },
+    });
+
+    rerender({ id: 's2' });
+
+    await act(async () => {
+      s2Call.resolve(s2Data);
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(result.current.rollCall?.sessaoId).toBe('s2'));
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.error).toBeNull();
+
+    await act(async () => {
+      s1Call.reject(new ApiError(500, ['Erro na sessão anterior.']));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(result.current.error).toBeNull();
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.rollCall?.sessaoId).toBe('s2');
+    expect(result.current.board?.students.map((s) => s.alunoId)).toEqual(['bruno']);
+  });
+
+  it('keeps isLoading true when a cancelled previous session resolves before the active session', async () => {
+    const s1Call = deferred<RollCall>();
+    const s2Call = deferred<RollCall>();
+    const s1Data = makeRollCall('s1', [student('ana', 'Ana Souza')]);
+    const s2Data = makeRollCall('s2', [student('bruno', 'Bruno Martins')]);
+
+    vi.mocked(sessionService.getRollCall)
+      .mockReturnValueOnce(s1Call.promise)
+      .mockReturnValueOnce(s2Call.promise);
+
+    const { result, rerender } = renderHook(({ id }) => useRollCall(id), {
+      initialProps: { id: 's1' },
+    });
+
+    rerender({ id: 's2' });
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.board).toBeNull();
+
+    await act(async () => {
+      s1Call.resolve(s1Data);
+      await Promise.resolve();
+    });
+
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.board).toBeNull();
+    expect(result.current.error).toBeNull();
+
+    await act(async () => {
+      s2Call.resolve(s2Data);
+      await Promise.resolve();
+    });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.error).toBeNull();
+    expect(result.current.rollCall?.sessaoId).toBe('s2');
+    expect(result.current.board?.students.map((s) => s.alunoId)).toEqual(['bruno']);
+  });
+
+  it('ignores a stale rejection while the active session is still loading and reports active errors', async () => {
+    const s1Call = deferred<RollCall>();
+    const s2Call = deferred<RollCall>();
+
+    vi.mocked(sessionService.getRollCall)
+      .mockReturnValueOnce(s1Call.promise)
+      .mockReturnValueOnce(s2Call.promise);
+
+    const { result, rerender } = renderHook(({ id }) => useRollCall(id), {
+      initialProps: { id: 's1' },
+    });
+
+    rerender({ id: 's2' });
+
+    await act(async () => {
+      s1Call.reject(new ApiError(500, ['Erro na sessão anterior.']));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.error).toBeNull();
+    expect(result.current.board).toBeNull();
+
+    await act(async () => {
+      s2Call.reject(new ApiError(500, ['Falha ao carregar chamada.']));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.error?.message).toBe('Falha ao carregar chamada.');
+    expect(result.current.board).toBeNull();
   });
 });
