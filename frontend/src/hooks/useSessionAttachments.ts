@@ -34,13 +34,28 @@ function useAttachmentList(sessionId: string) {
   return { attachments, setAttachments, isLoading };
 }
 
+const INITIAL_UPLOADING: Record<SessionAttachmentCategory, boolean> = {
+  RELATORIO_MESA: false,
+  ANEXO_SESSAO: false,
+};
+
+function toggleSetId(
+  current: ReadonlySet<string>,
+  id: string,
+  active: boolean,
+): ReadonlySet<string> {
+  const next = new Set(current);
+  if (active) next.add(id);
+  else next.delete(id);
+  return next;
+}
+
 function useAttachmentUpload(
   sessionId: string,
   setAttachments: Dispatch<SetStateAction<SessionAttachment[]>>,
 ) {
-  const [uploadingCategory, setUploadingCategory] = useState<SessionAttachmentCategory | null>(
-    null,
-  );
+  const [uploadingCategories, setUploadingCategories] =
+    useState<Record<SessionAttachmentCategory, boolean>>(INITIAL_UPLOADING);
 
   const upload = useCallback(
     async (
@@ -49,7 +64,7 @@ function useAttachmentUpload(
     ): Promise<string | null> => {
       const invalid = validateAttachment(file);
       if (invalid) return invalid;
-      setUploadingCategory(category);
+      setUploadingCategories((current) => ({ ...current, [category]: true }));
       try {
         const saved = await sessionService.uploadAttachment(sessionId, file, category);
         setAttachments((current) => [saved, ...current]);
@@ -57,30 +72,30 @@ function useAttachmentUpload(
       } catch (caught) {
         return toApiError(caught).message;
       } finally {
-        setUploadingCategory(null);
+        setUploadingCategories((current) => ({ ...current, [category]: false }));
       }
     },
     [sessionId, setAttachments],
   );
 
-  return { uploadingCategory, upload };
+  return { uploadingCategories, upload };
 }
 
 export function useSessionAttachments(sessionId: string) {
   const { attachments, setAttachments, isLoading } = useAttachmentList(sessionId);
-  const { uploadingCategory, upload } = useAttachmentUpload(sessionId, setAttachments);
-  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const { uploadingCategories, upload } = useAttachmentUpload(sessionId, setAttachments);
+  const [downloadingIds, setDownloadingIds] = useState<ReadonlySet<string>>(() => new Set());
 
   const download = useCallback(
     async (attachment: SessionAttachment) => {
-      setDownloadingId(attachment.id);
+      setDownloadingIds((current) => toggleSetId(current, attachment.id, true));
       try {
         saveBlob(
           await sessionService.downloadAttachment(sessionId, attachment.id),
           attachment.nomeArquivo,
         );
       } finally {
-        setDownloadingId((current) => (current === attachment.id ? null : current));
+        setDownloadingIds((current) => toggleSetId(current, attachment.id, false));
       }
     },
     [sessionId],
@@ -99,5 +114,5 @@ export function useSessionAttachments(sessionId: string) {
     [sessionId, setAttachments],
   );
 
-  return { attachments, isLoading, uploadingCategory, downloadingId, upload, download, remove };
+  return { attachments, isLoading, uploadingCategories, downloadingIds, upload, download, remove };
 }

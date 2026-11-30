@@ -22,7 +22,7 @@ type SessionAttachmentSectionProps = {
   attachments: SessionAttachment[];
   isLoading: boolean;
   isUploading: boolean;
-  downloadingId?: string | null;
+  downloadingIds?: ReadonlySet<string>;
   canUpload: boolean;
   canDelete: (attachment: SessionAttachment) => boolean;
   onFile: (file: File | undefined) => void;
@@ -34,7 +34,7 @@ function AttachmentList({
   attachments,
   emptyMessage,
   deleteConfirmText,
-  downloadingId,
+  downloadingIds,
   canDelete,
   onDownload,
   onDelete,
@@ -42,7 +42,7 @@ function AttachmentList({
   attachments: SessionAttachment[];
   emptyMessage: string;
   deleteConfirmText: string;
-  downloadingId?: string | null;
+  downloadingIds?: ReadonlySet<string>;
   canDelete: (attachment: SessionAttachment) => boolean;
   onDownload: (attachment: SessionAttachment) => void;
   onDelete: (attachment: SessionAttachment) => Promise<void>;
@@ -58,7 +58,7 @@ function AttachmentList({
           attachment={attachment}
           canDelete={canDelete(attachment)}
           deleteConfirmText={deleteConfirmText}
-          isDownloading={downloadingId === attachment.id}
+          isDownloading={Boolean(downloadingIds?.has(attachment.id))}
           onDownload={() => onDownload(attachment)}
           onDelete={() => onDelete(attachment)}
         />
@@ -108,7 +108,7 @@ export function SessionAttachmentSection({
   attachments,
   isLoading,
   isUploading,
-  downloadingId,
+  downloadingIds,
   canUpload,
   canDelete,
   onFile,
@@ -133,7 +133,7 @@ export function SessionAttachmentSection({
             attachments={attachments}
             emptyMessage={copy.emptyMessage}
             deleteConfirmText={copy.deleteConfirmText}
-            downloadingId={downloadingId}
+            downloadingIds={downloadingIds}
             canDelete={canDelete}
             onDownload={onDownload}
             onDelete={onDelete}

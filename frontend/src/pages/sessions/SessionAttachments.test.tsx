@@ -326,6 +326,91 @@ describe('SessionAttachments', () => {
     expect(await screen.findByText('Não foi possível baixar o documento.')).toBeInTheDocument();
   });
 
+  it('tracks upload loading state independently when both categories upload concurrently', async () => {
+    asTableSecretary();
+    vi.mocked(sessionService.listAttachments).mockResolvedValue([]);
+    let resolveReport!: (saved: SessionAttachment) => void;
+    let resolveDoc!: (saved: SessionAttachment) => void;
+    vi.mocked(sessionService.uploadAttachment).mockImplementation((_, __, category) => {
+      if (category === 'RELATORIO_MESA') {
+        return new Promise((resolve) => {
+          resolveReport = resolve;
+        });
+      }
+      return new Promise((resolve) => {
+        resolveDoc = resolve;
+      });
+    });
+
+    renderAttachments();
+    const reportBtn = await screen.findByRole('button', { name: /Adicionar Relatório/ });
+    const docBtn = screen.getByRole('button', { name: /Adicionar Documento/ });
+
+    const reportFile = new File(['%PDF'], 'Ata.pdf', { type: 'application/pdf' });
+    const docFile = new File(['%PDF'], 'Doc.pdf', { type: 'application/pdf' });
+    pick(reportFile, 'Relatório de Mesa PDF');
+    pick(docFile, 'Documento PDF');
+
+    await waitFor(() => {
+      expect(reportBtn).toBeDisabled();
+      expect(docBtn).toBeDisabled();
+    });
+    expect(reportBtn).toHaveAttribute('aria-busy', 'true');
+    expect(docBtn).toHaveAttribute('aria-busy', 'true');
+
+    resolveDoc(attachment('a2', 'Doc.pdf', 0));
+    expect(await screen.findByText('Documento anexado.')).toBeInTheDocument();
+    await waitFor(() => expect(docBtn).toBeEnabled());
+    expect(reportBtn).toBeDisabled();
+    expect(reportBtn).toHaveAttribute('aria-busy', 'true');
+
+    resolveReport(attachment('r1', 'Ata.pdf', 0, undefined, 'RELATORIO_MESA'));
+    expect(await screen.findByText('Relatório anexado.')).toBeInTheDocument();
+    expect(screen.getByText('Ata.pdf')).toBeInTheDocument();
+  });
+
+  it('tracks download loading state independently for concurrent downloads', async () => {
+    const resolvers: Record<string, (blob: Blob) => void> = {};
+    vi.mocked(sessionService.listAttachments).mockResolvedValue([
+      attachment('d1', 'Doc_1.pdf'),
+      attachment('d2', 'Doc_2.pdf'),
+    ]);
+    vi.mocked(sessionService.downloadAttachment).mockImplementation(
+      (_, id) =>
+        new Promise<Blob>((resolve) => {
+          resolvers[id] = resolve;
+        }),
+    );
+    URL.createObjectURL = vi.fn(() => 'blob:anexo');
+    URL.revokeObjectURL = vi.fn();
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+
+    renderAttachments(false);
+    const btn1 = await screen.findByRole('button', { name: 'Baixar Doc_1.pdf' });
+    const btn2 = screen.getByRole('button', { name: 'Baixar Doc_2.pdf' });
+
+    fireEvent.click(btn1);
+    fireEvent.click(btn2);
+
+    await waitFor(() => {
+      expect(btn1).toBeDisabled();
+      expect(btn2).toBeDisabled();
+    });
+    expect(btn1).toHaveAttribute('aria-busy', 'true');
+    expect(btn2).toHaveAttribute('aria-busy', 'true');
+
+    resolvers.d1(new Blob(['%PDF']));
+    await waitFor(() => expect(btn1).toBeEnabled());
+    expect(btn2).toBeDisabled();
+    expect(btn2).toHaveAttribute('aria-busy', 'true');
+
+    resolvers.d2(new Blob(['%PDF']));
+    await waitFor(() => expect(btn2).toBeEnabled());
+    click.mockRestore();
+  });
+
   describe('deleting', () => {
     it('lets a student delete only the documents they sent, after confirming', async () => {
       vi.mocked(sessionService.listAttachments).mockResolvedValue([

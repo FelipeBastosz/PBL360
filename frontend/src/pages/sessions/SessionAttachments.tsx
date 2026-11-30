@@ -85,7 +85,7 @@ function useAttachmentActions(sessionId: string) {
   const { notify } = useToast();
   const { user } = useAuth();
   const isTableSecretary = useIsTableSecretary(sessionId, user?.tipo === 'ALUNO');
-  const { attachments, isLoading, uploadingCategory, downloadingId, upload, download, remove } =
+  const { attachments, isLoading, uploadingCategories, downloadingIds, upload, download, remove } =
     useSessionAttachments(sessionId);
   const report = (error: string | null, success: string) =>
     notify(error ? { tone: 'error', message: error } : { tone: 'success', message: success });
@@ -93,8 +93,8 @@ function useAttachmentActions(sessionId: string) {
   return {
     attachments,
     isLoading,
-    uploadingCategory,
-    downloadingId,
+    uploadingCategories,
+    downloadingIds,
     isTableSecretary,
     canDeleteTableReport: () => isTableSecretary,
     canDeleteDocument: (attachment: SessionAttachment) =>
@@ -119,8 +119,8 @@ export function SessionAttachments({
   const {
     attachments,
     isLoading,
-    uploadingCategory,
-    downloadingId,
+    uploadingCategories,
+    downloadingIds,
     isTableSecretary,
     canDeleteTableReport,
     canDeleteDocument,
@@ -140,8 +140,8 @@ export function SessionAttachments({
         copy={TABLE_REPORT_COPY}
         attachments={tableReports}
         isLoading={isLoading}
-        isUploading={uploadingCategory === 'RELATORIO_MESA'}
-        downloadingId={downloadingId}
+        isUploading={uploadingCategories.RELATORIO_MESA}
+        downloadingIds={downloadingIds}
         canUpload={canUploadTableReport}
         canDelete={canDeleteTableReport}
         onFile={(file) => void handleFile(file, 'RELATORIO_MESA')}
@@ -152,8 +152,8 @@ export function SessionAttachments({
         copy={SESSION_DOCUMENT_COPY}
         attachments={sessionDocuments}
         isLoading={isLoading}
-        isUploading={uploadingCategory === 'ANEXO_SESSAO'}
-        downloadingId={downloadingId}
+        isUploading={uploadingCategories.ANEXO_SESSAO}
+        downloadingIds={downloadingIds}
         canUpload={canUpload}
         canDelete={canDeleteDocument}
         onFile={(file) => void handleFile(file, 'ANEXO_SESSAO')}
