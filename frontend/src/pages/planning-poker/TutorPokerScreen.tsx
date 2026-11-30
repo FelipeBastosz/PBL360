@@ -103,6 +103,16 @@ function TutorPanel({ state, queue, isLive, actions, observations, open }: Tutor
   );
 }
 
+function tableCenter(
+  state: PlanningPokerState,
+  round: PlanningPokerState['rodadaAtual'],
+  queue: PokerStudent[],
+) {
+  if (!round) return <WaitingCenter {...waitingCenterText(state, queue)} />;
+  if (round.status === 'VOTANDO') return <EvaluatedCenter student={round.avaliado} />;
+  return <AverageCenter average={round.revelacao?.media ?? null} name={round.avaliado.nome} />;
+}
+
 export function TutorPokerScreen(props: TutorPokerScreenProps) {
   const { sessionId, state, connection, actions } = props;
   const wide = useWideLayout();
@@ -113,14 +123,6 @@ export function TutorPokerScreen(props: TutorPokerScreenProps) {
   });
   const total = state.participantes.length;
   const isLive = connection === 'live';
-
-  const center = !round ? (
-    <WaitingCenter {...waitingCenterText(state, queue)} />
-  ) : round.status === 'VOTANDO' ? (
-    <EvaluatedCenter student={round.avaliado} />
-  ) : (
-    <AverageCenter average={round.revelacao?.media ?? null} name={round.avaliado.nome} />
-  );
 
   return (
     <PokerLayout
@@ -136,7 +138,7 @@ export function TutorPokerScreen(props: TutorPokerScreenProps) {
       onOpenProgress={() => setOverlay('progress')}
       table={
         <PokerTable seats={seats} wide={wide}>
-          {center}
+          {tableCenter(state, round, queue)}
         </PokerTable>
       }
     >
