@@ -8,10 +8,18 @@ import { formatRelativeTime } from '@/utils/formatRelativeTime';
 const ICON_BUTTON_CLASS =
   'inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-[background-color,scale] duration-200 active:scale-90 focus-visible:outline-2 focus-visible:outline-brand-accent';
 
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+}
+
 type RowProps = {
   attachment: SessionAttachment;
   canDelete: boolean;
   deleteConfirmText?: string;
+  isDownloading?: boolean;
+  showSize?: boolean;
   onDownload: () => void;
   onDelete: () => Promise<void>;
 };
@@ -61,12 +69,14 @@ function RowActions({
   fileName,
   canDelete,
   isConfirming,
+  isDownloading,
   onDownload,
   onAskDelete,
 }: {
   fileName: string;
   canDelete: boolean;
   isConfirming: boolean;
+  isDownloading: boolean;
   onDownload: () => void;
   onAskDelete: () => void;
 }) {
@@ -75,10 +85,19 @@ function RowActions({
       <button
         type="button"
         onClick={onDownload}
+        disabled={isDownloading}
         aria-label={`Baixar ${fileName}`}
-        className={cn(ICON_BUTTON_CLASS, 'text-brand-accent hover:bg-brand-soft')}
+        aria-busy={isDownloading || undefined}
+        className={cn(
+          ICON_BUTTON_CLASS,
+          'text-brand-accent hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-60',
+        )}
       >
-        <ArrowDownTrayIcon className="size-5" aria-hidden />
+        {isDownloading ? (
+          <Spinner className="size-5" />
+        ) : (
+          <ArrowDownTrayIcon className="size-5" aria-hidden />
+        )}
       </button>
       {canDelete && (
         <button
@@ -99,6 +118,8 @@ export function SessionAttachmentRow({
   attachment,
   canDelete,
   deleteConfirmText = 'Excluir este documento?',
+  isDownloading = false,
+  showSize = false,
   onDownload,
   onDelete,
 }: RowProps) {
@@ -122,12 +143,14 @@ export function SessionAttachmentRow({
         <p className="truncate text-xs text-muted">
           Enviado por {attachment.enviadoPor.nome.split(' ')[0]} •{' '}
           {formatRelativeTime(attachment.enviadoEm)}
+          {showSize ? ` • ${formatFileSize(attachment.tamanho)}` : null}
         </p>
       </div>
       <RowActions
         fileName={attachment.nomeArquivo}
         canDelete={canDelete}
         isConfirming={isConfirming}
+        isDownloading={isDownloading}
         onDownload={onDownload}
         onAskDelete={() => setIsConfirming(true)}
       />

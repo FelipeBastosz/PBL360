@@ -27,6 +27,10 @@ const CreateRoomSuccessPage = lazy(() => import('@/pages/rooms/CreateRoomSuccess
 const ManageRoomsPage = lazy(() => import('@/pages/rooms/ManageRoomsPage'));
 const EditRoomPage = lazy(() => import('@/pages/rooms/EditRoomPage'));
 const RoomMembersPage = lazy(() => import('@/pages/rooms/members/RoomMembersPage'));
+const StudentPerformancePage = lazy(
+  () => import('@/pages/student-performance/StudentPerformancePage'),
+);
+const MyPerformancePage = lazy(() => import('@/pages/my-performance/MyPerformancePage'));
 const RoomProblemsPage = lazy(() => import('@/pages/problems/RoomProblemsPage'));
 const ManageProblemsPage = lazy(() => import('@/pages/problems/ManageProblemsPage'));
 const PerformanceTablesPage = lazy(
@@ -76,6 +80,7 @@ const SessionReportPage = lazy(() => import('@/pages/sessions/SessionReportPage'
 const ProblemFinalGradeFormulaPage = lazy(
   () => import('@/pages/formulas/ProblemFinalGradeFormulaPage'),
 );
+const ProblemTableReportsPage = lazy(() => import('@/pages/sessions/ProblemTableReportsPage'));
 
 const publicRoutes = (
   <Route element={<PublicOnlyRoute />}>
@@ -102,6 +107,8 @@ const protectedRoutes = (
     <Route path={ROUTES.editRoom} element={<EditRoomPage />} />
     <Route path={ROUTES.roomProblems} element={<RoomProblemsPage />} />
     <Route path={ROUTES.roomMembers} element={<RoomMembersPage />} />
+    <Route path={ROUTES.studentPerformance} element={<StudentPerformancePage />} />
+    <Route path={ROUTES.myPerformance} element={<MyPerformancePage />} />
     <Route path={ROUTES.roomFinalReport} element={<ClassReportPage />} />
     <Route path={ROUTES.manageProblems} element={<ManageProblemsPage />} />
     <Route path={ROUTES.performanceTables} element={<PerformanceTablesPage />} />
@@ -137,6 +144,7 @@ const protectedRoutes = (
     <Route path={ROUTES.sessionFeedback} element={<SessionFeedbackPage />} />
     <Route path={ROUTES.problemFeedbacks} element={<ProblemFeedbacksPage />} />
     <Route path={ROUTES.problemFormula} element={<ProblemFinalGradeFormulaPage />} />
+    <Route path={ROUTES.problemTableReports} element={<ProblemTableReportsPage />} />
   </Route>
 );
 

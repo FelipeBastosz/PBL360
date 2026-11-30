@@ -141,7 +141,9 @@ export const INSERT_FEEDBACK_QUERY = `
     id, autor_id, problema_id, destinatario_id, sessao_id, escopo, nota, texto, criado_em, editado_em
   ) VALUES (
     gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9
-  ) RETURNING ${FEEDBACK_COLUMNS};
+  )
+  ON CONFLICT DO NOTHING
+  RETURNING ${FEEDBACK_COLUMNS};
 `;
 
 export const INSERT_FEEDBACK_REVISION_QUERY = `
@@ -157,6 +159,11 @@ export const UPDATE_FEEDBACK_QUERY = `
   SET autor_id = $2, nota = $3, texto = $4, editado_em = $5, sessao_id = COALESCE($6, sessao_id)
   WHERE id = $1;
 `;
+
+export const DELETE_FEEDBACK_REVISIONS_QUERY =
+  'DELETE FROM feedback_revisions WHERE feedback_id = $1;';
+
+export const DELETE_FEEDBACK_QUERY = 'DELETE FROM feedback WHERE id = $1;';
 
 export const toFeedbackParams = (feedback: Feedback): unknown[] => [
   feedback.authorId,

@@ -1,5 +1,12 @@
 import type { DataSource, Repository } from 'typeorm';
-import { DEFAULT_PASSWORD, runSeed, seedCommitmentTermAcceptances, seedUser } from './seed';
+import { Logger } from '@nestjs/common';
+import {
+  DEFAULT_PASSWORD,
+  handleSeedError,
+  runSeed,
+  seedCommitmentTermAcceptances,
+  seedUser,
+} from './seed';
 import { SEED_USERS } from './seed-users';
 
 const TEST_ENV = { NODE_ENV: 'test', BCRYPT_ROUNDS: '4' };
@@ -99,6 +106,20 @@ describe('seed.ts', () => {
       expect(result).toBe(false);
       expect(mockUserRepo.save).not.toHaveBeenCalled();
     });
+
+    it('skips creation when registrationNumber is already registered', async () => {
+      mockUserRepo.findOneBy.mockResolvedValueOnce(null).mockResolvedValueOnce(new User());
+
+      const data = SEED_USERS[2]!;
+      const result = await seedUser(
+        data,
+        'hashed-password',
+        mockDataSource as unknown as DataSource,
+      );
+
+      expect(result).toBe(false);
+      expect(mockUserRepo.save).not.toHaveBeenCalled();
+    });
   });
 
   describe('seedCommitmentTermAcceptances', () => {
@@ -171,6 +192,37 @@ describe('seed.ts', () => {
       );
 
       expect(mockDataSource.destroy).toHaveBeenCalled();
+    });
+  });
+
+  describe('handleSeedError', () => {
+    it('logs an Error stack and exits with a failing status', () => {
+      const error = new Error('seed failed');
+      const loggerError = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const exit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit');
+      });
+
+      expect(() => handleSeedError(error)).toThrow('process.exit');
+      expect(loggerError).toHaveBeenCalledWith('Error seeding database', error.stack);
+      expect(exit).toHaveBeenCalledWith(1);
+
+      loggerError.mockRestore();
+      exit.mockRestore();
+    });
+
+    it('logs non-Error values and exits with a failing status', () => {
+      const loggerError = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const exit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit');
+      });
+
+      expect(() => handleSeedError('seed failed')).toThrow('process.exit');
+      expect(loggerError).toHaveBeenCalledWith('Error seeding database', 'seed failed');
+      expect(exit).toHaveBeenCalledWith(1);
+
+      loggerError.mockRestore();
+      exit.mockRestore();
     });
   });
 

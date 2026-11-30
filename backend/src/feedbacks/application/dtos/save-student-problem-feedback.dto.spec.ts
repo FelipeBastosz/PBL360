@@ -55,4 +55,26 @@ describe('SaveStudentProblemFeedbackDto', () => {
       expect.arrayContaining([expect.objectContaining({ property: 'justificativa' })]),
     );
   });
+
+  it.each(['', '   ', 'a'.repeat(2000)])('accepts optional texto "%s"', async (texto) => {
+    const errors = await validateDto({ nota: 8.5, texto });
+    expect(errors).toHaveLength(0);
+  });
+
+  it('rejects texto with more than 2000 characters', async () => {
+    const errors = await validateDto({
+      nota: 8.5,
+      texto: 'a'.repeat(2001),
+    });
+    expect(errors).toEqual(
+      expect.arrayContaining([expect.objectContaining({ property: 'texto' })]),
+    );
+  });
+
+  it.each([123, null, undefined])('rejects non-string texto (%s)', async (texto) => {
+    const errors = await validateDto({ nota: 8.5, texto });
+    expect(errors).toEqual(
+      expect.arrayContaining([expect.objectContaining({ property: 'texto' })]),
+    );
+  });
 });

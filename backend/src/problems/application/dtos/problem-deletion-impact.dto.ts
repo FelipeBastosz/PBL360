@@ -30,4 +30,10 @@ export class ProblemDeletionImpactDto {
     description: 'Quantidade de entregas vinculadas ao problema.',
   })
   entregas: number;
+
+  @ApiProperty({
+    example: 0,
+    description: 'Quantidade de anexos gerais vinculados ao problema.',
+  })
+  anexosGerais: number;
 }

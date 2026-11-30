@@ -92,14 +92,29 @@ export type RoleConflictResponse = {
 
 export type SessionAttachmentCategory = 'RELATORIO_MESA' | 'ANEXO_SESSAO';
 
+export type AttachmentCategory = SessionAttachmentCategory;
+
 export type SessionAttachment = {
   id: string;
   nomeArquivo: string;
   tipo: string;
   tamanho: number;
-  categoria: SessionAttachmentCategory;
+  categoria?: SessionAttachmentCategory;
   enviadoPor: { id: string; nome: string };
   enviadoEm: string;
+};
+
+export type ProblemTableReportSession = {
+  id: string;
+  titulo: string;
+  data: string;
+  ordem: number;
+};
+
+export type ProblemTableReport = SessionAttachment & {
+  categoria: 'RELATORIO_MESA';
+  sessao: ProblemTableReportSession;
+  urlDownload: string;
 };
 
 export type MemberSession = Session & {

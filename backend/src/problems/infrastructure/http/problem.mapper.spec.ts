@@ -8,6 +8,7 @@ describe('problem mapper', () => {
       feedbacks: 1,
       evaluations: 2,
       deliveries: 4,
+      problemAttachments: 3,
     });
 
     expect(response).toEqual({
@@ -16,6 +17,7 @@ describe('problem mapper', () => {
       feedbacks: 1,
       avaliacoes: 2,
       entregas: 4,
+      anexosGerais: 3,
     });
   });
 });

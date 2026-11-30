@@ -20,10 +20,14 @@ describe('GetFeedbackRevisionsUseCase', () => {
       findStudentProblemFeedback: jest.fn(),
       findGeneralProblemFeedback: jest.fn(),
       findStudentSessionFeedback: jest.fn(),
+      findStudentSessionFeedbackReadAt: jest.fn(),
+      markStudentSessionFeedbackRead: jest.fn(),
       saveWithRevision: jest.fn(),
+      deleteById: jest.fn(),
       findRevisionsByFeedbackId: jest.fn(),
       isStudentEnrolledInRoom: jest.fn(),
       listStudentsWithProblemFeedbacks: jest.fn(),
+      findProblemFeedbacksWithDetails: jest.fn(),
     };
 
     const mockProblem = new Problem();
@@ -31,12 +35,11 @@ describe('GetFeedbackRevisionsUseCase', () => {
     mockProblem.roomId = 'room-1';
 
     problemRepository = {
-      hasEvaluations: jest.fn(),
+      listSessions: jest.fn(),
       updateDetails: jest.fn(),
       findById: jest.fn().mockResolvedValue(mockProblem),
       findByRoomId: jest.fn(),
       create: jest.fn(),
-      save: jest.fn(),
       hasSessions: jest.fn(),
       countSessions: jest.fn(),
       getDeletionImpact: jest.fn(),
@@ -87,6 +90,26 @@ describe('GetFeedbackRevisionsUseCase', () => {
     await expect(
       useCase.execute({
         feedbackId: 'non-existing',
+        tutorId: 'tutor-1',
+      }),
+    ).rejects.toThrow(NotFoundError);
+  });
+
+  it('rejects if the feedback problem no longer exists', async () => {
+    const feedback = Feedback.create({
+      authorId: 'tutor-1',
+      problemId: 'missing-problem',
+      recipientId: 'student-1',
+      scope: FeedbackScope.STUDENT,
+      score: 8.5,
+      text: 'Texto.',
+    });
+    feedbackRepository.findById.mockResolvedValue(feedback);
+    problemRepository.findById.mockResolvedValue(null);
+
+    await expect(
+      useCase.execute({
+        feedbackId: 'feedback-uuid',
         tutorId: 'tutor-1',
       }),
     ).rejects.toThrow(NotFoundError);

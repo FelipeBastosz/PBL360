@@ -5,6 +5,8 @@ export interface ProblemDeletionConflictDetails {
   notas?: number;
   feedbacks?: number;
   avaliacoes?: number;
+  entregas?: number;
+  anexosGerais?: number;
 }
 
 export interface SessionDeletionConflictDetails {
@@ -90,6 +92,8 @@ function buildProblemConflictItems(details: Record<string, unknown>): ConflictIt
   add(Number(details.avaliacoes ?? 0), 'avaliação', 'avaliações', 'f');
   add(Number(details.notas ?? 0), 'nota', 'notas', 'f');
   add(Number(details.feedbacks ?? 0), 'feedback', 'feedbacks', 'm');
+  add(Number(details.entregas ?? 0), 'entrega', 'entregas', 'f');
+  add(Number(details.anexosGerais ?? 0), 'anexo geral', 'anexos gerais', 'm');
   return items;
 }
 

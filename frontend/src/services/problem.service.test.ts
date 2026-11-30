@@ -187,4 +187,86 @@ describe('problemService', () => {
       responseType: 'blob',
     });
   });
+
+  it('lists general attachments of a problem', async () => {
+    const attachments = [
+      {
+        id: 'att-1',
+        nomeArquivo: 'guia.pdf',
+        tipo: 'application/pdf',
+        tamanho: 2048,
+        enviadoPor: { id: 'tutor-1', nome: 'Carlos Mendes' },
+        enviadoEm: '2026-09-01T10:00:00.000Z',
+      },
+    ];
+    const adapter = respondWith(attachments);
+
+    await expect(problemService.listAttachments('room-1', 'problem-1')).resolves.toEqual(
+      attachments,
+    );
+    expect(adapter.mock.calls[0]![0]).toMatchObject({
+      method: 'get',
+      url: '/salas/room-1/problemas/problem-1/anexos',
+    });
+  });
+
+  it('uploads a problem attachment with FormData and reports progress', async () => {
+    const saved = {
+      id: 'att-1',
+      nomeArquivo: 'guia.pdf',
+      tipo: 'application/pdf',
+      tamanho: 1024,
+      enviadoPor: { id: 'tutor-1', nome: 'Carlos Mendes' },
+      enviadoEm: '2026-09-01T10:00:00.000Z',
+    };
+    const adapter = vi.fn<AxiosAdapter>(async (config) => {
+      config.onUploadProgress?.({ loaded: 50, total: 100 } as never);
+      return { status: 201, data: saved, statusText: '', headers: {}, config } as AxiosResponse;
+    });
+    api.defaults.adapter = adapter;
+
+    const file = new File(['%PDF-1.4'], 'guia.pdf', { type: 'application/pdf' });
+    const onProgress = vi.fn();
+
+    await expect(
+      problemService.uploadAttachment('room-1', 'problem-1', file, onProgress),
+    ).resolves.toEqual(saved);
+
+    const config = adapter.mock.calls[0]![0];
+    expect(config).toMatchObject({
+      method: 'post',
+      url: '/salas/room-1/problemas/problem-1/anexos',
+    });
+    expect(config.data).toBeInstanceOf(FormData);
+    expect((config.data as FormData).get('arquivo')).toBe(file);
+    expect(onProgress).toHaveBeenCalledWith(50);
+  });
+
+  it('downloads a problem attachment as blob from the /arquivo endpoint', async () => {
+    const fakeBlob = new Blob(['%PDF-1.4'], { type: 'application/pdf' });
+    const adapter = respondWith(fakeBlob);
+
+    await expect(
+      problemService.downloadAttachment('room-1', 'problem-1', 'att-1'),
+    ).resolves.toEqual(fakeBlob);
+
+    expect(adapter.mock.calls[0]![0]).toMatchObject({
+      method: 'get',
+      url: '/salas/room-1/problemas/problem-1/anexos/att-1/arquivo',
+      responseType: 'blob',
+    });
+  });
+
+  it('deletes a problem attachment', async () => {
+    const adapter = respondWith(undefined, 204);
+
+    await expect(
+      problemService.deleteAttachment('room-1', 'problem-1', 'att-1'),
+    ).resolves.toBeUndefined();
+
+    expect(adapter.mock.calls[0]![0]).toMatchObject({
+      method: 'delete',
+      url: '/salas/room-1/problemas/problem-1/anexos/att-1',
+    });
+  });
 });

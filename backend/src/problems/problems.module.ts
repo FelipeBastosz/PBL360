@@ -17,6 +17,7 @@ import { FinalGradeFormulaUseCase } from './application/use-cases/final-grade-fo
 import { GetTeacherFormulaUseCase } from './application/use-cases/get-teacher-formula.use-case';
 import { UpdateTeacherFormulaUseCase } from './application/use-cases/update-teacher-formula.use-case';
 import { Problem } from './domain/entities/problem.entity';
+import { ProblemAttachment } from './domain/entities/problem-attachment.entity';
 import { Formula } from './domain/entities/formula.entity';
 import { FormulaComponent } from './domain/entities/formula-component.entity';
 import { PROBLEM_REPOSITORY } from './domain/repositories/problem.repository';
@@ -27,10 +28,18 @@ import { ProblemsController } from './infrastructure/http/problems.controller';
 import { ProblemFormulasController } from './infrastructure/http/problem-formulas.controller';
 import { FinalGradeFormulaController } from './infrastructure/http/final-grade-formula.controller';
 import { TeacherFormulasController } from './infrastructure/http/teacher-formulas.controller';
+import { ProblemAttachmentsController } from './infrastructure/http/problem-attachments.controller';
+import { ProblemAttachmentAccessService } from './application/services/problem-attachment-access.service';
+import { UploadProblemAttachmentUseCase } from './application/use-cases/upload-problem-attachment.use-case';
+import { ListProblemAttachmentsUseCase } from './application/use-cases/list-problem-attachments.use-case';
+import { DownloadProblemAttachmentUseCase } from './application/use-cases/download-problem-attachment.use-case';
+import { DeleteProblemAttachmentUseCase } from './application/use-cases/delete-problem-attachment.use-case';
+import { PROBLEM_ATTACHMENT_REPOSITORY } from './domain/repositories/problem-attachment.repository';
+import { PgProblemAttachmentRepository } from './infrastructure/database/pg-problem-attachment.repository';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Problem, Formula, FormulaComponent]),
+    TypeOrmModule.forFeature([Problem, ProblemAttachment, Formula, FormulaComponent]),
     RoomsModule,
     PerformanceTablesModule,
   ],
@@ -39,6 +48,7 @@ import { TeacherFormulasController } from './infrastructure/http/teacher-formula
     ProblemFormulasController,
     FinalGradeFormulaController,
     TeacherFormulasController,
+    ProblemAttachmentsController,
   ],
   providers: [
     CreateProblemUseCase,
@@ -53,6 +63,11 @@ import { TeacherFormulasController } from './infrastructure/http/teacher-formula
     FinalGradeFormulaUseCase,
     GetTeacherFormulaUseCase,
     UpdateTeacherFormulaUseCase,
+    ProblemAttachmentAccessService,
+    UploadProblemAttachmentUseCase,
+    ListProblemAttachmentsUseCase,
+    DownloadProblemAttachmentUseCase,
+    DeleteProblemAttachmentUseCase,
     {
       provide: PROBLEM_REPOSITORY,
       useClass: PgProblemRepository,
@@ -60,6 +75,10 @@ import { TeacherFormulasController } from './infrastructure/http/teacher-formula
     {
       provide: FORMULA_REPOSITORY,
       useClass: PgFormulaRepository,
+    },
+    {
+      provide: PROBLEM_ATTACHMENT_REPOSITORY,
+      useClass: PgProblemAttachmentRepository,
     },
   ],
   exports: [PROBLEM_REPOSITORY, FORMULA_REPOSITORY],

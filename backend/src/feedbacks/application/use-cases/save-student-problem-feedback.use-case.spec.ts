@@ -23,6 +23,7 @@ describe('SaveStudentProblemFeedbackUseCase', () => {
       findStudentSessionFeedbackReadAt: jest.fn(),
       markStudentSessionFeedbackRead: jest.fn(),
       saveWithRevision: jest.fn().mockImplementation((f) => Promise.resolve(f)),
+      deleteById: jest.fn(),
       findRevisionsByFeedbackId: jest.fn(),
       isStudentEnrolledInRoom: jest.fn().mockResolvedValue(true),
       listStudentsWithProblemFeedbacks: jest.fn(),
@@ -34,12 +35,11 @@ describe('SaveStudentProblemFeedbackUseCase', () => {
     mockProblem.roomId = 'room-1';
 
     problemRepository = {
-      hasEvaluations: jest.fn(),
+      listSessions: jest.fn(),
       updateDetails: jest.fn(),
       findById: jest.fn().mockResolvedValue(mockProblem),
       findByRoomId: jest.fn(),
       create: jest.fn(),
-      save: jest.fn(),
       hasSessions: jest.fn(),
       countSessions: jest.fn(),
       getDeletionImpact: jest.fn(),
@@ -70,9 +70,9 @@ describe('SaveStudentProblemFeedbackUseCase', () => {
       text: 'Participou muito bem.',
     });
 
-    expect(result.scope).toBe(FeedbackScope.STUDENT);
-    expect(result.score).toBe(8.5);
-    expect(result.text).toBe('Participou muito bem.');
+    expect(result?.scope).toBe(FeedbackScope.STUDENT);
+    expect(result?.score).toBe(8.5);
+    expect(result?.text).toBe('Participou muito bem.');
     expect(feedbackRepository.saveWithRevision).toHaveBeenCalledWith(expect.any(Feedback), null);
   });
 
@@ -98,8 +98,8 @@ describe('SaveStudentProblemFeedbackUseCase', () => {
       justification: 'Nota ajustada após revisão detalhada dos critérios.',
     });
 
-    expect(result.score).toBe(9.0);
-    expect(result.text).toBe('Texto atualizado.');
+    expect(result?.score).toBe(9.0);
+    expect(result?.text).toBe('Texto atualizado.');
     expect(feedbackRepository.saveWithRevision).toHaveBeenCalledWith(
       existing,
       expect.objectContaining({
@@ -132,8 +132,33 @@ describe('SaveStudentProblemFeedbackUseCase', () => {
       text: 'Novo texto apenas.',
     });
 
-    expect(result.score).toBe(7.0);
-    expect(result.text).toBe('Novo texto apenas.');
+    expect(result?.score).toBe(7.0);
+    expect(result?.text).toBe('Novo texto apenas.');
+  });
+
+  it('moves an existing problem feedback to the supplied session', async () => {
+    const existing = Feedback.create({
+      authorId: 'tutor-1',
+      problemId: 'problem-1',
+      recipientId: 'student-1',
+      scope: FeedbackScope.STUDENT,
+      score: 7,
+      text: 'Texto anterior.',
+    });
+    feedbackRepository.findStudentProblemFeedback.mockResolvedValue(existing);
+
+    await useCase.execute({
+      roomId: 'room-1',
+      problemId: 'problem-1',
+      studentId: 'student-1',
+      sessionId: 'session-1',
+      tutorId: 'tutor-2',
+      score: 7,
+      text: 'Texto atualizado.',
+    });
+
+    expect(existing.sessionId).toBe('session-1');
+    expect(feedbackRepository.saveWithRevision).toHaveBeenCalledWith(existing, expect.any(Object));
   });
 
   it('allows assigning score for the first time when previous score was null without justification', async () => {
@@ -156,7 +181,7 @@ describe('SaveStudentProblemFeedbackUseCase', () => {
       text: 'Agora atribuindo nota.',
     });
 
-    expect(result.score).toBe(8.0);
+    expect(result?.score).toBe(8.0);
   });
 
   it('rejects grade change with UnprocessableEntityError if justification is missing', async () => {
@@ -204,6 +229,30 @@ describe('SaveStudentProblemFeedbackUseCase', () => {
         justification: 'Curto',
       }),
     ).rejects.toThrow(UnprocessableEntityError);
+  });
+
+  it('rejects grade change if justification exceeds 500 characters', async () => {
+    const existing = Feedback.create({
+      authorId: 'tutor-1',
+      problemId: 'problem-1',
+      recipientId: 'student-1',
+      scope: FeedbackScope.STUDENT,
+      score: 6.0,
+      text: 'Texto.',
+    });
+    feedbackRepository.findStudentProblemFeedback.mockResolvedValue(existing);
+
+    await expect(
+      useCase.execute({
+        roomId: 'room-1',
+        problemId: 'problem-1',
+        studentId: 'student-1',
+        tutorId: 'tutor-1',
+        score: 8.0,
+        text: 'Nova nota.',
+        justification: 'a'.repeat(501),
+      }),
+    ).rejects.toThrow('A justificativa deve ter no máximo 500 caracteres.');
   });
 
   it('rejects with UnprocessableEntityError if student is not enrolled', async () => {
@@ -268,11 +317,135 @@ describe('SaveStudentProblemFeedbackUseCase', () => {
       text: 'Primeiro feedback da Sessão 2.',
     });
 
-    expect(result.sessionId).toBe('session-2');
-    expect(result.score).toBe(9.0);
-    expect(result.text).toBe('Primeiro feedback da Sessão 2.');
+    expect(result?.sessionId).toBe('session-2');
+    expect(result?.score).toBe(9.0);
+    expect(result?.text).toBe('Primeiro feedback da Sessão 2.');
     expect(feedbackRepository.saveWithRevision).toHaveBeenCalledWith(
       expect.objectContaining({ sessionId: 'session-2', score: 9.0 }),
+      null,
+    );
+  });
+
+  it.each(['', '   '])(
+    'deletes existing problem-level student feedback when text is "%s" and score is null',
+    async (emptyText) => {
+      const existing = Feedback.create({
+        authorId: 'tutor-1',
+        problemId: 'problem-1',
+        recipientId: 'student-1',
+        scope: FeedbackScope.STUDENT,
+        score: null,
+        text: 'Comentário anterior.',
+      });
+      existing.id = 'feedback-uuid';
+      feedbackRepository.findStudentProblemFeedback.mockResolvedValue(existing);
+
+      const result = await useCase.execute({
+        roomId: 'room-1',
+        problemId: 'problem-1',
+        studentId: 'student-1',
+        tutorId: 'tutor-1',
+        score: null,
+        text: emptyText,
+      });
+
+      expect(result).toBeNull();
+      expect(feedbackRepository.deleteById).toHaveBeenCalledWith('feedback-uuid');
+      expect(feedbackRepository.saveWithRevision).not.toHaveBeenCalled();
+    },
+  );
+
+  it('is idempotent and returns null when clearing non-existent feedback without score', async () => {
+    feedbackRepository.findStudentProblemFeedback.mockResolvedValue(null);
+
+    const result = await useCase.execute({
+      roomId: 'room-1',
+      problemId: 'problem-1',
+      studentId: 'student-1',
+      tutorId: 'tutor-1',
+      score: null,
+      text: '   ',
+    });
+
+    expect(result).toBeNull();
+    expect(feedbackRepository.deleteById).not.toHaveBeenCalled();
+    expect(feedbackRepository.saveWithRevision).not.toHaveBeenCalled();
+  });
+
+  it('clears comment text while preserving existing session score when saving empty text with grade', async () => {
+    const existing = Feedback.create({
+      authorId: 'tutor-1',
+      problemId: 'problem-1',
+      sessionId: 'session-1',
+      recipientId: 'student-1',
+      scope: FeedbackScope.STUDENT,
+      score: 8.5,
+      text: 'Comentário anterior.',
+    });
+    existing.id = 'feedback-session-uuid';
+    feedbackRepository.findStudentProblemFeedback.mockResolvedValue(existing);
+
+    const result = await useCase.execute({
+      roomId: 'room-1',
+      problemId: 'problem-1',
+      studentId: 'student-1',
+      sessionId: 'session-1',
+      tutorId: 'tutor-2',
+      score: 8.5,
+      text: '   ',
+    });
+
+    expect(result?.score).toBe(8.5);
+    expect(result?.text).toBe('');
+    expect(feedbackRepository.deleteById).not.toHaveBeenCalled();
+    expect(feedbackRepository.saveWithRevision).toHaveBeenCalledWith(existing, expect.any(Object));
+  });
+
+  it('preserves existing session override grade when empty text is sent with null score', async () => {
+    const existing = Feedback.create({
+      authorId: 'tutor-1',
+      problemId: 'problem-1',
+      sessionId: 'session-1',
+      recipientId: 'student-1',
+      scope: FeedbackScope.STUDENT,
+      score: 9.2,
+      text: 'Comentário anterior.',
+    });
+    existing.id = 'feedback-session-uuid';
+    feedbackRepository.findStudentProblemFeedback.mockResolvedValue(existing);
+
+    const result = await useCase.execute({
+      roomId: 'room-1',
+      problemId: 'problem-1',
+      studentId: 'student-1',
+      sessionId: 'session-1',
+      tutorId: 'tutor-2',
+      score: null,
+      text: '',
+    });
+
+    expect(result?.score).toBe(9.2);
+    expect(result?.text).toBe('');
+    expect(feedbackRepository.deleteById).not.toHaveBeenCalled();
+  });
+
+  it('allows creating a student score record with empty comment text', async () => {
+    feedbackRepository.findStudentProblemFeedback.mockResolvedValue(null);
+
+    const result = await useCase.execute({
+      roomId: 'room-1',
+      problemId: 'problem-1',
+      studentId: 'student-1',
+      sessionId: 'session-1',
+      tutorId: 'tutor-1',
+      score: 8.0,
+      text: '',
+    });
+
+    expect(result?.score).toBe(8.0);
+    expect(result?.text).toBe('');
+    expect(feedbackRepository.saveWithRevision).toHaveBeenCalledWith(
+      expect.objectContaining({ score: 8.0, text: '' }),
       null,
     );
   });

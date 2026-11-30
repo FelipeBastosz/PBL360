@@ -4,6 +4,7 @@ import type {
   AttendanceRecordPayload,
   CreateSessionPayload,
   MemberSession,
+  ProblemTableReport,
   RoomSession,
   SessionAttachment,
   SessionAttachmentCategory,
@@ -76,6 +77,11 @@ export const sessionService = {
 
   listAttachments: (sessionId: string) =>
     api.get<SessionAttachment[]>(`${BASE}/${sessionId}/anexos`).then((r) => r.data),
+
+  listProblemTableReports: (roomId: string, problemId: string) =>
+    api
+      .get<ProblemTableReport[]>(`/salas/${roomId}/problemas/${problemId}/relatorios-mesa`)
+      .then((r) => r.data),
 
   uploadAttachment: (
     sessionId: string,
@@ -164,6 +170,6 @@ export const sessionService = {
 
   saveGeneralEvaluation: (sessionId: string, payload: SaveSessionGeneralEvaluationPayload) =>
     api
-      .put<SessionGeneralEvaluation>(`${BASE}/${sessionId}/avaliacao-geral`, payload)
-      .then((r) => r.data),
+      .put<SessionGeneralEvaluation | null>(`${BASE}/${sessionId}/avaliacao-geral`, payload)
+      .then((r) => r.data ?? null),
 };
