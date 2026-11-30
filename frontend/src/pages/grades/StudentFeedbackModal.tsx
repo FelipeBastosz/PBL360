@@ -12,7 +12,7 @@ export type StudentFeedbackModalProps = {
   hideNames: boolean;
   roomId: string;
   problemId: string;
-  onSaved: (feedback: StudentProblemFeedbackResponse) => void;
+  onSaved: (feedback: StudentProblemFeedbackResponse | null) => void;
   evaluation?: EvaluationContext | null;
   sessionName?: string;
   currentGrade?: number | string | null;

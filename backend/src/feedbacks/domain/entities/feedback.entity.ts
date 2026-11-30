@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 import { FeedbackScope } from '../enums/feedback-scope.enum';
 import { FeedbackRevision } from './feedback-revision.entity';
 
@@ -13,6 +13,22 @@ export interface CreateFeedbackProps {
 }
 
 @Entity('feedback')
+@Index('UQ_feedback_problem_general', ['problemId'], {
+  unique: true,
+  where: `"escopo" = 'PROBLEMA'`,
+})
+@Index('UQ_feedback_session_student', ['sessionId', 'recipientId'], {
+  unique: true,
+  where: `"escopo" = 'SESSAO'`,
+})
+@Index('UQ_feedback_student_problem_null_session', ['problemId', 'recipientId'], {
+  unique: true,
+  where: `"escopo" = 'ALUNO' AND "sessao_id" IS NULL`,
+})
+@Index('UQ_feedback_student_problem_session', ['problemId', 'recipientId', 'sessionId'], {
+  unique: true,
+  where: `"escopo" = 'ALUNO' AND "sessao_id" IS NOT NULL`,
+})
 export class Feedback {
   @PrimaryGeneratedColumn('uuid')
   id: string;
