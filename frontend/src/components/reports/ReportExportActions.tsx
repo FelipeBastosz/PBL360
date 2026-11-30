@@ -1,35 +1,40 @@
 import { Button } from '@/components/ui/Button';
+import { cn } from '@/utils/cn';
 
-type ProblemGradesActionsProps = {
+export type ReportExportFormat = 'PDF' | 'XLSX';
+
+type ReportExportActionsProps = {
+  onExport?: (format: ReportExportFormat) => void;
   isExportingPDF?: boolean;
   isExportingExcel?: boolean;
-  onExport?: (formato: 'PDF' | 'XLSX') => void;
+  className?: string;
 };
 
-export function ProblemGradesActions({
+export function ReportExportActions({
+  onExport,
   isExportingPDF = false,
   isExportingExcel = false,
-  onExport,
-}: ProblemGradesActionsProps) {
+  className,
+}: ReportExportActionsProps) {
   const isAnyExporting = isExportingPDF || isExportingExcel;
 
   return (
-    <div className="flex flex-col gap-2.5 pt-1">
+    <div className={cn('flex flex-col gap-3 sm:grid sm:grid-cols-2 sm:gap-4', className)}>
       <Button
         type="button"
+        variant="primary"
         isLoading={isExportingPDF}
         disabled={isAnyExporting}
         onClick={() => onExport?.('PDF')}
-        className="h-12 w-full rounded-2xl bg-brand-primary font-semibold text-brand-on-primary shadow-md transition hover:bg-brand-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
       >
         Exportar em PDF
       </Button>
       <Button
         type="button"
+        variant="primary"
         isLoading={isExportingExcel}
         disabled={isAnyExporting}
         onClick={() => onExport?.('XLSX')}
-        className="h-12 w-full rounded-2xl bg-brand-primary font-semibold text-brand-on-primary shadow-md transition hover:bg-brand-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
       >
         Exportar em Excel
       </Button>

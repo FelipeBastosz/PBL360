@@ -42,7 +42,7 @@ function isSameVersionDuplicateAccountConflict(
 
 function LoginLink() {
   return (
-    <p className="mt-6 text-center text-base font-semibold text-brand-300 animate-fade-up [animation-delay:420ms]">
+    <p className="mt-6 text-center text-base font-semibold text-muted animate-fade-up [animation-delay:420ms]">
       Já tem conta?{' '}
       <Link
         to={ROUTES.login}
@@ -112,6 +112,7 @@ export default function RegisterPage() {
       subtitle={`Cadastro de ${profileLabel(form.values.tipo).toLowerCase()}`}
       backTo={ROUTES.profileSelection}
       backLabel="Voltar para a escolha de perfil"
+      size="wide"
     >
       <RegisterForm
         values={form.values}
