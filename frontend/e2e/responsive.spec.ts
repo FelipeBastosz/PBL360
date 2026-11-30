@@ -1,5 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockAcceptedTerms } from './helpers/terms';
+import {
+  apiRequest,
+  applySession,
+  signInViaApi,
+  skipIfBackendUnavailable,
+  type AuthSession,
+} from './helpers/api';
 
 const VIEWPORTS = [
   { width: 360, height: 640 },
@@ -11,7 +17,6 @@ const VIEWPORTS = [
 ];
 
 const AUTH_ROUTES = ['/entrar', '/cadastro', '/recuperar-senha'];
-const AUTHENTICATED_FORM_ROUTES = ['/turmas/nova', '/turmas/room-1/editar'];
 
 async function expectNoHorizontalScroll(page: Page) {
   const overflow = await page.evaluate(
@@ -20,70 +25,16 @@ async function expectNoHorizontalScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
-async function mockTutorSession(page: Page) {
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'pbl360.session',
-      JSON.stringify({
-        token: 'mock-auth-token',
-        expiraEm: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-        usuario: {
-          id: 'user-tutor-1',
-          nome: 'Carlos Silva',
-          email: 'carlos@faculdade.edu.br',
-          tipo: 'PROFESSOR',
-          ativo: true,
-        },
-      }),
-    );
-  });
-  await mockAcceptedTerms(page);
-  await page.route('**/api/salas', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-  );
-  await page.route('**/api/salas/room-1', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        id: 'room-1',
-        nome: 'MI - Engenharia de Software - TP01',
-        codigoDisciplina: 'EXA863',
-        codigoSala: 'aB7kP2x9',
-        semestre: '2026.1',
-        ativo: true,
-        criadoEm: '2026-01-01T00:00:00.000Z',
-        professorResponsavelId: 'user-tutor-1',
-      }),
-    }),
-  );
-  await page.route('**/api/disciplinas', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify([{ id: 'disc-1', codigo: 'EXA863', nome: 'MI Programação' }]),
-    }),
-  );
-  await page.route('**/api/usuarios/meu-aceite-termo', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        aceito: true,
-        versaoAceita: '1.2',
-        aceitoEm: '2026-01-01T10:00:00.000Z',
-        versaoVigente: '1.2',
-      }),
-    }),
-  );
-  await page.route('**/api/usuarios/minhas-preferencias', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ tema: 'CLARO', cor: '#000077' }),
-    }),
-  );
-}
+let teacherSession: AuthSession;
+let editableRoomId: string;
+
+test.beforeAll(async () => {
+  await skipIfBackendUnavailable();
+  teacherSession = await signInViaApi('carlos@uefs.br');
+  const rooms = await apiRequest<Array<{ id: string }>>(teacherSession.token, '/salas');
+  expect(rooms.length).toBeGreaterThan(0);
+  editableRoomId = rooms[0].id;
+});
 
 for (const viewport of VIEWPORTS) {
   test.describe(`Responsive layout at ${viewport.width}x${viewport.height}`, () => {
@@ -97,17 +48,22 @@ for (const viewport of VIEWPORTS) {
       });
     }
 
-    for (const route of AUTHENTICATED_FORM_ROUTES) {
-      test(`should not scroll horizontally on ${route}`, async ({ page }) => {
-        await mockTutorSession(page);
-        await page.goto(route);
-        await expect(page.locator('form')).toBeVisible();
-        await expectNoHorizontalScroll(page);
-      });
-    }
+    test('should not scroll horizontally on /turmas/nova', async ({ page }) => {
+      await applySession(page, teacherSession);
+      await page.goto('/turmas/nova');
+      await expect(page.locator('form')).toBeVisible();
+      await expectNoHorizontalScroll(page);
+    });
+
+    test('should not scroll horizontally on /turmas/:id/editar', async ({ page }) => {
+      await applySession(page, teacherSession);
+      await page.goto(`/turmas/${editableRoomId}/editar`);
+      await expect(page.locator('form')).toBeVisible();
+      await expectNoHorizontalScroll(page);
+    });
 
     test('should keep the account menu within the viewport on /turmas', async ({ page }) => {
-      await mockTutorSession(page);
+      await applySession(page, teacherSession);
       await page.goto('/turmas');
       await page.getByRole('button', { name: 'Abrir menu da conta' }).click();
 
@@ -118,8 +74,9 @@ for (const viewport of VIEWPORTS) {
     });
 
     test('should align the FAB with the header avatar on /turmas', async ({ page }) => {
-      await mockTutorSession(page);
+      await applySession(page, teacherSession);
       await page.goto('/turmas');
+      await expect(page.getByRole('button', { name: 'Ações de turma' })).toBeVisible();
 
       const avatar = await page.getByRole('button', { name: 'Abrir menu da conta' }).boundingBox();
       const fab = await page.getByRole('button', { name: 'Ações de turma' }).boundingBox();
