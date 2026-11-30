@@ -15,6 +15,7 @@ import { SessionFormModal } from './components/SessionFormModal';
 import { SessionCard } from './components/SessionCard';
 import { ProblemSessionsHeader } from './components/ProblemSessionsHeader';
 import { ProblemAttachmentsSection } from './components/ProblemAttachmentsSection';
+import { ProblemDeliverySection } from './components/ProblemDeliverySection';
 import { ProblemGeneralFeedbackModal } from './components/ProblemGeneralFeedbackModal';
 import { useProblemGeneralFeedback } from './hooks/useProblemGeneralFeedback';
 import { useProblemSessions } from './hooks/useProblemSessions';
@@ -90,6 +91,7 @@ function ProblemSessionsMain({
         onOpenGeneralFeedback={onOpenGeneralFeedback}
       />
       <ProblemAttachmentsSection roomId={roomId} problemId={problemId} />
+      <ProblemDeliverySection roomId={roomId} problemId={problemId} isProfessor={isProfessor} />
       <SessionsSearch query={query} setQuery={setQuery} />
       {isLoading ? (
         <div className="mt-10 flex justify-center">

@@ -269,4 +269,47 @@ describe('problemService', () => {
       url: '/salas/room-1/problemas/problem-1/anexos/att-1',
     });
   });
+
+  it('lists the deliveries of a problem', async () => {
+    const deliveries = {
+      minhaEntregaId: 'delivery-1',
+      entregas: [
+        {
+          id: 'delivery-1',
+          url: 'https://drive.google.com/drive/folders/abc',
+          enviadoPor: { id: 'student-1', nome: 'Ana Souza' },
+          enviadoEm: '2026-11-20T10:00:00.000Z',
+        },
+      ],
+    };
+    const adapter = respondWith(deliveries);
+
+    await expect(problemService.listDeliveries('room-1', 'problem-1')).resolves.toEqual(deliveries);
+
+    expect(adapter.mock.calls[0]![0]).toMatchObject({
+      method: 'get',
+      url: '/salas/room-1/problemas/problem-1/entregas',
+    });
+  });
+
+  it('registers the student delivery sending only the link', async () => {
+    const saved = {
+      id: 'delivery-2',
+      url: 'https://github.com/uefs/entrega',
+      enviadoPor: { id: 'student-1', nome: 'Ana Souza' },
+      enviadoEm: '2026-11-21T10:00:00.000Z',
+    };
+    const adapter = respondWith(saved, 201);
+
+    await expect(
+      problemService.registerDelivery('room-1', 'problem-1', 'https://github.com/uefs/entrega'),
+    ).resolves.toEqual(saved);
+
+    const request = adapter.mock.calls[0]![0];
+    expect(request).toMatchObject({
+      method: 'post',
+      url: '/salas/room-1/problemas/problem-1/entregas',
+    });
+    expect(JSON.parse(request.data as string)).toEqual({ url: 'https://github.com/uefs/entrega' });
+  });
 });

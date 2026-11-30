@@ -15,10 +15,15 @@ import type { Session } from '@/types/session';
 import ProblemSessionsPage from './ProblemSessionsPage';
 
 vi.mock('@/services/room.service', () => ({
-  roomService: { getById: vi.fn(), listMyRooms: vi.fn() },
+  roomService: { getById: vi.fn(), listMyRooms: vi.fn(), listStudents: vi.fn() },
 }));
 vi.mock('@/services/problem.service', () => ({
-  problemService: { getById: vi.fn(), list: vi.fn(), listAttachments: vi.fn() },
+  problemService: {
+    getById: vi.fn(),
+    list: vi.fn(),
+    listAttachments: vi.fn(),
+    listDeliveries: vi.fn(),
+  },
 }));
 vi.mock('@/services/session.service', () => ({
   sessionService: { list: vi.fn(), listForRoom: vi.fn() },
@@ -130,6 +135,11 @@ describe('ProblemSessionsPage', () => {
     vi.mocked(roomService.getById).mockResolvedValue(mockRoom);
     vi.mocked(problemService.getById).mockResolvedValue(mockProblem);
     vi.mocked(problemService.listAttachments).mockResolvedValue([]);
+    vi.mocked(problemService.listDeliveries).mockResolvedValue({
+      minhaEntregaId: null,
+      entregas: [],
+    });
+    vi.mocked(roomService.listStudents).mockResolvedValue([]);
     vi.mocked(sessionService.list).mockResolvedValue([]);
     vi.mocked(feedbackService.getProblemFeedbacks).mockResolvedValue({
       geral: null,
@@ -178,6 +188,19 @@ describe('ProblemSessionsPage', () => {
       await userEvent.click(fab);
       expect(screen.getByRole('button', { name: 'Criar nova sessão' })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Editar uma sessão' })).toBeInTheDocument();
+    });
+
+    it('shows the delivery area after the problem files with the class delivery count', async () => {
+      renderPage(mockTeacher);
+
+      const attachments = await screen.findByRole('button', { name: /arquivos do problema/i });
+      const deliveries = await screen.findByRole('button', {
+        name: /entrega do problema.*0\/0 entregues/i,
+      });
+      expect(
+        attachments.compareDocumentPosition(deliveries) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(roomService.listStudents).toHaveBeenCalledWith('room-1');
     });
 
     it('renders session cards when sessions exist', async () => {
@@ -496,6 +519,16 @@ describe('ProblemSessionsPage', () => {
       expect(
         screen.getByText('Nenhuma sessão disponível neste problema no momento.'),
       ).toBeInTheDocument();
+    });
+
+    it('shows the student own delivery as pending', async () => {
+      renderPage(mockStudent);
+
+      expect(
+        await screen.findByRole('button', { name: /entrega do problema.*pendente/i }),
+      ).toBeInTheDocument();
+      expect(problemService.listDeliveries).toHaveBeenCalledWith('room-1', 'prob-1');
+      expect(roomService.listStudents).not.toHaveBeenCalled();
     });
 
     it('navigates directly to ProblemFeedbacksPage when clicking Notas e Feedbacks', async () => {
