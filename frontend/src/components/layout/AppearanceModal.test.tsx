@@ -87,7 +87,7 @@ describe('AppearanceModal', () => {
       toJSON: () => ({}),
     });
 
-    fireEvent.pointerDown(spectrum, { clientX: 100, clientY: 0, pointerId: 1 });
+    fireEvent.pointerDown(spectrum, { clientX: 100, clientY: 0, pointerId: 1, isPrimary: true });
     expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).not.toBe(
       '#166534',
     );

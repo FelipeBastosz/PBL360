@@ -41,6 +41,7 @@ export function usePointerDrag<T>({
 
   return {
     onPointerDown(event: PointerEvent<HTMLDivElement>) {
+      if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
       onDragStart?.();
       draggingRef.current = true;
       event.currentTarget.setPointerCapture?.(event.pointerId);

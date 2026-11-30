@@ -39,7 +39,7 @@ export function ProfilePhotoAvatar({ profile, isBusy, onPickPhoto }: ProfilePhot
         disabled={isBusy}
         title={profile.possuiFoto ? 'Alterar foto de perfil' : 'Adicionar foto de perfil'}
         aria-label={profile.possuiFoto ? 'Trocar foto de perfil' : 'Adicionar foto de perfil'}
-        className="absolute right-0 bottom-0 flex size-9 items-center justify-center rounded-full border border-brand-primary-border bg-brand-primary text-brand-on-primary ring-4 ring-white transition-transform duration-200 hover:scale-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-brand-accent disabled:cursor-not-allowed"
+        className="absolute right-0 bottom-0 flex size-9 items-center justify-center rounded-full border border-brand-primary-border bg-brand-primary text-brand-on-primary ring-4 ring-surface transition-transform duration-200 hover:scale-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-brand-accent disabled:cursor-not-allowed"
       >
         <CameraIcon className="size-5" strokeWidth={1.8} aria-hidden />
       </button>

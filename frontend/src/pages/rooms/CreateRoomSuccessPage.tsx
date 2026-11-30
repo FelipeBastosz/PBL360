@@ -53,7 +53,7 @@ export default function CreateRoomSuccessPage() {
     <FlowShell
       title="Turma criada"
       backTo={ROUTES.rooms}
-      trailing={<UserMenuButton user={user} className="ring-2 ring-white/20" />}
+      trailing={<UserMenuButton user={user} className="ring-2 ring-brand-on-primary/20" />}
     >
       <SuccessState
         title="Turma criada com sucesso!"

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ColorPicker } from './ColorPicker';
@@ -44,16 +44,62 @@ describe('ColorPicker pointer drag and cancel behavior', () => {
     const spectrum = screen.getByRole('slider', { name: 'Saturação e brilho' });
     mockElementRect(spectrum, 100, 100);
 
-    fireEvent.pointerDown(spectrum, { clientX: 50, clientY: 50, pointerId: 1 });
-    fireEvent.pointerMove(spectrum, { clientX: 100, clientY: 0, pointerId: 1 });
+    fireEvent.pointerDown(spectrum, { clientX: 50, clientY: 50, pointerId: 1, isPrimary: true });
+    fireEvent.pointerMove(spectrum, { clientX: 100, clientY: 0, pointerId: 1, isPrimary: true });
 
     expect(onPreview).toHaveBeenCalledTimes(2);
     expect(onCommit).not.toHaveBeenCalled();
 
-    fireEvent.pointerUp(spectrum, { clientX: 100, clientY: 0, pointerId: 1 });
+    fireEvent.pointerUp(spectrum, { clientX: 100, clientY: 0, pointerId: 1, isPrimary: true });
 
     expect(onCommit).toHaveBeenCalledOnce();
     expect(onCommit).toHaveBeenCalledWith('#0000FF');
+    expect(onCancelPreview).not.toHaveBeenCalled();
+  });
+
+  it('ignores right-click mouse events and non-primary pointers on pointerDown', () => {
+    const onPreview = vi.fn();
+    const onCommit = vi.fn();
+    const onCancelPreview = vi.fn();
+
+    render(
+      <ColorPicker
+        selectedHex="#000077"
+        onPreview={onPreview}
+        onCommit={onCommit}
+        onCancelPreview={onCancelPreview}
+      />,
+    );
+
+    const spectrum = screen.getByRole('slider', { name: 'Saturação e brilho' });
+    mockElementRect(spectrum, 100, 100);
+
+    // Secondary mouse button (right-click)
+    fireEvent.pointerDown(spectrum, {
+      clientX: 100,
+      clientY: 0,
+      pointerId: 1,
+      isPrimary: true,
+      pointerType: 'mouse',
+      button: 2,
+    });
+    fireEvent.pointerMove(spectrum, { clientX: 50, clientY: 50, pointerId: 1, isPrimary: true });
+    fireEvent.pointerUp(spectrum, { clientX: 50, clientY: 50, pointerId: 1, isPrimary: true });
+
+    // Non-primary pointer (e.g. second touch finger)
+    fireEvent.pointerDown(spectrum, {
+      clientX: 100,
+      clientY: 0,
+      pointerId: 2,
+      isPrimary: false,
+      pointerType: 'touch',
+      button: 0,
+    });
+    fireEvent.pointerMove(spectrum, { clientX: 50, clientY: 50, pointerId: 2, isPrimary: false });
+    fireEvent.pointerUp(spectrum, { clientX: 50, clientY: 50, pointerId: 2, isPrimary: false });
+
+    expect(onPreview).not.toHaveBeenCalled();
+    expect(onCommit).not.toHaveBeenCalled();
     expect(onCancelPreview).not.toHaveBeenCalled();
   });
 
@@ -74,7 +120,7 @@ describe('ColorPicker pointer drag and cancel behavior', () => {
     const spectrum = screen.getByRole('slider', { name: 'Saturação e brilho' });
     mockElementRect(spectrum, 100, 100);
 
-    fireEvent.pointerDown(spectrum, { clientX: 100, clientY: 0, pointerId: 1 });
+    fireEvent.pointerDown(spectrum, { clientX: 100, clientY: 0, pointerId: 1, isPrimary: true });
     expect(onPreview).toHaveBeenCalledWith('#0000FF');
 
     fireEvent.pointerCancel(spectrum, { pointerId: 1 });
@@ -187,10 +233,10 @@ describe('ColorPicker state synchronization, hue preservation, and HueSlider edg
     const hueSlider = screen.getByRole('slider', { name: 'Matiz' });
     mockElementRect(hueSlider, 200, 14);
 
-    fireEvent.pointerDown(hueSlider, { clientX: 200, clientY: 7, pointerId: 1 });
+    fireEvent.pointerDown(hueSlider, { clientX: 200, clientY: 7, pointerId: 1, isPrimary: true });
     expect(hueSlider).toHaveAttribute('aria-valuenow', '360');
 
-    fireEvent.pointerUp(hueSlider, { clientX: 200, clientY: 7, pointerId: 1 });
+    fireEvent.pointerUp(hueSlider, { clientX: 200, clientY: 7, pointerId: 1, isPrimary: true });
     expect(onCommit).toHaveBeenCalledWith('#FF0000');
 
     rerender(
@@ -229,7 +275,9 @@ describe('ColorPicker keyboard debouncing', () => {
     expect(onPreview).toHaveBeenCalledTimes(3);
     expect(onCommit).not.toHaveBeenCalled();
 
-    vi.advanceTimersByTime(160);
+    act(() => {
+      vi.advanceTimersByTime(160);
+    });
     expect(onCommit).toHaveBeenCalledOnce();
 
     const spectrum = screen.getByRole('slider', { name: 'Saturação e brilho' });

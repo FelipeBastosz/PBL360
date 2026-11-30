@@ -31,7 +31,7 @@ export function TutorVotingPanel({
         </span>
         <div className="h-2 overflow-hidden rounded-full bg-brand-soft">
           <div
-            className="h-full rounded-full bg-brand-primary transition-[width] duration-300 ease-out"
+            className="h-full rounded-full bg-brand-accent transition-[width] duration-300 ease-out"
             style={{ width: `${percent}%` }}
           />
         </div>
@@ -98,7 +98,7 @@ export function TutorRevealPanel({
             <span className="w-[34px] text-right text-sm font-semibold text-ink">{item.label}</span>
             <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-brand-soft">
               <div
-                className="h-full rounded-full bg-brand-primary"
+                className="h-full rounded-full bg-brand-accent"
                 style={{ width: `${item.percent}%` }}
               />
             </div>

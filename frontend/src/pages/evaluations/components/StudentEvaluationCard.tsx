@@ -100,7 +100,10 @@ function ActionButton({
 
   if (disabled) {
     return (
-      <DisabledActionButton label="Avaliar" className="bg-brand-primary/40 text-brand-on-primary" />
+      <DisabledActionButton
+        label="Avaliar"
+        className="border border-brand-primary-border bg-brand-primary/40 text-brand-on-primary"
+      />
     );
   }
 

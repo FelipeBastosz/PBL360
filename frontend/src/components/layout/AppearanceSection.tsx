@@ -14,7 +14,7 @@ import type { ThemePreference } from '@/types/preferences';
 import { cn } from '@/utils/cn';
 import { getNextGridIndex } from '@/utils/gridNavigation';
 import { applyPreferencesToDom } from '@/utils/themeDom';
-import { DEFAULT_SYSTEM_COLOR } from '@/utils/themePalette';
+import { DEFAULT_SYSTEM_COLOR, normalizeHexColor } from '@/utils/themePalette';
 import { ColorPicker } from './ColorPicker';
 import { ColorSwatchGrid } from './ColorSwatchGrid';
 
@@ -172,37 +172,35 @@ function useColorPreviewSync(preferences: { tema: ThemePreference; cor: string }
     applyPreferencesToDom({ tema: preferencesRef.current.tema, cor: hex });
   }, []);
 
-  const cancelPreview = useCallback(() => {
+  const clearPreview = useCallback((restoreDom = false) => {
     if (!isPreviewingRef.current) return;
     isPreviewingRef.current = false;
-    applyPreferencesToDom(preferencesRef.current);
+    if (restoreDom) applyPreferencesToDom(preferencesRef.current);
   }, []);
 
-  const clearPreviewFlag = useCallback(() => {
-    isPreviewingRef.current = false;
-  }, []);
+  const cancelPreview = useCallback(() => clearPreview(true), [clearPreview]);
 
-  return { previewColor, cancelPreview, clearPreviewFlag };
+  return { previewColor, cancelPreview, clearPreview };
 }
 
 export function AppearanceSection({ showHeader = true }: { showHeader?: boolean }) {
   const { preferences, isSaving, errorMessage, setTheme, setColor, resetColor } =
     useUserPreferences();
-  const { previewColor, cancelPreview, clearPreviewFlag } = useColorPreviewSync(preferences);
+  const { previewColor, cancelPreview, clearPreview } = useColorPreviewSync(preferences);
   const isDefaultColor = preferences.cor === DEFAULT_SYSTEM_COLOR;
 
   const handleSelectTheme = (next: ThemePreference) => {
-    clearPreviewFlag();
+    clearPreview(next === preferences.tema);
     void setTheme(next);
   };
 
   const handleCommitColor = (hex: string) => {
-    clearPreviewFlag();
+    clearPreview(normalizeHexColor(hex) === preferences.cor);
     void setColor(hex);
   };
 
   const handleResetColor = () => {
-    clearPreviewFlag();
+    clearPreview(isDefaultColor);
     void resetColor();
   };
 

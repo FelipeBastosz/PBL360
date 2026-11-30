@@ -21,7 +21,7 @@ function RadioOption({ selected, label, onSelect }: RadioOptionProps) {
       )}
     >
       <span className="flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-brand-accent">
-        <span className={cn('size-2.5 rounded-full bg-brand-primary', !selected && 'opacity-0')} />
+        <span className={cn('size-2.5 rounded-full bg-brand-accent', !selected && 'opacity-0')} />
       </span>
       <span className="text-sm font-medium text-ink">{label}</span>
     </button>
@@ -80,7 +80,7 @@ export function ExportToggleRow({ id, label, checked, onToggle, disabled }: Togg
         onClick={onToggle}
         className={cn(
           'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:outline-2 focus-visible:outline-brand-accent disabled:cursor-not-allowed disabled:opacity-40',
-          checked ? 'bg-brand-primary' : 'bg-border',
+          checked ? 'bg-brand-accent' : 'bg-border',
         )}
       >
         <span

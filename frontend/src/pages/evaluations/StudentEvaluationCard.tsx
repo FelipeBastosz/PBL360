@@ -63,7 +63,7 @@ function EvaluationActionButton({
       <button
         type="button"
         disabled
-        className="w-24 shrink-0 cursor-not-allowed rounded-[10px] bg-brand-primary/40 py-2 text-center text-sm font-semibold text-brand-on-primary"
+        className="w-24 shrink-0 cursor-not-allowed rounded-[10px] border border-brand-primary-border bg-brand-primary/40 py-2 text-center text-sm font-semibold text-brand-on-primary"
       >
         Avaliar
       </button>

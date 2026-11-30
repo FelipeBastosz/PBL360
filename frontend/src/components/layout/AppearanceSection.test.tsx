@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -110,13 +110,17 @@ describe('AppearanceSection', () => {
     const { value } = renderSection({ preferences: { tema: 'CLARO', cor: '#9751F2' } });
 
     const hueSlider = screen.getByRole('slider', { name: 'Matiz' });
-    hueSlider.focus();
+    act(() => {
+      hueSlider.focus();
+    });
     await user.keyboard('{ArrowRight}');
-
-    const spectrum = screen.getByRole('slider', { name: 'Saturação e brilho' });
-    spectrum.focus();
+    await user.tab();
     expect(value.setColor).toHaveBeenCalledTimes(1);
 
+    const spectrum = screen.getByRole('slider', { name: 'Saturação e brilho' });
+    act(() => {
+      spectrum.focus();
+    });
     await user.keyboard('{ArrowLeft}');
     await user.tab();
     expect(value.setColor).toHaveBeenCalledTimes(2);
@@ -164,7 +168,7 @@ describe('AppearanceSection', () => {
       toJSON: () => ({}),
     });
 
-    fireEvent.pointerDown(spectrum, { clientX: 0, clientY: 0, pointerId: 1 });
+    fireEvent.pointerDown(spectrum, { clientX: 0, clientY: 0, pointerId: 1, isPrimary: true });
     expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).toBe(
       '#FFFFFF',
     );
@@ -174,10 +178,57 @@ describe('AppearanceSection', () => {
       '#0F766E',
     );
 
-    fireEvent.pointerDown(spectrum, { clientX: 0, clientY: 100, pointerId: 2 });
+    fireEvent.pointerDown(spectrum, { clientX: 0, clientY: 100, pointerId: 2, isPrimary: true });
     expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).toBe(
       '#000000',
     );
+
+    unmount();
+    expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).toBe(
+      '#0F766E',
+    );
+  });
+
+  it('restores confirmed DOM tokens when selecting already-confirmed color or theme during active preview', async () => {
+    const user = userEvent.setup();
+    applyPreferencesToDom({ tema: 'CLARO', cor: '#0F766E' });
+    const { unmount } = renderSection({ preferences: { tema: 'CLARO', cor: '#0F766E' } });
+
+    const spectrum = screen.getByRole('slider', { name: 'Saturação e brilho' });
+    vi.spyOn(spectrum, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 100,
+      bottom: 100,
+      width: 100,
+      height: 100,
+      toJSON: () => ({}),
+    });
+
+    // Activate DOM preview then click already-confirmed swatch
+    fireEvent.pointerDown(spectrum, { clientX: 0, clientY: 0, pointerId: 1, isPrimary: true });
+    expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).toBe(
+      '#FFFFFF',
+    );
+
+    await user.click(screen.getByRole('radio', { name: 'Verde Petróleo' }));
+    expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).toBe(
+      '#0F766E',
+    );
+
+    // Activate DOM preview again then click already-confirmed theme
+    fireEvent.pointerDown(spectrum, { clientX: 0, clientY: 100, pointerId: 2, isPrimary: true });
+    expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).toBe(
+      '#000000',
+    );
+
+    await user.click(screen.getByRole('radio', { name: 'Claro' }));
+    expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).toBe(
+      '#0F766E',
+    );
+    expect(document.documentElement.dataset.theme).toBe('light');
 
     unmount();
     expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).toBe(

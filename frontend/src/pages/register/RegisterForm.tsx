@@ -97,11 +97,11 @@ type TermsCheckboxProps = {
 
 function TermsNotice({ message }: { message?: string }) {
   return (
-    <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-2.5 text-xs text-rose-900 text-left animate-shake">
+    <Alert tone="error" className="p-2.5 text-left text-xs animate-shake">
       <span className="font-semibold">Aviso:</span>{' '}
       {message ??
         'O cadastro só pode ser realizado se você marcar que leu e concorda com os Termos de Uso e Política de Privacidade.'}
-    </div>
+    </Alert>
   );
 }
 
