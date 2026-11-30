@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext } from '@/contexts/authContext';
 import { ToastProvider } from '@/contexts/ToastProvider';
 import { ApiError } from '@/services/apiError';
+import { evaluationService } from '@/services/evaluation.service';
 import { sessionService } from '@/services/session.service';
 import { studentUser, tutorUser } from '@/testing/renderApp';
 import type { UserResponse } from '@/types/auth';
@@ -10,6 +11,11 @@ import type { SessionAttachment, SessionAttachmentCategory } from '@/types/sessi
 import { SessionAttachments } from './SessionAttachments';
 
 vi.mock('@/services/session.service');
+vi.mock('@/services/evaluation.service', () => ({
+  evaluationService: {
+    getSelfAssessment: vi.fn(),
+  },
+}));
 
 const attachment = (
   id: string,
@@ -43,8 +49,14 @@ const mine = (categoria: SessionAttachmentCategory = 'ANEXO_SESSAO') =>
 const pick = (file: File, label = 'Documento PDF') =>
   fireEvent.change(screen.getByLabelText(label), { target: { files: [file] } });
 
+const asTableSecretary = () =>
+  vi.mocked(evaluationService.getSelfAssessment).mockResolvedValue({
+    papel: 'TABLE_SECRETARY',
+  } as never);
+
 describe('SessionAttachments', () => {
   beforeEach(() => {
+    vi.mocked(evaluationService.getSelfAssessment).mockResolvedValue({ papel: null } as never);
     vi.mocked(sessionService.listAttachments).mockResolvedValue([
       attachment('a1', 'Relatório_Parcial_Fase1.pdf'),
     ]);
@@ -79,8 +91,48 @@ describe('SessionAttachments', () => {
     expect(screen.getByText('2 arquivos')).toBeInTheDocument();
   });
 
+  it('does not classify by filename when uploading a file named like a table report in Anexos da Sessão', async () => {
+    const file = new File(['%PDF-1.7'], 'Relatorio_Mesa_Final.pdf', { type: 'application/pdf' });
+    vi.mocked(sessionService.listAttachments).mockResolvedValue([]);
+    vi.mocked(sessionService.uploadAttachment).mockResolvedValue(
+      attachment('a4', 'Relatorio_Mesa_Final.pdf', 0, undefined, 'ANEXO_SESSAO'),
+    );
+    renderAttachments();
+    await screen.findByText('Nenhum documento anexado ainda.');
+
+    pick(file, 'Documento PDF');
+
+    expect(await screen.findByText('Documento anexado.')).toBeInTheDocument();
+    expect(sessionService.uploadAttachment).toHaveBeenCalledWith('s1', file, 'ANEXO_SESSAO');
+    const reportRegion = screen.getByRole('region', { name: 'Relatório de Mesa' });
+    const docsRegion = screen.getByRole('region', { name: 'Anexos da Sessão' });
+    expect(within(reportRegion).getByText('Nenhum relatório anexado ainda.')).toBeInTheDocument();
+    expect(within(reportRegion).getByText('0 relatórios')).toBeInTheDocument();
+    expect(within(docsRegion).getByText('Relatorio_Mesa_Final.pdf')).toBeInTheDocument();
+  });
+
+  it('ignores file picker cancellation without calling the API', async () => {
+    asTableSecretary();
+    renderAttachments();
+    await screen.findByRole('button', { name: /Adicionar Relatório/ });
+
+    fireEvent.change(screen.getByLabelText('Documento PDF'), { target: { files: [] } });
+    fireEvent.change(screen.getByLabelText('Relatório de Mesa PDF'), { target: { files: [] } });
+
+    expect(sessionService.uploadAttachment).not.toHaveBeenCalled();
+  });
+
+  it('shows independent empty states when listAttachments fails', async () => {
+    vi.mocked(sessionService.listAttachments).mockRejectedValue(new ApiError(500, ['Erro']));
+    renderAttachments();
+
+    expect(await screen.findByText('Nenhum relatório anexado ainda.')).toBeInTheDocument();
+    expect(screen.getByText('Nenhum documento anexado ainda.')).toBeInTheDocument();
+  });
+
   describe('Relatório de Mesa section', () => {
     it('renders Relatório de Mesa right above Anexos da Sessão and partitions items by category', async () => {
+      asTableSecretary();
       vi.mocked(sessionService.listAttachments).mockResolvedValue([
         attachment('r1', 'Ata_Mesa_1.pdf', 30, { id: 'u2', nome: 'Maria Silva' }, 'RELATORIO_MESA'),
         attachment('a1', 'Relatório_Parcial_Fase1.pdf'),
@@ -98,15 +150,44 @@ describe('SessionAttachments', () => {
       expect(screen.getByText('Ata_Mesa_1.pdf')).toBeInTheDocument();
       expect(screen.getByText('1 relatório')).toBeInTheDocument();
       expect(screen.getByText('1 arquivo')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Adicionar Relatório/ })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Adicionar Relatório/ })).not.toBeInTheDocument();
     });
 
-    it('uploads a table report with category RELATORIO_MESA', async () => {
+    it('hides upload and delete controls on table report for non-secretary students and tutors', async () => {
+      vi.mocked(sessionService.listAttachments).mockResolvedValue([
+        attachment('r1', 'Ata_Mesa_1.pdf', 30, { id: 'u2', nome: 'Maria Silva' }, 'RELATORIO_MESA'),
+      ]);
+
+      const { unmount } = renderAttachments(true, studentUser);
+      expect(await screen.findByText('Ata_Mesa_1.pdf')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Baixar Ata_Mesa_1.pdf' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Adicionar Relatório/ })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Excluir Ata_Mesa_1.pdf' }),
+      ).not.toBeInTheDocument();
+      unmount();
+
+      vi.mocked(evaluationService.getSelfAssessment).mockClear();
+      renderAttachments(true, tutorUser);
+      expect(await screen.findByText('Ata_Mesa_1.pdf')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Baixar Ata_Mesa_1.pdf' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Adicionar Relatório/ })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Excluir Ata_Mesa_1.pdf' }),
+      ).not.toBeInTheDocument();
+      expect(evaluationService.getSelfAssessment).not.toHaveBeenCalled();
+    });
+
+    it('lets table secretary upload, hides upload button while report exists, and restores it after deletion', async () => {
+      asTableSecretary();
+      vi.mocked(sessionService.listAttachments).mockResolvedValue([]);
       vi.mocked(sessionService.uploadAttachment).mockResolvedValue(
         attachment('r2', 'Relatorio_Mesa.pdf', 0, undefined, 'RELATORIO_MESA'),
       );
+      vi.mocked(sessionService.deleteAttachment).mockResolvedValue(undefined);
       renderAttachments();
-      await screen.findByText('Nenhum relatório anexado ainda.');
+
+      await screen.findByRole('button', { name: /Adicionar Relatório/ });
       const file = new File(['%PDF-1.7'], 'Relatorio_Mesa.pdf', { type: 'application/pdf' });
 
       pick(file, 'Relatório de Mesa PDF');
@@ -115,31 +196,55 @@ describe('SessionAttachments', () => {
       expect(sessionService.uploadAttachment).toHaveBeenCalledWith('s1', file, 'RELATORIO_MESA');
       expect(screen.getByText('Relatorio_Mesa.pdf')).toBeInTheDocument();
       expect(screen.getByText('1 relatório')).toBeInTheDocument();
-    });
+      expect(screen.queryByRole('button', { name: /Adicionar Relatório/ })).not.toBeInTheDocument();
 
-    it('deletes a table report with report-specific confirmation and toast', async () => {
-      vi.mocked(sessionService.listAttachments).mockResolvedValue([mine('RELATORIO_MESA')]);
-      vi.mocked(sessionService.deleteAttachment).mockResolvedValue(undefined);
-      renderAttachments();
+      fireEvent.click(screen.getByRole('button', { name: 'Excluir Relatorio_Mesa.pdf' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+      expect(screen.getByText('Relatorio_Mesa.pdf')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Adicionar Relatório/ })).not.toBeInTheDocument();
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Excluir Meu_Resumo.pdf' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Excluir Relatorio_Mesa.pdf' }));
       expect(screen.getByText('Excluir este relatório?')).toBeInTheDocument();
-
       fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
 
       expect(await screen.findByText('Relatório excluído.')).toBeInTheDocument();
-      expect(sessionService.deleteAttachment).toHaveBeenCalledWith('s1', 'a3');
+      expect(sessionService.deleteAttachment).toHaveBeenCalledWith('s1', 'r2');
+      expect(screen.getByText('Nenhum relatório anexado ainda.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Adicionar Relatório/ })).toBeInTheDocument();
+    });
+
+    it('shows API error toast when uploading a table report fails', async () => {
+      asTableSecretary();
+      vi.mocked(sessionService.listAttachments).mockResolvedValue([]);
+      vi.mocked(sessionService.uploadAttachment).mockRejectedValue(
+        new ApiError(409, ['Esta sessão já possui um relatório de mesa.']),
+      );
+      renderAttachments();
+      await screen.findByRole('button', { name: /Adicionar Relatório/ });
+      const file = new File(['%PDF-1.7'], 'Relatorio_Mesa.pdf', { type: 'application/pdf' });
+
+      pick(file, 'Relatório de Mesa PDF');
+
+      expect(
+        await screen.findByText('Esta sessão já possui um relatório de mesa.'),
+      ).toBeInTheDocument();
       expect(screen.getByText('Nenhum relatório anexado ainda.')).toBeInTheDocument();
     });
   });
 
   it('refuses a file that is not a PDF without calling the API', async () => {
+    asTableSecretary();
     renderAttachments();
-    await screen.findByText('Relatório_Parcial_Fase1.pdf');
+    await screen.findByRole('button', { name: /Adicionar Relatório/ });
 
     pick(new File(['docx'], 'trabalho.docx', { type: 'application/vnd.openxmlformats' }));
-
     expect(await screen.findByText('Envie um arquivo PDF.')).toBeInTheDocument();
+
+    pick(
+      new File(['docx'], 'ata.docx', { type: 'application/vnd.openxmlformats' }),
+      'Relatório de Mesa PDF',
+    );
+    await waitFor(() => expect(screen.getAllByText('Envie um arquivo PDF.')).toHaveLength(2));
     expect(sessionService.uploadAttachment).not.toHaveBeenCalled();
   });
 
@@ -155,8 +260,14 @@ describe('SessionAttachments', () => {
     expect(sessionService.uploadAttachment).not.toHaveBeenCalled();
   });
 
-  it('downloads an attachment with its file name', async () => {
-    vi.mocked(sessionService.downloadAttachment).mockResolvedValue(new Blob(['%PDF']));
+  it('downloads an attachment with its file name and marks button busy while downloading', async () => {
+    let resolveDownload!: (blob: Blob) => void;
+    vi.mocked(sessionService.downloadAttachment).mockImplementation(
+      () =>
+        new Promise<Blob>((resolve) => {
+          resolveDownload = resolve;
+        }),
+    );
     URL.createObjectURL = vi.fn(() => 'blob:anexo');
     URL.revokeObjectURL = vi.fn();
     const click = vi
@@ -164,14 +275,36 @@ describe('SessionAttachments', () => {
       .mockImplementation(() => undefined);
     renderAttachments(false);
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Baixar Relatório_Parcial_Fase1.pdf' }),
-    );
+    const downloadButton = await screen.findByRole('button', {
+      name: 'Baixar Relatório_Parcial_Fase1.pdf',
+    });
+    fireEvent.click(downloadButton);
+
+    await waitFor(() => expect(downloadButton).toBeDisabled());
+    expect(downloadButton).toHaveAttribute('aria-busy', 'true');
+
+    resolveDownload(new Blob(['%PDF']));
 
     await waitFor(() => expect(click).toHaveBeenCalled());
+    await waitFor(() => expect(downloadButton).toBeEnabled());
     expect(sessionService.downloadAttachment).toHaveBeenCalledWith('s1', 'a1');
     expect(screen.queryByRole('button', { name: /Adicionar Documento/ })).not.toBeInTheDocument();
     click.mockRestore();
+  });
+
+  it('shows category-specific error toast when download fails', async () => {
+    vi.mocked(sessionService.listAttachments).mockResolvedValue([
+      attachment('r1', 'Ata_Mesa.pdf', 30, undefined, 'RELATORIO_MESA'),
+      attachment('a1', 'Doc_Sessao.pdf', 20, undefined, 'ANEXO_SESSAO'),
+    ]);
+    vi.mocked(sessionService.downloadAttachment).mockRejectedValue(new ApiError(500, ['Erro']));
+    renderAttachments();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Baixar Ata_Mesa.pdf' }));
+    expect(await screen.findByText('Não foi possível baixar o relatório.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Baixar Doc_Sessao.pdf' }));
+    expect(await screen.findByText('Não foi possível baixar o documento.')).toBeInTheDocument();
   });
 
   describe('deleting', () => {
