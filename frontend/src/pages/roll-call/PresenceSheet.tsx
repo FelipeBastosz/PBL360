@@ -1,18 +1,24 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { CheckIcon, ClockIcon, LockClosedIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { Sheet } from '@/components/ui/Sheet';
+import { useStudentObservations } from '@/hooks/useStudentObservations';
 import type { AttendanceStatus, RollCallStudent } from '@/types/session';
 import { cn } from '@/utils/cn';
 import { STATUS_LABEL } from './attendanceLabels';
 import { JustificationForm } from './JustificationForm';
 import { StudentAvatar } from './StudentAvatar';
+import { StudentObservationsTab } from './StudentObservationsTab';
+
+type SheetTab = 'attendance' | 'observations';
 
 type PresenceSheetProps = {
+  sessionId: string;
   student: RollCallStudent | null;
   onClose: () => void;
   onStatus: (status: AttendanceStatus, justificativa?: string) => void;
   onUnseat: () => void;
   onAssignRole: () => void;
+  onOpenMoreTags: (student: RollCallStudent) => void;
 };
 
 const OPTION_STYLE: Record<AttendanceStatus, { Icon: typeof CheckIcon; active: string }> = {
@@ -90,15 +96,72 @@ function SeatedActions({
   );
 }
 
-export function PresenceSheet({
+function SheetTabs({
+  activeTab,
+  totalObservations,
+  baseId,
+  onSelect,
+}: {
+  activeTab: SheetTab;
+  totalObservations: number;
+  baseId: string;
+  onSelect: (tab: SheetTab) => void;
+}) {
+  const tabClass = (selected: boolean) =>
+    cn(
+      'flex h-10 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-brand-accent',
+      selected ? 'bg-elevated text-brand-accent shadow-xs' : 'text-muted hover:text-ink',
+    );
+  const tabProps = (tab: SheetTab, label: string) => ({
+    id: `${baseId}-tab-${tab}`,
+    role: 'tab' as const,
+    'aria-selected': activeTab === tab,
+    'aria-controls': `${baseId}-panel-${tab}`,
+    onClick: () => onSelect(tab),
+    className: tabClass(activeTab === tab),
+    title: label,
+  });
+
+  return (
+    <div
+      role="tablist"
+      aria-label="Seções do aluno"
+      className="grid grid-cols-2 rounded-2xl bg-subtle p-1"
+    >
+      <button type="button" {...tabProps('attendance', 'Chamada')}>
+        Chamada
+      </button>
+      <button type="button" {...tabProps('observations', 'Observações')}>
+        <span>Observações</span>
+        {totalObservations > 0 && (
+          <span
+            aria-label={`${totalObservations} marcações`}
+            className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-primary px-1.5 text-[11px] font-bold text-white tabular-nums"
+          >
+            {totalObservations}
+          </span>
+        )}
+      </button>
+    </div>
+  );
+}
+
+function AttendanceTabPanel({
+  panelId,
+  tabId,
   student,
-  onClose,
   onStatus,
   onUnseat,
   onAssignRole,
-}: PresenceSheetProps) {
+}: {
+  panelId: string;
+  tabId: string;
+  student: RollCallStudent;
+  onStatus: (status: AttendanceStatus, justificativa?: string) => void;
+  onUnseat: () => void;
+  onAssignRole: () => void;
+}) {
   const [isJustifying, setIsJustifying] = useState(false);
-  if (!student) return null;
   const isSeated = student.lugar !== null;
   const options: AttendanceStatus[] = isSeated
     ? ['PRESENTE', 'ATRASADO', 'JUSTIFICADO']
@@ -110,6 +173,34 @@ export function PresenceSheet({
   }
 
   return (
+    <div id={panelId} role="tabpanel" aria-labelledby={tabId} className="flex flex-col gap-3">
+      <StatusOptions
+        options={options}
+        current={isJustifying ? 'JUSTIFICADO' : student.status}
+        onPick={pick}
+      />
+      {isJustifying ? (
+        <JustificationForm
+          initialValue={student.justificativa ?? ''}
+          onCancel={() => setIsJustifying(false)}
+          onConfirm={(text) => onStatus('JUSTIFICADO', text)}
+        />
+      ) : (
+        isSeated && <SeatedActions onAssignRole={onAssignRole} onUnseat={onUnseat} />
+      )}
+    </div>
+  );
+}
+
+function PresenceSheetContent(
+  props: Omit<PresenceSheetProps, 'student'> & { student: RollCallStudent },
+) {
+  const { sessionId, student, onClose, onStatus, onUnseat, onAssignRole, onOpenMoreTags } = props;
+  const [activeTab, setActiveTab] = useState<SheetTab>('attendance');
+  const baseId = useId();
+  const observations = useStudentObservations(sessionId, student.alunoId);
+
+  return (
     <Sheet
       isOpen
       title={student.nome}
@@ -118,21 +209,39 @@ export function PresenceSheet({
       onClose={onClose}
     >
       <div className="flex flex-col gap-3">
-        <StatusOptions
-          options={options}
-          current={isJustifying ? 'JUSTIFICADO' : student.status}
-          onPick={pick}
+        <SheetTabs
+          activeTab={activeTab}
+          totalObservations={observations.totalCount}
+          baseId={baseId}
+          onSelect={setActiveTab}
         />
-        {isJustifying ? (
-          <JustificationForm
-            initialValue={student.justificativa ?? ''}
-            onCancel={() => setIsJustifying(false)}
-            onConfirm={(text) => onStatus('JUSTIFICADO', text)}
+        {activeTab === 'attendance' ? (
+          <AttendanceTabPanel
+            panelId={`${baseId}-panel-attendance`}
+            tabId={`${baseId}-tab-attendance`}
+            student={student}
+            onStatus={onStatus}
+            onUnseat={onUnseat}
+            onAssignRole={onAssignRole}
           />
         ) : (
-          isSeated && <SeatedActions onAssignRole={onAssignRole} onUnseat={onUnseat} />
+          <div
+            id={`${baseId}-panel-observations`}
+            role="tabpanel"
+            aria-labelledby={`${baseId}-tab-observations`}
+          >
+            <StudentObservationsTab
+              state={observations}
+              onOpenMoreTags={() => onOpenMoreTags(student)}
+            />
+          </div>
         )}
       </div>
     </Sheet>
   );
+}
+
+export function PresenceSheet({ student, ...rest }: PresenceSheetProps) {
+  if (!student) return null;
+  return <PresenceSheetContent student={student} {...rest} />;
 }
