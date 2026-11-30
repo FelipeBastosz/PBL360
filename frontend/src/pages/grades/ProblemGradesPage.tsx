@@ -1,9 +1,9 @@
+import { ReportExportActions } from '@/components/reports/ReportExportActions';
 import { Spinner } from '@/components/ui/Spinner';
 import { Alert } from '@/components/ui/Alert';
 import { PAGE_CONTAINER_CLASS } from '@/components/ui/cardStyles';
 import { ProblemGradesHeader } from './ProblemGradesHeader';
 import { ProblemGradesTable } from './ProblemGradesTable';
-import { ProblemGradesActions } from './ProblemGradesActions';
 import { ProblemGeneralFeedbackReadOnly } from './ProblemGeneralFeedbackReadOnly';
 import { StudentFeedbackModal } from './StudentFeedbackModal';
 import { useProblemGradesController } from './hooks/useProblemGradesController';
@@ -71,7 +71,7 @@ export function ProblemGradesPage() {
             {ctrl.feedbacks?.geral?.texto?.trim() && (
               <ProblemGeneralFeedbackReadOnly feedback={ctrl.feedbacks.geral} />
             )}
-            <ProblemGradesActions
+            <ReportExportActions
               isExportingPDF={reportExport.isExportingPDF}
               isExportingExcel={reportExport.isExportingExcel}
               onExport={reportExport.handleExport}
