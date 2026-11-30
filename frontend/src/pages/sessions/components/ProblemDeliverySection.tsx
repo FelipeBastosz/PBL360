@@ -24,7 +24,9 @@ function deliverySummary(state: DeliveryState, isProfessor: boolean): string {
   return `${delivered.length}/${state.students.length} entregues`;
 }
 
-function DeliveryBody({ state, isProfessor }: { state: DeliveryState; isProfessor: boolean }) {
+type DeliveryBodyProps = { state: DeliveryState; isProfessor: boolean; problemKey: string };
+
+function DeliveryBody({ state, isProfessor, problemKey }: DeliveryBodyProps) {
   if (state.isLoading) {
     return (
       <Spinner
@@ -53,10 +55,12 @@ function DeliveryBody({ state, isProfessor }: { state: DeliveryState; isProfesso
   }
   return (
     <StudentDeliveryPanel
+      key={problemKey}
       delivery={state.myDelivery}
       isSubmitting={state.isSubmitting}
       submitError={state.submitError}
       onSubmit={state.submit}
+      onClearSubmitError={state.clearSubmitError}
     />
   );
 }
@@ -77,7 +81,7 @@ export function ProblemDeliverySection({
       icon={<InboxArrowDownIcon className="size-5" aria-hidden />}
       summary={deliverySummary(state, isProfessor)}
     >
-      <DeliveryBody state={state} isProfessor={isProfessor} />
+      <DeliveryBody state={state} isProfessor={isProfessor} problemKey={`${roomId}:${problemId}`} />
     </AccordionCard>
   );
 }

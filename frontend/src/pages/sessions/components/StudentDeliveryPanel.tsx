@@ -12,6 +12,7 @@ type StudentDeliveryPanelProps = {
   isSubmitting: boolean;
   submitError: string | null;
   onSubmit: (url: string) => Promise<boolean>;
+  onClearSubmitError: () => void;
 };
 
 function CurrentDelivery({ delivery }: { delivery: ProblemDelivery | null }) {
@@ -39,6 +40,7 @@ export function StudentDeliveryPanel({
   isSubmitting,
   submitError,
   onSubmit,
+  onClearSubmitError,
 }: StudentDeliveryPanelProps) {
   const [url, setUrl] = useState('');
   const [fieldError, setFieldError] = useState<string>();
@@ -65,6 +67,7 @@ export function StudentDeliveryPanel({
         onChange={(value) => {
           setUrl(value);
           setFieldError(undefined);
+          onClearSubmitError();
         }}
         error={fieldError}
         hint="Link HTTPS, como uma pasta do Google Drive ou um repositório do GitHub. Libere o acesso para o professor."
