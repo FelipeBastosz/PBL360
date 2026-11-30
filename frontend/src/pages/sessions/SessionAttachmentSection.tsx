@@ -22,6 +22,7 @@ type SessionAttachmentSectionProps = {
   attachments: SessionAttachment[];
   isLoading: boolean;
   isUploading: boolean;
+  downloadingId?: string | null;
   canUpload: boolean;
   canDelete: (attachment: SessionAttachment) => boolean;
   onFile: (file: File | undefined) => void;
@@ -33,6 +34,7 @@ function AttachmentList({
   attachments,
   emptyMessage,
   deleteConfirmText,
+  downloadingId,
   canDelete,
   onDownload,
   onDelete,
@@ -40,6 +42,7 @@ function AttachmentList({
   attachments: SessionAttachment[];
   emptyMessage: string;
   deleteConfirmText: string;
+  downloadingId?: string | null;
   canDelete: (attachment: SessionAttachment) => boolean;
   onDownload: (attachment: SessionAttachment) => void;
   onDelete: (attachment: SessionAttachment) => Promise<void>;
@@ -55,6 +58,7 @@ function AttachmentList({
           attachment={attachment}
           canDelete={canDelete(attachment)}
           deleteConfirmText={deleteConfirmText}
+          isDownloading={downloadingId === attachment.id}
           onDownload={() => onDownload(attachment)}
           onDelete={() => onDelete(attachment)}
         />
@@ -104,6 +108,7 @@ export function SessionAttachmentSection({
   attachments,
   isLoading,
   isUploading,
+  downloadingId,
   canUpload,
   canDelete,
   onFile,
@@ -111,8 +116,8 @@ export function SessionAttachmentSection({
   onDelete,
 }: SessionAttachmentSectionProps) {
   return (
-    <section aria-labelledby={copy.titleId} className="flex flex-col gap-3">
-      <header className="flex items-baseline justify-between">
+    <section aria-labelledby={copy.titleId} className="flex min-w-0 flex-col gap-3">
+      <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id={copy.titleId} className="text-lg font-semibold text-brand-accent">
           {copy.title}
         </h2>
@@ -128,6 +133,7 @@ export function SessionAttachmentSection({
             attachments={attachments}
             emptyMessage={copy.emptyMessage}
             deleteConfirmText={copy.deleteConfirmText}
+            downloadingId={downloadingId}
             canDelete={canDelete}
             onDownload={onDownload}
             onDelete={onDelete}

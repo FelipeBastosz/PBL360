@@ -1,7 +1,10 @@
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useSessionAttachments } from '@/hooks/useSessionAttachments';
 import { useToast } from '@/hooks/useToast';
+import { evaluationService } from '@/services/evaluation.service';
 import type { SessionAttachment, SessionAttachmentCategory } from '@/types/session';
+import { normalizeSessionRole } from '@/utils/sessionRoles';
 import { SessionAttachmentSection, type AttachmentSectionCopy } from './SessionAttachmentSection';
 
 type SessionAttachmentsProps = {
@@ -50,10 +53,37 @@ const CATEGORY_MESSAGES: Record<SessionAttachmentCategory, CategoryMessages> = {
   },
 };
 
+function useIsTableSecretary(sessionId: string, isStudent: boolean) {
+  const [secretarySessionId, setSecretarySessionId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!sessionId || !isStudent) return;
+    let active = true;
+    evaluationService
+      .getSelfAssessment(sessionId)
+      ?.then((res) => {
+        if (active) {
+          setSecretarySessionId(
+            normalizeSessionRole(res?.papel) === 'SECRETARIO_MESA' ? sessionId : null,
+          );
+        }
+      })
+      ?.catch(() => {
+        if (active) setSecretarySessionId(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [sessionId, isStudent]);
+
+  return Boolean(sessionId && isStudent && secretarySessionId === sessionId);
+}
+
 function useAttachmentActions(sessionId: string) {
   const { notify } = useToast();
   const { user } = useAuth();
-  const { attachments, isLoading, uploadingCategory, upload, download, remove } =
+  const isTableSecretary = useIsTableSecretary(sessionId, user?.tipo === 'ALUNO');
+  const { attachments, isLoading, uploadingCategory, downloadingId, upload, download, remove } =
     useSessionAttachments(sessionId);
   const report = (error: string | null, success: string) =>
     notify(error ? { tone: 'error', message: error } : { tone: 'success', message: success });
@@ -62,7 +92,10 @@ function useAttachmentActions(sessionId: string) {
     attachments,
     isLoading,
     uploadingCategory,
-    canDelete: (attachment: SessionAttachment) =>
+    downloadingId,
+    isTableSecretary,
+    canDeleteTableReport: () => isTableSecretary,
+    canDeleteDocument: (attachment: SessionAttachment) =>
       user?.tipo === 'PROFESSOR' || attachment.enviadoPor.id === user?.id,
     handleFile: async (file: File | undefined, category: SessionAttachmentCategory) => {
       if (file) report(await upload(file, category), CATEGORY_MESSAGES[category].uploaded);
@@ -81,7 +114,10 @@ export function SessionAttachments({ sessionId, canUpload = false }: SessionAtta
     attachments,
     isLoading,
     uploadingCategory,
-    canDelete,
+    downloadingId,
+    isTableSecretary,
+    canDeleteTableReport,
+    canDeleteDocument,
     handleFile,
     handleDownload,
     handleDelete,
@@ -89,16 +125,18 @@ export function SessionAttachments({ sessionId, canUpload = false }: SessionAtta
 
   const tableReports = attachments.filter((item) => item.categoria === 'RELATORIO_MESA');
   const sessionDocuments = attachments.filter((item) => item.categoria !== 'RELATORIO_MESA');
+  const canUploadTableReport = canUpload && isTableSecretary && tableReports.length === 0;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <SessionAttachmentSection
         copy={TABLE_REPORT_COPY}
         attachments={tableReports}
         isLoading={isLoading}
         isUploading={uploadingCategory === 'RELATORIO_MESA'}
-        canUpload={canUpload}
-        canDelete={canDelete}
+        downloadingId={downloadingId}
+        canUpload={canUploadTableReport}
+        canDelete={canDeleteTableReport}
         onFile={(file) => void handleFile(file, 'RELATORIO_MESA')}
         onDownload={(item) => void handleDownload(item, 'RELATORIO_MESA')}
         onDelete={(item) => handleDelete(item, 'RELATORIO_MESA')}
@@ -108,8 +146,9 @@ export function SessionAttachments({ sessionId, canUpload = false }: SessionAtta
         attachments={sessionDocuments}
         isLoading={isLoading}
         isUploading={uploadingCategory === 'ANEXO_SESSAO'}
+        downloadingId={downloadingId}
         canUpload={canUpload}
-        canDelete={canDelete}
+        canDelete={canDeleteDocument}
         onFile={(file) => void handleFile(file, 'ANEXO_SESSAO')}
         onDownload={(item) => void handleDownload(item, 'ANEXO_SESSAO')}
         onDelete={(item) => handleDelete(item, 'ANEXO_SESSAO')}

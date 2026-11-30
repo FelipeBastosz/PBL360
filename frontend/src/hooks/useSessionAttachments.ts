@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { toApiError } from '@/services/apiError';
 import { sessionService } from '@/services/session.service';
 import type { SessionAttachment, SessionAttachmentCategory } from '@/types/session';
@@ -34,8 +34,10 @@ function useAttachmentList(sessionId: string) {
   return { attachments, setAttachments, isLoading };
 }
 
-export function useSessionAttachments(sessionId: string) {
-  const { attachments, setAttachments, isLoading } = useAttachmentList(sessionId);
+function useAttachmentUpload(
+  sessionId: string,
+  setAttachments: Dispatch<SetStateAction<SessionAttachment[]>>,
+) {
   const [uploadingCategory, setUploadingCategory] = useState<SessionAttachmentCategory | null>(
     null,
   );
@@ -61,12 +63,25 @@ export function useSessionAttachments(sessionId: string) {
     [sessionId, setAttachments],
   );
 
+  return { uploadingCategory, upload };
+}
+
+export function useSessionAttachments(sessionId: string) {
+  const { attachments, setAttachments, isLoading } = useAttachmentList(sessionId);
+  const { uploadingCategory, upload } = useAttachmentUpload(sessionId, setAttachments);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
   const download = useCallback(
     async (attachment: SessionAttachment) => {
-      saveBlob(
-        await sessionService.downloadAttachment(sessionId, attachment.id),
-        attachment.nomeArquivo,
-      );
+      setDownloadingId(attachment.id);
+      try {
+        saveBlob(
+          await sessionService.downloadAttachment(sessionId, attachment.id),
+          attachment.nomeArquivo,
+        );
+      } finally {
+        setDownloadingId((current) => (current === attachment.id ? null : current));
+      }
     },
     [sessionId],
   );
@@ -84,5 +99,5 @@ export function useSessionAttachments(sessionId: string) {
     [sessionId, setAttachments],
   );
 
-  return { attachments, isLoading, uploadingCategory, upload, download, remove };
+  return { attachments, isLoading, uploadingCategory, downloadingId, upload, download, remove };
 }
