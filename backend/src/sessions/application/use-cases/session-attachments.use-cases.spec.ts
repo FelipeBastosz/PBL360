@@ -7,6 +7,8 @@ import { UserType } from '@/users/domain/enums/user-type.enum';
 import { AttachmentCategory } from '../../domain/enums/attachment-category.enum';
 import { InvalidAttachmentError } from '../../domain/errors/invalid-attachment.error';
 import type { SessionAttachmentRepository } from '../../domain/repositories/session-attachment.repository';
+import { SessionRole } from '../../domain/enums/session-role.enum';
+import type { SessionRoleRepository } from '../../domain/repositories/session-role.repository';
 import type { SessionAccessService } from '../services/session-access.service';
 import { DownloadSessionAttachmentUseCase } from './download-session-attachment.use-case';
 import { ListSessionAttachmentsUseCase } from './list-session-attachments.use-case';
@@ -18,6 +20,7 @@ const pdf = Buffer.from('%PDF-1.7\nconteudo');
 describe('Session attachment use cases', () => {
   let access: jest.Mocked<Pick<SessionAccessService, 'assertMemberCanAccessSession'>>;
   let attachments: jest.Mocked<SessionAttachmentRepository>;
+  let roles: jest.Mocked<Pick<SessionRoleRepository, 'list'>>;
 
   beforeEach(() => {
     access = { assertMemberCanAccessSession: jest.fn().mockResolvedValue({ roomId: 'room-1' }) };
@@ -26,20 +29,23 @@ describe('Session attachment use cases', () => {
         .fn()
         .mockImplementation((attachment) => Promise.resolve({ id: 'a1', ...attachment })),
       listBySession: jest.fn().mockResolvedValue([]),
+      listTableReportsByProblem: jest.fn().mockResolvedValue([]),
       findFile: jest.fn(),
-      findUploader: jest.fn(),
+      findDetails: jest.fn(),
       delete: jest.fn(),
     };
+    roles = { list: jest.fn().mockResolvedValue([]) };
   });
 
   const asAccess = () => access as unknown as SessionAccessService;
+  const asRoles = () => roles as unknown as SessionRoleRepository;
 
   describe('UploadSessionAttachmentUseCase', () => {
     const upload = (
       content: Buffer | undefined,
       category: AttachmentCategory | null = AttachmentCategory.SESSION_ATTACHMENT,
     ) =>
-      new UploadSessionAttachmentUseCase(asAccess(), attachments).execute({
+      new UploadSessionAttachmentUseCase(asAccess(), attachments, asRoles()).execute({
         sessionId: 'session-1',
         member: student,
         fileName: 'Pesquisa.pdf',
@@ -48,6 +54,14 @@ describe('Session attachment use cases', () => {
       });
 
     it('stores a PDF sent by a member as its uploader with explicit category', async () => {
+      roles.list.mockResolvedValue([
+        {
+          studentId: student.id,
+          name: 'Ana Souza',
+          role: SessionRole.TABLE_SECRETARY,
+          roleScore: 5,
+        },
+      ]);
       await upload(pdf, AttachmentCategory.TABLE_REPORT);
 
       expect(access.assertMemberCanAccessSession).toHaveBeenCalledWith('session-1', student);
@@ -59,6 +73,11 @@ describe('Session attachment use cases', () => {
           category: AttachmentCategory.TABLE_REPORT,
         }),
       );
+    });
+
+    it('refuses a table report from a member without the table secretary role', async () => {
+      await expect(upload(pdf, AttachmentCategory.TABLE_REPORT)).rejects.toThrow(ForbiddenError);
+      expect(attachments.create).not.toHaveBeenCalled();
     });
 
     it('propagates persistence failure when saving attachment fails', async () => {

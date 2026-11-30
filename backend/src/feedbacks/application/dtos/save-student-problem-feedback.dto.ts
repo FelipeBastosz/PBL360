@@ -1,12 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
-  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   Length,
   Max,
+  MaxLength,
   Min,
   ValidateIf,
 } from 'class-validator';
@@ -65,13 +65,13 @@ export class SaveStudentProblemFeedbackDto {
   justificativa?: string;
 
   @ApiProperty({
-    description: 'Texto do feedback direcionado ao aluno no problema (1 a 2000 caracteres).',
+    description:
+      'Texto do feedback direcionado ao aluno no problema (0 a 2000 caracteres; vazio remove o feedback textual sem alterar notas).',
     example: 'Excelente participação durante a tutoria e fundamentação das fontes.',
-    minLength: 1,
+    minLength: 0,
     maxLength: 2000,
   })
-  @IsNotEmpty({ message: 'O texto do feedback é obrigatório.' })
   @IsString({ message: 'O texto do feedback deve ser uma cadeia de caracteres.' })
-  @Length(1, 2000, { message: 'O texto do feedback deve ter entre 1 e 2000 caracteres.' })
+  @MaxLength(2000, { message: 'O texto do feedback deve ter no máximo 2000 caracteres.' })
   texto!: string;
 }

@@ -1,5 +1,12 @@
 import { PgSessionAttachmentRepository } from './pg-session-attachment.repository';
+import { ConflictError } from '@/shared/errors/application.error';
+import type { EntityManager } from 'typeorm';
 import { AttachmentCategory } from '../../domain/enums/attachment-category.enum';
+
+const transactionFor = (query: jest.Mock) =>
+  jest.fn((callback: (manager: EntityManager) => Promise<unknown>) =>
+    callback({ query } as unknown as EntityManager),
+  );
 
 describe('PgSessionAttachmentRepository', () => {
   it('creates and lists attachment summaries with numeric sizes', async () => {
@@ -13,8 +20,17 @@ describe('PgSessionAttachmentRepository', () => {
       uploaderName: 'Docente',
       createdAt: new Date(),
     };
-    const query = jest.fn().mockResolvedValueOnce([row]).mockResolvedValueOnce([row]);
-    const repository = new PgSessionAttachmentRepository({ query } as never);
+    const query = jest.fn().mockResolvedValueOnce([row]);
+    const managerQuery = jest
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([row]);
+    const transaction = transactionFor(managerQuery);
+    const repository = new PgSessionAttachmentRepository({
+      query,
+      manager: { transaction },
+    } as never);
     const attachment = {
       sessionId: 'session-1',
       uploadedBy: 'teacher-1',
@@ -37,7 +53,18 @@ describe('PgSessionAttachmentRepository', () => {
     await expect(repository.listBySession('session-1')).resolves.toMatchObject([
       { id: 'attachment-1', sizeBytes: 128 },
     ]);
-    expect(query).toHaveBeenNthCalledWith(1, expect.any(String), [
+    expect(query).toHaveBeenNthCalledWith(1, expect.any(String), ['session-1']);
+    expect(managerQuery).toHaveBeenNthCalledWith(
+      1,
+      'SELECT id FROM sessions WHERE id = $1 FOR UPDATE;',
+      ['session-1'],
+    );
+    expect(managerQuery).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining('SELECT id FROM session_attachments'),
+      ['session-1', AttachmentCategory.TABLE_REPORT],
+    );
+    expect(managerQuery).toHaveBeenNthCalledWith(3, expect.any(String), [
       'session-1',
       'teacher-1',
       'relatorio.pdf',
@@ -49,12 +76,31 @@ describe('PgSessionAttachmentRepository', () => {
   });
 
   it('rejects insert without a returned row', async () => {
+    const query = jest.fn().mockResolvedValue([]);
     const repository = new PgSessionAttachmentRepository({
-      query: jest.fn().mockResolvedValue([]),
+      manager: { transaction: transactionFor(query) },
     } as never);
     await expect(repository.create({} as never)).rejects.toThrow(
       'Failed to persist session attachment.',
     );
+  });
+
+  it('rejects a second table report for the same session', async () => {
+    const query = jest
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: 'existing' }]);
+    const repository = new PgSessionAttachmentRepository({
+      manager: { transaction: transactionFor(query) },
+    } as never);
+
+    await expect(
+      repository.create({
+        sessionId: 'session-1',
+        category: AttachmentCategory.TABLE_REPORT,
+      } as never),
+    ).rejects.toThrow(new ConflictError('Esta sessão já possui um relatório de mesa.'));
+    expect(query).toHaveBeenCalledTimes(2);
   });
 
   it('finds file content and uploader, returning null when missing, and deletes by id', async () => {
@@ -63,7 +109,9 @@ describe('PgSessionAttachmentRepository', () => {
       .fn()
       .mockResolvedValueOnce([{ fileName: 'doc.pdf', mimeType: 'application/pdf', content }])
       .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([{ uploadedBy: 'teacher-1' }])
+      .mockResolvedValueOnce([
+        { uploadedBy: 'teacher-1', category: AttachmentCategory.TABLE_REPORT },
+      ])
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([]);
     const repository = new PgSessionAttachmentRepository({ query } as never);
@@ -74,8 +122,11 @@ describe('PgSessionAttachmentRepository', () => {
       content,
     });
     await expect(repository.findFile('session-1', 'missing')).resolves.toBeNull();
-    await expect(repository.findUploader('session-1', 'attachment-1')).resolves.toBe('teacher-1');
-    await expect(repository.findUploader('session-1', 'missing')).resolves.toBeNull();
+    await expect(repository.findDetails('session-1', 'attachment-1')).resolves.toEqual({
+      uploadedBy: 'teacher-1',
+      category: AttachmentCategory.TABLE_REPORT,
+    });
+    await expect(repository.findDetails('session-1', 'missing')).resolves.toBeNull();
     await repository.delete('attachment-1');
     expect(query).toHaveBeenNthCalledWith(5, expect.any(String), ['attachment-1']);
   });
