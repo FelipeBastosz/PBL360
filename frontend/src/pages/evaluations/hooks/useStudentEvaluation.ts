@@ -4,7 +4,7 @@ import { useToast } from '@/hooks/useToast';
 import { useAsyncAction } from '@/hooks/useAsyncAction';
 import { evaluationService } from '@/services/evaluation.service';
 import { isFeedbackOverLimit } from '@/utils/feedbackTemplates';
-import { useStudentObservationTags } from './useStudentObservationTags';
+import { useStudentObservations } from '@/hooks/useStudentObservations';
 import type {
   EvaluationCriterion,
   EvaluationFormula,
@@ -70,10 +70,7 @@ async function sendEvaluation(
   const itens = criteria.map((c) => ({ criterioId: c.id, nota: scores[c.id] ?? 0 }));
   const result = await runSave(sessionId, studentId, { itens, enviar, justificativa, notaCargo });
   if (result.ok) {
-    const trimmedFeedback = feedback.trim();
-    if (trimmedFeedback) {
-      await evaluationService.saveFeedback(sessionId, studentId, trimmedFeedback);
-    }
+    await evaluationService.saveFeedback(sessionId, studentId, feedback.trim());
     clearStoredDraft(sessionId, studentId);
     notify({
       tone: enviar ? 'success' : 'info',
@@ -195,10 +192,9 @@ async function saveDraftAndNavigateHelper(
       enviar: false,
       notaCargo: evalData.notaCargo,
     }).catch(() => null);
-    const trimmedFeedback = evalData.feedback.trim();
-    if (trimmedFeedback) {
-      await evaluationService.saveFeedback(sessionId, studentId, trimmedFeedback).catch(() => null);
-    }
+    await evaluationService
+      .saveFeedback(sessionId, studentId, evalData.feedback.trim())
+      .catch(() => null);
   }
 
   navigate(targetUrl, { state: stateData });
@@ -208,7 +204,7 @@ export function useStudentEvaluation(sessionId: string, studentId: string) {
   const navigate = useNavigate();
   const { notify } = useToast();
   const evalData = useFetchStudentEvaluation(sessionId, studentId);
-  const tagData = useStudentObservationTags(sessionId, studentId);
+  const observations = useStudentObservations(sessionId, studentId);
   const { run: runSave, isLoading: isSaving } = useAsyncAction(evaluationService.saveEvaluation);
 
   const handleScoreChange = (id: string, val: number) =>
@@ -242,7 +238,7 @@ export function useStudentEvaluation(sessionId: string, studentId: string) {
 
   return {
     ...evalData,
-    ...tagData,
+    observations,
     isSaving,
     handleScoreChange,
     submitEvaluation,

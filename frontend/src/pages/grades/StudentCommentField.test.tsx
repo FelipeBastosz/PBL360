@@ -20,12 +20,16 @@ vi.mock('@/hooks/useFeedbackTemplates', () => ({
 }));
 
 describe('StudentCommentField', () => {
-  it('renders field label, template selector and character counter', () => {
-    render(<StudentCommentField value="Texto teste" onChange={vi.fn()} disabled={false} />);
+  it('renders optional field label without required asterisk, template selector and character counter', () => {
+    render(<StudentCommentField value="" onChange={vi.fn()} disabled={false} />);
 
-    expect(screen.getByLabelText(/comentário de feedback/i)).toBeInTheDocument();
+    const textarea = screen.getByLabelText('Comentário de Feedback');
+    expect(textarea).toBeInTheDocument();
+    expect(textarea).not.toBeRequired();
+    expect(textarea).not.toHaveAttribute('aria-required', 'true');
+    expect(screen.queryByText('*')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /usar modelo/i })).toBeInTheDocument();
-    expect(screen.getByText('11 / 2000')).toBeInTheDocument();
+    expect(screen.getByText('0 / 2000')).toBeInTheDocument();
   });
 
   it('triggers onChange on user typing', async () => {
@@ -77,14 +81,16 @@ describe('StudentCommentField', () => {
   it('renders validation error message if error prop is provided', () => {
     render(
       <StudentCommentField
-        value=""
+        value={'x'.repeat(2001)}
         onChange={vi.fn()}
-        error="O comentário de feedback é obrigatório."
+        error="O comentário de feedback deve ter no máximo 2000 caracteres."
         disabled={false}
       />,
     );
 
-    expect(screen.getByText('O comentário de feedback é obrigatório.')).toBeInTheDocument();
+    expect(
+      screen.getByText('O comentário de feedback deve ter no máximo 2000 caracteres.'),
+    ).toBeInTheDocument();
   });
 
   it('disables input and template selector when disabled is true', () => {

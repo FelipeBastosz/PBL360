@@ -3,7 +3,7 @@ import { useSessionRoles } from '@/hooks/useSessionRoles';
 import { useTableInteractions } from '@/hooks/useTableInteractions';
 import { useToast } from '@/hooks/useToast';
 import type { useRollCall } from '@/hooks/useRollCall';
-import type { RollCall } from '@/types/session';
+import type { RollCall, RollCallStudent } from '@/types/session';
 import {
   countTotals,
   freeSeats,
@@ -26,6 +26,7 @@ type RollCallScreenProps = Omit<ReturnType<typeof useRollCall>, 'rollCall' | 'bo
   sessionId: string;
   rollCall: RollCall;
   board: RollCallBoard;
+  onOpenMoreTags: (student: RollCallStudent) => void;
 };
 
 function pendingStudentsMessage(count: number): string {
@@ -125,16 +126,8 @@ function CarometroSection({ board, change, table }: SectionProps) {
   );
 }
 
-export function RollCallScreen({
-  sessionId,
-  rollCall,
-  board,
-  change,
-  isDirty,
-  pendingCount,
-  persist,
-  isSaving,
-}: RollCallScreenProps) {
+export function RollCallScreen(props: RollCallScreenProps) {
+  const { sessionId, rollCall, board, change, isDirty, pendingCount, persist, isSaving } = props;
   const { notify } = useToast();
   const roles = useSessionRoles(sessionId);
   const table = useTableInteractions(board, change);
@@ -167,7 +160,14 @@ export function RollCallScreen({
         />
       )}
       {dragged && table.drag && <DragGhost student={dragged} point={table.drag.point} />}
-      <RollCallPanels board={board} change={change} table={table} roles={roles} />
+      <RollCallPanels
+        sessionId={sessionId}
+        board={board}
+        change={change}
+        table={table}
+        roles={roles}
+        onOpenMoreTags={props.onOpenMoreTags}
+      />
     </main>
   );
 }

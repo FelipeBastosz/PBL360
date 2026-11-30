@@ -1,4 +1,5 @@
 import { useNavigate, useParams } from 'react-router-dom';
+import { StudentObservationsAccordion } from '@/components/observations/StudentObservationsAccordion';
 import { Alert } from '@/components/ui/Alert';
 import { Spinner } from '@/components/ui/Spinner';
 import { AdjustEvaluationGradeModal } from '@/pages/evaluations/components/AdjustEvaluationGradeModal';
@@ -73,7 +74,18 @@ export default function SessionEvaluationHistoryPage() {
         onClose={() => adjustment.setSelected(null)}
         onSubmit={adjustment.save}
         isLoading={adjustment.isSaving}
-        details={<HistoryDetailPanel {...history} />}
+        details={
+          <>
+            <HistoryDetailPanel {...history} />
+            {selected && (
+              <StudentObservationsAccordion
+                key={`${selected.alunoId}:${adjustment.openCount}`}
+                sessionId={sessionId}
+                studentId={selected.alunoId}
+              />
+            )}
+          </>
+        }
       />
     </div>
   );

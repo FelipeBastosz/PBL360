@@ -2,11 +2,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import type { ProblemGradesResponse, StudentGradeRow } from '@/types/grades';
-import type {
-  ProblemFeedbacksResponse,
-  StudentProblemFeedbackResponse,
-  GeneralFeedbackResponse,
-} from '@/types/feedback';
+import type { ProblemFeedbacksResponse, StudentProblemFeedbackResponse } from '@/types/feedback';
 import { useProblemGradesData } from './useProblemGradesData';
 import type { EvaluationContext } from '../StudentGradeField';
 
@@ -72,12 +68,35 @@ function updateStudentGradeOptimistic(
   return { ...prev, alunos: updatedAlunos };
 }
 
+function clearStudentFeedback(
+  prev: ProblemFeedbacksResponse | null,
+  studentId: string,
+  sessionId?: string,
+): ProblemFeedbacksResponse | null {
+  if (!prev) return prev;
+  const updatedAlunos = prev.alunos.map((item) => {
+    const itemSessionId = item.sessaoId ?? item.feedback?.sessaoId ?? item.feedback?.sessionId;
+    const sameStudent = item.alunoId === studentId;
+    const isMatch = sessionId ? sameStudent && itemSessionId === sessionId : sameStudent;
+    return isMatch ? { ...item, feedback: null } : item;
+  });
+  return { ...prev, alunos: updatedAlunos };
+}
+
 function applyFeedbackSaved(
   data: ReturnType<typeof useProblemGradesData>,
-  saved: StudentProblemFeedbackResponse,
+  saved: StudentProblemFeedbackResponse | null,
+  studentId?: string,
   studentName?: string,
   sessionId?: string,
 ) {
+  if (saved === null) {
+    if (studentId) {
+      data.setFeedbacks((prev) => clearStudentFeedback(prev, studentId, sessionId));
+    }
+    data.refetch();
+    return;
+  }
   data.setFeedbacks((prev) => updateStudentFeedbacks(prev, saved, studentName));
   if (sessionId) {
     data.setGrades((prev) =>
@@ -104,7 +123,6 @@ export function useProblemGradesController() {
   const [hideNames, setHideNames] = useState(false);
   const [selectedEvaluation, setSelectedEvaluation] = useState<EvaluationContext | null>(null);
   const [selectedStudentState, setSelectedStudentState] = useState<StudentGradeRow | null>(null);
-  const [isGeneralModalOpen, setIsGeneralModalOpen] = useState(false);
 
   const selectedStudent = resolveSelectedStudent(
     selectedStudentState,
@@ -117,8 +135,14 @@ export function useProblemGradesController() {
     setSelectedStudentState(null);
   };
 
-  const handleStudentFeedbackSaved = (saved: StudentProblemFeedbackResponse) => {
-    applyFeedbackSaved(data, saved, selectedStudent?.nome, selectedEvaluation?.sessionId);
+  const handleStudentFeedbackSaved = (saved: StudentProblemFeedbackResponse | null) => {
+    applyFeedbackSaved(
+      data,
+      saved,
+      selectedStudent?.alunoId ?? selectedEvaluation?.studentId,
+      selectedStudent?.nome,
+      selectedEvaluation?.sessionId,
+    );
   };
 
   const currentStudentFeedback =
@@ -143,11 +167,7 @@ export function useProblemGradesController() {
     selectedStudent,
     setSelectedStudent: setSelectedStudentState,
     handleClose,
-    isGeneralModalOpen,
-    setIsGeneralModalOpen,
     currentStudentFeedback,
     handleStudentFeedbackSaved,
-    handleGeneralFeedbackSaved: (saved: GeneralFeedbackResponse) =>
-      data.setFeedbacks((prev) => (prev ? { ...prev, geral: saved } : prev)),
   };
 }
