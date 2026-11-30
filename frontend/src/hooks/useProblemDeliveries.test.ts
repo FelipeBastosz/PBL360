@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/services/apiError';
 import { problemService } from '@/services/problem.service';
 import { roomService } from '@/services/room.service';
-import type { ProblemDelivery } from '@/types/problem';
+import type { ProblemDeliveries, ProblemDelivery } from '@/types/problem';
 import type { RoomStudent } from '@/types/room';
 import { useProblemDeliveries } from './useProblemDeliveries';
 
@@ -158,5 +158,121 @@ describe('useProblemDeliveries', () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.error).toBeNull();
     expect(problemService.listDeliveries).toHaveBeenCalledTimes(2);
+  });
+
+  describe('when the student switches to another problem', () => {
+    const renderSwitchableHook = () =>
+      renderHook(({ problemId }) => useProblemDeliveries('room-1', problemId, false), {
+        initialProps: { problemId: 'problem-1' },
+      });
+
+    it('drops a late response from the previous problem', async () => {
+      const stale = aDelivery({ id: 'stale', url: 'https://github.com/uefs/antigo' });
+      let resolveFirst: (value: ProblemDeliveries) => void = () => undefined;
+      vi.mocked(problemService.listDeliveries)
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            resolveFirst = resolve;
+          }),
+        )
+        .mockResolvedValueOnce({ minhaEntregaId: null, entregas: [] });
+      const { result, rerender } = renderSwitchableHook();
+
+      rerender({ problemId: 'problem-2' });
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      await act(async () => {
+        resolveFirst({ minhaEntregaId: stale.id, entregas: [stale] });
+      });
+
+      expect(result.current.myDelivery).toBeNull();
+      expect(result.current.deliveries).toEqual([]);
+    });
+
+    it('drops a late load error from the previous problem', async () => {
+      let rejectFirst: (error: unknown) => void = () => undefined;
+      vi.mocked(problemService.listDeliveries)
+        .mockReturnValueOnce(
+          new Promise((_, reject) => {
+            rejectFirst = reject;
+          }),
+        )
+        .mockResolvedValueOnce({ minhaEntregaId: null, entregas: [] });
+      const { result, rerender } = renderSwitchableHook();
+
+      rerender({ problemId: 'problem-2' });
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      await act(async () => {
+        rejectFirst(new ApiError(500, ['Erro interno no servidor.']));
+      });
+
+      expect(result.current.error).toBeNull();
+    });
+
+    it('keeps a send that settles later out of the new problem', async () => {
+      vi.mocked(problemService.listDeliveries).mockResolvedValue({
+        minhaEntregaId: null,
+        entregas: [],
+      });
+      let resolveSend: (delivery: ProblemDelivery) => void = () => undefined;
+      vi.mocked(problemService.registerDelivery).mockReturnValue(
+        new Promise((resolve) => {
+          resolveSend = resolve;
+        }),
+      );
+      const { result, rerender } = renderSwitchableHook();
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      let pending: Promise<boolean> = Promise.resolve(false);
+      act(() => {
+        pending = result.current.submit('https://github.com/uefs/entrega');
+      });
+      rerender({ problemId: 'problem-2' });
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      await act(async () => {
+        resolveSend(aDelivery());
+        await pending;
+      });
+
+      expect(result.current.myDelivery).toBeNull();
+    });
+
+    it('does not carry the send error over to the new problem', async () => {
+      vi.mocked(problemService.listDeliveries).mockResolvedValue({
+        minhaEntregaId: null,
+        entregas: [],
+      });
+      vi.mocked(problemService.registerDelivery).mockRejectedValue(
+        new ApiError(0, ['Não foi possível conectar ao servidor.']),
+      );
+      const { result, rerender } = renderSwitchableHook();
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      await act(async () => {
+        await result.current.submit('https://github.com/uefs/entrega');
+      });
+      expect(result.current.submitError).toBe('Não foi possível conectar ao servidor.');
+
+      rerender({ problemId: 'problem-2' });
+
+      expect(result.current.submitError).toBeNull();
+    });
+  });
+
+  it('clears the send error on request', async () => {
+    vi.mocked(problemService.listDeliveries).mockResolvedValue({
+      minhaEntregaId: null,
+      entregas: [],
+    });
+    vi.mocked(problemService.registerDelivery).mockRejectedValue(
+      new ApiError(0, ['Não foi possível conectar ao servidor.']),
+    );
+    const { result } = renderStudentHook();
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await act(async () => {
+      await result.current.submit('https://github.com/uefs/entrega');
+    });
+
+    act(() => result.current.clearSubmitError());
+
+    expect(result.current.submitError).toBeNull();
   });
 });

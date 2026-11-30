@@ -119,6 +119,26 @@ describe('ProblemDeliverySection for students', () => {
     expect(screen.queryByText('Não foi possível conectar ao servidor.')).not.toBeInTheDocument();
   });
 
+  it('clears the previous API error as soon as the student edits the link', async () => {
+    vi.mocked(problemService.registerDelivery).mockRejectedValueOnce(
+      new ApiError(0, ['Não foi possível conectar ao servidor.']),
+    );
+    renderSection();
+    await openSection(/Pendente/i);
+
+    const field = screen.getByLabelText('Link da entrega');
+    await userEvent.type(field, NEW_LINK);
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar meu link' }));
+    expect(await screen.findByText('Não foi possível conectar ao servidor.')).toBeInTheDocument();
+
+    await userEvent.clear(field);
+    await userEvent.type(field, 'http://drive.google.com/x');
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar meu link' }));
+
+    expect(await screen.findByText(/Use um link HTTPS válido/i)).toBeInTheDocument();
+    expect(screen.queryByText('Não foi possível conectar ao servidor.')).not.toBeInTheDocument();
+  });
+
   it('shows the load error with a retry action', async () => {
     vi.mocked(problemService.listDeliveries)
       .mockRejectedValueOnce(new ApiError(500, ['Erro interno no servidor.']))
@@ -194,5 +214,26 @@ describe('ProblemDeliverySection for professors', () => {
     await openSection(/0\/0 entregues/i);
 
     expect(screen.getByText('Nenhum aluno na turma ainda.')).toBeInTheDocument();
+  });
+
+  it('tells the professor when every student already delivered', async () => {
+    const anaDelivery = aDelivery();
+    const brunoDelivery = aDelivery({
+      id: 'delivery-2',
+      url: 'https://github.com/uefs/entrega-bruno',
+      enviadoPor: { id: bruno.id, nome: bruno.nome },
+    });
+    vi.mocked(problemService.listDeliveries).mockResolvedValue({
+      minhaEntregaId: null,
+      entregas: [anaDelivery, brunoDelivery],
+    });
+    vi.mocked(roomService.listStudents).mockResolvedValue([ana, bruno]);
+    renderSection(true);
+    await openSection(/2\/2 entregues/i);
+
+    expect(screen.getByText('Todos os alunos enviaram a entrega.')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('list', { name: 'Alunos que entregaram' })).getAllByRole('listitem'),
+    ).toHaveLength(2);
   });
 });

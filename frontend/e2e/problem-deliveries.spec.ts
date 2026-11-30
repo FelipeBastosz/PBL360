@@ -25,8 +25,11 @@ test.describe('E2E Full-Stack: entrega individual do problema', () => {
     await skipIfBackendUnavailable();
   });
 
-  test('aluno envia o próprio link no celular e o professor vê quem entregou', async ({ page }) => {
+  test('aluno envia e troca o próprio link no celular e o professor vê o link atual', async ({
+    page,
+  }) => {
     const link = `https://drive.google.com/drive/folders/e2e-${Date.now()}`;
+    const updatedLink = `https://github.com/uefs/entrega-e2e-${Date.now()}`;
 
     await loginAsStudent(page);
     await openSeedProblem(page);
@@ -49,9 +52,14 @@ test.describe('E2E Full-Stack: entrega individual do problema', () => {
     );
     expect(fitsScreen).toBe(true);
 
+    await studentSection.getByRole('textbox', { name: /novo link da entrega/i }).fill(updatedLink);
+    await studentSection.getByRole('button', { name: 'Atualizar meu link' }).click();
+    await expect(studentSection.getByRole('link', { name: updatedLink })).toBeVisible();
+    await expect(studentSection.getByRole('link', { name: link })).toHaveCount(0);
+
     await page.reload();
     const reloaded = await openDeliverySection(page);
-    await expect(reloaded.getByRole('link', { name: link })).toBeVisible();
+    await expect(reloaded.getByRole('link', { name: updatedLink })).toBeVisible();
 
     await logout(page);
     await loginAsTeacher(page);
@@ -60,7 +68,11 @@ test.describe('E2E Full-Stack: entrega individual do problema', () => {
 
     const delivered = teacherSection.getByRole('list', { name: 'Alunos que entregaram' });
     const studentRow = delivered.getByRole('listitem').filter({ hasText: SEED_STUDENT });
-    await expect(studentRow.getByRole('link', { name: link })).toHaveAttribute('href', link);
+    await expect(studentRow.getByRole('link', { name: updatedLink })).toHaveAttribute(
+      'href',
+      updatedLink,
+    );
+    await expect(studentRow.getByRole('link', { name: link })).toHaveCount(0);
     await expect(
       teacherSection.getByRole('list', { name: 'Alunos com entrega pendente' }),
     ).not.toContainText(SEED_STUDENT);
