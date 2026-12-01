@@ -7,7 +7,7 @@ import { StudentAvatar } from '../roll-call/StudentAvatar';
 export function PokerCard({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className="flex flex-col overflow-hidden rounded-2xl border border-border-subtle bg-elevated shadow-[0_1px_2px_rgb(0_0_0/0.08)]">
-      <div className="h-1 bg-brand-primary" />
+      <div className="h-1 bg-brand-stripe" />
       <div className={cn('flex flex-col gap-3 p-4', className)}>{children}</div>
     </div>
   );

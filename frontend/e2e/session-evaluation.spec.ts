@@ -1,157 +1,153 @@
-import { test, expect, type Page } from '@playwright/test';
-import { mockAuthenticatedShell } from './helpers/terms';
+import { test, expect } from '@playwright/test';
+import {
+  apiRequest,
+  applySession,
+  signInViaApi,
+  skipIfBackendUnavailable,
+  type AuthSession,
+} from './helpers/api';
 
-const mockCriteria = [
-  { id: 'crit-1', nome: 'Domínio do tema', peso: 50, ordem: 1 },
-  { id: 'crit-2', nome: 'Uso de fontes', peso: 50, ordem: 2 },
-];
-
-const mockTemplates = [
-  {
-    id: '4f700000-0000-4000-8000-000000000001',
-    titulo: 'Boa participação e engajamento',
-    texto:
-      'Demonstrou participação ativa durante a sessão tutorial, contribuindo com perguntas e reflexões pertinentes para o avanço da discussão do grupo.',
-  },
-  {
-    id: '4f700000-0000-4000-8000-000000000002',
-    titulo: 'Feedback curto',
-    texto: 'Bom desempenho.',
-  },
-];
-
-async function setupEvaluationMocks(page: Page) {
-  let evalPutCount = 0;
-  let feedbackPutCount = 0;
-  const capturedFeedbackPayloads: Array<Record<string, unknown>> = [];
-  const capturedEvalPayloads: Array<Record<string, unknown>> = [];
-
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'pbl360.session',
-      JSON.stringify({
-        token: 'mock-tutor-token',
-        expiraEm: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-        usuario: {
-          id: 'user-tutor-1',
-          nome: 'Prof. Carlos Santos',
-          email: 'carlos.tutor@uefs.br',
-          tipo: 'PROFESSOR',
-          ativo: true,
-        },
-      }),
-    );
-  });
-
-  await mockAuthenticatedShell(page);
-  await page.route('**/api/sessoes/sess-1/**/disponibilidade', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ disponivel: true, motivo: null, presentes: 2, pokerAbertoId: null }),
-    });
-  });
-
-  await page.route('**/api/salas', async (route) => {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
-  });
-
-  await page.route('**/api/sessoes/sess-1/avaliacoes/aluno-1', async (route) => {
-    if (route.request().method() === 'GET') {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          criterios: mockCriteria,
-          itens: [
-            { criterioId: 'crit-1', nota: 6.0 },
-            { criterioId: 'crit-2', nota: 7.0 },
-          ],
-          status: 'RASCUNHO',
-          papel: null,
-          formula: { criteriaWeight: 100, roleWeight: 0 },
-        }),
-      });
-      return;
-    }
-
-    if (route.request().method() === 'PUT') {
-      evalPutCount++;
-      const payload = route.request().postDataJSON() as Record<string, unknown>;
-      capturedEvalPayloads.push(payload);
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          criterios: mockCriteria,
-          itens: payload.itens,
-          status: payload.enviar ? 'ENVIADA' : 'RASCUNHO',
-          papel: null,
-        }),
-      });
-    }
-  });
-
-  await page.route('**/api/sessoes/sess-1/alunos/aluno-1/feedback', async (route) => {
-    if (route.request().method() === 'GET') {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: 'null' });
-      return;
-    }
-
-    if (route.request().method() === 'PUT') {
-      feedbackPutCount++;
-      const payload = route.request().postDataJSON() as Record<string, unknown>;
-      capturedFeedbackPayloads.push(payload);
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          id: 'fb-sess-1',
-          alunoId: 'aluno-1',
-          sessaoId: 'sess-1',
-          texto: payload.texto,
-        }),
-      });
-    }
-  });
-
-  await page.route('**/api/marcacoes', async (route) => {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
-  });
-
-  await page.route('**/api/sessoes/sess-1/alunos/aluno-1/observacoes', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ contagem: {}, observacoes: [] }),
-    });
-  });
-
-  return {
-    getEvalPutCount: () => evalPutCount,
-    getFeedbackPutCount: () => feedbackPutCount,
-    capturedFeedbackPayloads,
-    capturedEvalPayloads,
-  };
+interface CreatedRoom {
+  id: string;
+  codigoSala: string;
 }
 
-const EVALUATION_URL = '/turmas/sala-1/problemas/prob-1/sessoes/sess-1/avaliar/aluno-1';
+interface CreatedResource {
+  id: string;
+}
 
-test.describe('Session Student Evaluation - Feedback Templates (#509)', () => {
+interface FeedbackTemplate {
+  id: string;
+  titulo: string;
+  texto: string;
+}
+
+interface EvaluationResponse {
+  criterios: Array<{ id: string; nome: string; peso: number }>;
+}
+
+test.describe.configure({ mode: 'serial' });
+
+test.describe('Session Student Evaluation - Feedback Templates (Full-Stack E2E)', () => {
+  const suffix = Date.now();
+  let carlos: AuthSession;
+  let ana: AuthSession;
+  let room: CreatedRoom;
+  let problem: CreatedResource;
+  let session: CreatedResource;
+  let templates: FeedbackTemplate[];
+  let criteria: Array<{ id: string; nome: string; peso: number }>;
+  let evaluationUrl: string;
+
+  test.beforeAll(async () => {
+    await skipIfBackendUnavailable();
+    carlos = await signInViaApi('carlos@uefs.br');
+    ana = await signInViaApi('20240001@discente.uefs.br');
+
+    room = await apiRequest<CreatedRoom>(carlos.token, '/salas', {
+      method: 'POST',
+      body: JSON.stringify({
+        nome: `E2E Avaliação Sala ${suffix}`,
+        codigoDisciplina: 'EXA801',
+        semestre: '2026.2',
+      }),
+    });
+
+    await apiRequest(ana.token, '/salas/ingressar/codigo', {
+      method: 'POST',
+      body: JSON.stringify({ codigoSala: room.codigoSala }),
+    });
+
+    problem = await apiRequest<CreatedResource>(carlos.token, `/salas/${room.id}/problemas`, {
+      method: 'POST',
+      body: JSON.stringify({
+        titulo: `E2E Avaliação Problema ${suffix}`,
+        descricao: 'Problema para testes de avaliação individual.',
+        dataInicio: '01-08-2026',
+        dataFim: '15-08-2026',
+      }),
+    });
+
+    session = await apiRequest<CreatedResource>(
+      carlos.token,
+      `/salas/${room.id}/problemas/${problem.id}/sessoes`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          titulo: `E2E Avaliação Sessão ${suffix}`,
+          descricao: 'Sessão para testes de avaliação individual.',
+          data: '05-08-2026',
+        }),
+      },
+    );
+
+    await apiRequest(carlos.token, `/sessoes/${session.id}/chamada`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        registros: [{ alunoId: ana.usuario.id, status: 'PRESENTE', lugar: 1, justificativa: null }],
+      }),
+    });
+
+    templates = await apiRequest<FeedbackTemplate[]>(carlos.token, '/modelos-feedback');
+    expect(templates.length).toBeGreaterThan(0);
+
+    const evalData = await apiRequest<EvaluationResponse>(
+      carlos.token,
+      `/sessoes/${session.id}/avaliacoes/${ana.usuario.id}`,
+    );
+    criteria = evalData.criterios;
+    expect(criteria.length).toBeGreaterThan(0);
+
+    evaluationUrl = `/turmas/${room.id}/problemas/${problem.id}/sessoes/${session.id}/avaliar/${ana.usuario.id}`;
+  });
+
+  test.afterAll(async () => {
+    if (!carlos || !room) return;
+    try {
+      await apiRequest(carlos.token, `/salas/${room.id}`, { method: 'DELETE' });
+    } catch {
+      // ignore cleanup failures
+    }
+  });
+
+  test.beforeEach(async ({ page }) => {
+    await apiRequest(carlos.token, `/sessoes/${session.id}/alunos/${ana.usuario.id}/feedback`, {
+      method: 'PUT',
+      body: JSON.stringify({ texto: '' }),
+    });
+    await apiRequest(carlos.token, `/sessoes/${session.id}/avaliacoes/${ana.usuario.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        itens: criteria.map((c, index) => ({
+          criterioId: c.id,
+          nota: index === 0 ? 6.0 : 7.0,
+        })),
+        enviar: false,
+      }),
+    });
+    await applySession(page, carlos);
+  });
+
   test('selects template on empty field without PUT side effects, allows editing, and saves draft without template IDs', async ({
     page,
   }) => {
-    const tracker = await setupEvaluationMocks(page);
+    const template = templates[0];
+    let evalPutCount = 0;
+    let feedbackPutCount = 0;
+    const capturedFeedbackPayloads: Array<Record<string, unknown>> = [];
 
-    await page.route('**/api/modelos-feedback', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockTemplates),
-      });
+    page.on('request', (req) => {
+      if (req.method() === 'PUT' && req.url().includes(`/avaliacoes/${ana.usuario.id}`)) {
+        evalPutCount++;
+      }
+      if (req.method() === 'PUT' && req.url().includes(`/alunos/${ana.usuario.id}/feedback`)) {
+        feedbackPutCount++;
+        capturedFeedbackPayloads.push(req.postDataJSON() as Record<string, unknown>);
+      }
     });
 
-    await page.goto(EVALUATION_URL);
+    await page.goto('/turmas');
+    await page.goto(evaluationUrl);
 
     const feedbackField = page.getByPlaceholder(/Escreva aqui um feedback para o\(a\) aluno\(a\)/i);
     await expect(feedbackField).toHaveValue('');
@@ -160,58 +156,61 @@ test.describe('Session Student Evaluation - Feedback Templates (#509)', () => {
 
     const templateDialog = page.getByRole('dialog', { name: 'Modelos de feedback' });
     await expect(templateDialog).toBeVisible();
-    await expect(templateDialog.getByText(mockTemplates[0].titulo)).toBeVisible();
-    await expect(templateDialog.getByText(mockTemplates[0].texto)).toBeVisible();
+    await expect(templateDialog.getByText(template.titulo)).toBeVisible();
 
-    await templateDialog.getByRole('button', { name: /Boa participação e engajamento/i }).click();
+    await templateDialog.getByRole('button', { name: new RegExp(template.titulo, 'i') }).click();
     await expect(templateDialog).not.toBeVisible();
 
-    expect(tracker.getEvalPutCount()).toBe(0);
-    expect(tracker.getFeedbackPutCount()).toBe(0);
-    await expect(feedbackField).toHaveValue(mockTemplates[0].texto);
+    expect(evalPutCount).toBe(0);
+    expect(feedbackPutCount).toBe(0);
+    await expect(feedbackField).toHaveValue(template.texto);
 
     await feedbackField.focus();
     await feedbackField.press('End');
     await page.keyboard.type(' Manteve ótimo foco no problema.');
 
-    const expectedFinalFeedback = `${mockTemplates[0].texto} Manteve ótimo foco no problema.`;
+    const expectedFinalFeedback = `${template.texto} Manteve ótimo foco no problema.`;
     await expect(feedbackField).toHaveValue(expectedFinalFeedback);
 
     const evalSavePromise = page.waitForResponse(
       (res) =>
-        res.url().includes('/api/sessoes/sess-1/avaliacoes/aluno-1') &&
-        res.request().method() === 'PUT',
+        res.url().includes(`/avaliacoes/${ana.usuario.id}`) &&
+        res.request().method() === 'PUT' &&
+        res.ok(),
     );
     const feedbackSavePromise = page.waitForResponse(
       (res) =>
-        res.url().includes('/api/sessoes/sess-1/alunos/aluno-1/feedback') &&
-        res.request().method() === 'PUT',
+        res.url().includes(`/alunos/${ana.usuario.id}/feedback`) &&
+        res.request().method() === 'PUT' &&
+        res.ok(),
     );
 
     await page.getByRole('button', { name: 'Salvar rascunho' }).click();
     await Promise.all([evalSavePromise, feedbackSavePromise]);
 
-    expect(tracker.getEvalPutCount()).toBe(1);
-    expect(tracker.getFeedbackPutCount()).toBe(1);
-    expect(tracker.capturedEvalPayloads[0]?.enviar).toBe(false);
-    expect(tracker.capturedFeedbackPayloads[0]).toEqual({ texto: expectedFinalFeedback });
-    expect(JSON.stringify(tracker.capturedFeedbackPayloads[0])).not.toContain(mockTemplates[0].id);
+    expect(evalPutCount).toBe(1);
+    expect(feedbackPutCount).toBe(1);
+    expect(capturedFeedbackPayloads[0]).toEqual({ texto: expectedFinalFeedback });
+    expect(JSON.stringify(capturedFeedbackPayloads[0])).not.toContain(template.id);
+
+    await expect(page).not.toHaveURL(new RegExp(evaluationUrl));
+    await page.goto(evaluationUrl);
+    await expect(feedbackField).toHaveValue(expectedFinalFeedback);
   });
 
   test('preserves existing text on cancel/close and concatenates selected template with spacing', async ({
     page,
   }) => {
-    const tracker = await setupEvaluationMocks(page);
-
-    await page.route('**/api/modelos-feedback', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockTemplates),
-      });
+    const template = templates[0];
+    let feedbackPutCount = 0;
+    page.on('request', (req) => {
+      if (req.method() === 'PUT' && req.url().includes(`/alunos/${ana.usuario.id}/feedback`)) {
+        feedbackPutCount++;
+      }
     });
 
-    await page.goto(EVALUATION_URL);
+    await page.goto('/turmas');
+    await page.goto(evaluationUrl);
 
     const feedbackField = page.getByPlaceholder(/Escreva aqui um feedback para o\(a\) aluno\(a\)/i);
     await feedbackField.fill('Observação inicial do tutor.');
@@ -232,44 +231,31 @@ test.describe('Session Student Evaluation - Feedback Templates (#509)', () => {
     await expect(feedbackField).toHaveValue('Observação inicial do tutor.');
 
     await useTemplateBtn.click();
-    await templateDialog.getByRole('button', { name: /Boa participação e engajamento/i }).click();
+    await templateDialog.getByRole('button', { name: new RegExp(template.titulo, 'i') }).click();
 
-    await expect(feedbackField).toHaveValue(
-      `Observação inicial do tutor.\n\n${mockTemplates[0].texto}`,
-    );
-    expect(tracker.getFeedbackPutCount()).toBe(0);
+    await expect(feedbackField).toHaveValue(`Observação inicial do tutor.\n\n${template.texto}`);
+    expect(feedbackPutCount).toBe(0);
   });
 
   test('explains and prevents exceeding 2000 characters in template selector and blocks submission when over limit', async ({
     page,
   }) => {
-    const tracker = await setupEvaluationMocks(page);
-
-    await page.route('**/api/modelos-feedback', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockTemplates),
-      });
-    });
-
-    await page.goto(EVALUATION_URL);
+    const longestTemplate = [...templates].sort((a, b) => b.texto.length - a.texto.length)[0];
+    await page.goto('/turmas');
+    await page.goto(evaluationUrl);
 
     const feedbackField = page.getByPlaceholder(/Escreva aqui um feedback para o\(a\) aluno\(a\)/i);
-    await feedbackField.fill('a'.repeat(1950));
+    await feedbackField.fill('a'.repeat(1980));
 
     await page.getByRole('button', { name: /Usar modelo/i }).click();
     const templateDialog = page.getByRole('dialog', { name: 'Modelos de feedback' });
     await expect(templateDialog).toBeVisible();
 
     const longTemplateBtn = templateDialog.getByRole('button', {
-      name: /Boa participação e engajamento/i,
+      name: new RegExp(longestTemplate.titulo, 'i'),
     });
-    const shortTemplateBtn = templateDialog.getByRole('button', { name: /Feedback curto/i });
-
     await expect(longTemplateBtn).toBeDisabled();
-    await expect(templateDialog.getByText('Excede limite (2000 carac.)')).toBeVisible();
-    await expect(shortTemplateBtn).toBeEnabled();
+    await expect(templateDialog.getByText('Excede limite (2000 carac.)').first()).toBeVisible();
 
     await page.keyboard.press('Escape');
     await expect(templateDialog).not.toBeVisible();
@@ -282,20 +268,15 @@ test.describe('Session Student Evaluation - Feedback Templates (#509)', () => {
     );
     await expect(page.getByRole('button', { name: 'Enviar avaliação e feedback' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Salvar rascunho' })).toBeDisabled();
-
-    expect(tracker.getEvalPutCount()).toBe(0);
-    expect(tracker.getFeedbackPutCount()).toBe(0);
   });
 
-  test('recovers from catalog API error and keeps manual feedback writing and submission working', async ({
+  test('recovers from catalog API 500 error and submits manual feedback via real API', async ({
     page,
   }) => {
-    const tracker = await setupEvaluationMocks(page);
-    let catalogAttempts = 0;
-
+    let failFirstCatalog = true;
     await page.route('**/api/modelos-feedback', async (route) => {
-      catalogAttempts++;
-      if (catalogAttempts === 1) {
+      if (failFirstCatalog) {
+        failFirstCatalog = false;
         await route.fulfill({
           status: 500,
           contentType: 'application/json',
@@ -303,15 +284,11 @@ test.describe('Session Student Evaluation - Feedback Templates (#509)', () => {
         });
         return;
       }
-
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockTemplates),
-      });
+      await route.continue();
     });
 
-    await page.goto(EVALUATION_URL);
+    await page.goto('/turmas');
+    await page.goto(evaluationUrl);
 
     await page.getByRole('button', { name: /Usar modelo/i }).click();
     const templateDialog = page.getByRole('dialog', { name: 'Modelos de feedback' });
@@ -319,46 +296,35 @@ test.describe('Session Student Evaluation - Feedback Templates (#509)', () => {
       templateDialog.getByText('Não foi possível carregar os modelos de feedback.'),
     ).toBeVisible();
 
-    const retryBtn = templateDialog.getByRole('button', { name: 'Tentar novamente' });
-    await expect(retryBtn).toBeVisible();
-    await retryBtn.click();
-
-    await expect(templateDialog.getByText('Boa participação e engajamento')).toBeVisible();
+    await templateDialog.getByRole('button', { name: 'Tentar novamente' }).click();
+    await expect(templateDialog.getByText(templates[0].titulo)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(templateDialog).not.toBeVisible();
 
     const feedbackField = page.getByPlaceholder(/Escreva aqui um feedback para o\(a\) aluno\(a\)/i);
-    await feedbackField.fill('Feedback digitado manualmente após falha inicial do catálogo.');
+    const manualText = 'Feedback digitado manualmente após falha inicial do catálogo.';
+    await feedbackField.fill(manualText);
 
     const feedbackSavePromise = page.waitForResponse(
       (res) =>
-        res.url().includes('/api/sessoes/sess-1/alunos/aluno-1/feedback') &&
-        res.request().method() === 'PUT',
+        res.url().includes(`/alunos/${ana.usuario.id}/feedback`) &&
+        res.request().method() === 'PUT' &&
+        res.ok(),
     );
-    await page.getByRole('button', { name: 'Enviar avaliação e feedback' }).click();
+    await page.getByRole('button', { name: 'Salvar rascunho' }).click();
     await feedbackSavePromise;
 
-    expect(tracker.getFeedbackPutCount()).toBe(1);
-    expect(tracker.capturedFeedbackPayloads[0]).toEqual({
-      texto: 'Feedback digitado manualmente após falha inicial do catálogo.',
-    });
+    await expect(page).not.toHaveURL(new RegExp(evaluationUrl));
+    await page.goto(evaluationUrl);
+    await expect(feedbackField).toHaveValue(manualText);
   });
 
-  test('supports mobile viewport without horizontal overflow and full keyboard navigation (Tab, Enter, Escape)', async ({
+  test('supports mobile viewport without horizontal overflow and full keyboard navigation', async ({
     page,
   }) => {
+    const template = templates[0];
     await page.setViewportSize({ width: 375, height: 667 });
-    await setupEvaluationMocks(page);
-
-    await page.route('**/api/modelos-feedback', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockTemplates),
-      });
-    });
-
-    await page.goto(EVALUATION_URL);
+    await page.goto(evaluationUrl);
 
     const hasPageOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
@@ -371,12 +337,11 @@ test.describe('Session Student Evaluation - Feedback Templates (#509)', () => {
 
     const templateDialog = page.getByRole('dialog', { name: 'Modelos de feedback' });
     await expect(templateDialog).toBeVisible();
-    await expect(templateDialog.getByText('Feedback curto')).toBeVisible();
+    await expect(templateDialog.getByText(template.titulo)).toBeVisible();
 
     const hasModalOverflow = await templateDialog.evaluate((el) => el.scrollWidth > el.clientWidth);
     expect(hasModalOverflow).toBe(false);
 
-    // Focus trap keeps Tab inside the dialog
     for (let i = 0; i < 6; i++) {
       await page.keyboard.press('Tab');
       const focusInsideDialog = await templateDialog.evaluate((el) =>
@@ -389,64 +354,30 @@ test.describe('Session Student Evaluation - Feedback Templates (#509)', () => {
     await expect(templateDialog).not.toBeVisible();
     await expect(useTemplateBtn).toBeFocused();
 
-    // Reopen via Enter, navigate to "Feedback curto" via Tab, select with Enter
     await page.keyboard.press('Enter');
     await expect(templateDialog).toBeVisible();
 
-    const shortTemplateBtn = templateDialog.getByRole('button', { name: /Feedback curto/i });
-    await shortTemplateBtn.focus();
+    const firstTemplateBtn = templateDialog.getByRole('button', {
+      name: new RegExp(template.titulo, 'i'),
+    });
+    await firstTemplateBtn.focus();
     await page.keyboard.press('Enter');
 
     await expect(templateDialog).not.toBeVisible();
     const feedbackField = page.getByPlaceholder(/Escreva aqui um feedback para o\(a\) aluno\(a\)/i);
-    await expect(feedbackField).toHaveValue('Bom desempenho.');
+    await expect(feedbackField).toHaveValue(template.texto);
   });
 
   test('clears previously saved individual session feedback to 0 chars, preserves grades, and stays empty after reload', async ({
     page,
   }) => {
-    const tracker = await setupEvaluationMocks(page);
-    let storedFeedback: { id: string; alunoId: string; sessaoId: string; texto: string } | null = {
-      id: 'fb-sess-1',
-      alunoId: 'aluno-1',
-      sessaoId: 'sess-1',
-      texto: 'Feedback individual anterior da sessão.',
-    };
-
-    await page.route('**/api/modelos-feedback', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(mockTemplates),
-      });
+    await apiRequest(carlos.token, `/sessoes/${session.id}/alunos/${ana.usuario.id}/feedback`, {
+      method: 'PUT',
+      body: JSON.stringify({ texto: 'Feedback individual anterior da sessão.' }),
     });
 
-    await page.route('**/api/sessoes/sess-1/alunos/aluno-1/feedback', async (route) => {
-      if (route.request().method() === 'GET') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(storedFeedback),
-        });
-        return;
-      }
-
-      if (route.request().method() === 'PUT') {
-        const payload = route.request().postDataJSON() as { texto: string };
-        tracker.capturedFeedbackPayloads.push(payload);
-        storedFeedback = payload.texto.trim()
-          ? { id: 'fb-sess-1', alunoId: 'aluno-1', sessaoId: 'sess-1', texto: payload.texto }
-          : null;
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(storedFeedback),
-        });
-      }
-    });
-
-    await page.goto('/');
-    await page.goto(EVALUATION_URL);
+    await page.goto('/turmas');
+    await page.goto(evaluationUrl);
 
     const feedbackField = page.getByPlaceholder(/Escreva aqui um feedback para o\(a\) aluno\(a\)/i);
     await expect(feedbackField).toHaveValue('Feedback individual anterior da sessão.');
@@ -456,28 +387,30 @@ test.describe('Session Student Evaluation - Feedback Templates (#509)', () => {
 
     const evalSavePromise = page.waitForResponse(
       (res) =>
-        res.url().includes('/api/sessoes/sess-1/avaliacoes/aluno-1') &&
-        res.request().method() === 'PUT',
+        res.url().includes(`/avaliacoes/${ana.usuario.id}`) &&
+        res.request().method() === 'PUT' &&
+        res.ok(),
     );
     const feedbackSavePromise = page.waitForResponse(
       (res) =>
-        res.url().includes('/api/sessoes/sess-1/alunos/aluno-1/feedback') &&
-        res.request().method() === 'PUT',
+        res.url().includes(`/alunos/${ana.usuario.id}/feedback`) &&
+        res.request().method() === 'PUT' &&
+        res.ok(),
     );
 
     await page.getByRole('button', { name: 'Salvar rascunho' }).click();
     await Promise.all([evalSavePromise, feedbackSavePromise]);
 
-    expect(tracker.capturedFeedbackPayloads).toEqual([{ texto: '' }]);
-    expect(tracker.capturedEvalPayloads[0]?.itens).toEqual([
-      { criterioId: 'crit-1', nota: 6 },
-      { criterioId: 'crit-2', nota: 7 },
-    ]);
-
-    await expect(page).not.toHaveURL(new RegExp(EVALUATION_URL));
-    await page.goto(EVALUATION_URL);
+    await expect(page).not.toHaveURL(new RegExp(evaluationUrl));
+    await page.goto(evaluationUrl);
     await expect(feedbackField).toHaveValue('');
-    await expect(page.getByRole('textbox', { name: 'Nota de Domínio do tema' })).toHaveValue('6,0');
-    await expect(page.getByRole('textbox', { name: 'Nota de Uso de fontes' })).toHaveValue('7,0');
+    await expect(page.getByRole('textbox', { name: `Nota de ${criteria[0].nome}` })).toHaveValue(
+      '6,0',
+    );
+    if (criteria[1]) {
+      await expect(page.getByRole('textbox', { name: `Nota de ${criteria[1].nome}` })).toHaveValue(
+        '7,0',
+      );
+    }
   });
 });

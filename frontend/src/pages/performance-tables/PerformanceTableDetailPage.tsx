@@ -23,14 +23,14 @@ function DetailHeader({ title }: { title: string }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   return (
-    <header className="shrink-0 border-b border-brand-primary-border bg-brand-primary text-white">
+    <header className="shrink-0 border-b border-brand-primary-border bg-brand-primary text-brand-on-primary">
       <div className={cn(PAGE_CONTAINER_CLASS, 'flex h-16 items-center justify-between')}>
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => navigate(-1)}
             aria-label="Voltar"
-            className="-ml-1 rounded-full p-2 transition-transform hover:bg-white/10 active:scale-90"
+            className="-ml-1 rounded-full p-2 transition-transform hover:bg-brand-on-primary/10 active:scale-90"
           >
             <ChevronLeftIcon className="size-6" strokeWidth={2} />
           </button>
@@ -114,7 +114,7 @@ function DetailActionButtons({ apply }: { apply: ReturnType<typeof useApplyTable
         <button
           type="button"
           onClick={apply.editAppliedTable}
-          className="w-full rounded-[14px] bg-brand-primary py-3.5 text-base font-bold text-white shadow-lg transition-transform hover:bg-brand-primary-hover"
+          className="w-full rounded-[14px] border border-brand-primary-border bg-brand-primary py-3.5 text-base font-bold text-brand-on-primary shadow-lg transition-transform hover:bg-brand-primary-hover"
         >
           Editar fórmula
         </button>
@@ -127,7 +127,7 @@ function DetailActionButtons({ apply }: { apply: ReturnType<typeof useApplyTable
         type="button"
         onClick={apply.openModal}
         disabled={apply.isApplying || apply.isSessionLocked}
-        className="w-full rounded-[14px] bg-brand-primary py-3.5 text-base font-bold text-white shadow-lg transition-transform hover:bg-brand-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
+        className="w-full rounded-[14px] border border-brand-primary-border bg-brand-primary py-3.5 text-base font-bold text-brand-on-primary shadow-lg transition-transform hover:bg-brand-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
       >
         Aplicar fórmula
       </button>

@@ -108,6 +108,29 @@ describe('Swagger (e2e)', () => {
     ]);
   });
 
+  it('documents the individual delivery endpoints under the Entregas tag', () => {
+    const deliveriesPath = '/api/salas/{salaId}/problemas/{problemaId}/entregas';
+    const deliveries = document.paths[deliveriesPath]!;
+
+    expect(deliveries.post!.tags).toEqual(['Entregas']);
+    expect(deliveries.get!.tags).toEqual(['Entregas']);
+    expect(Object.keys(deliveries.post!.responses).sort()).toEqual([
+      '201',
+      '400',
+      '401',
+      '403',
+      '404',
+    ]);
+    expect(Object.keys(deliveries.get!.responses).sort()).toEqual([
+      '200',
+      '400',
+      '401',
+      '403',
+      '404',
+    ]);
+    expect(Object.keys(document.paths).some((path) => path.includes('participacao'))).toBe(false);
+  });
+
   it('documents the required title in the problem update', () => {
     const schema = document.components.schemas.UpdateProblemDto!;
 

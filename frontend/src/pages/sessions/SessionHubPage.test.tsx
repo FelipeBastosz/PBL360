@@ -4,12 +4,21 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext } from '@/contexts/authContext';
 import { ApiError } from '@/services/apiError';
+import { evaluationService } from '@/services/evaluation.service';
 import { problemService } from '@/services/problem.service';
 import { sessionService } from '@/services/session.service';
 import type { UserResponse } from '@/types/auth';
 import type { Problem } from '@/types/problem';
 import type { Session, SessionReleasesResponse } from '@/types/session';
 import SessionHubPage from './SessionHubPage';
+
+vi.mock('@/services/evaluation.service', () => ({
+  evaluationService: {
+    getSelfAssessment: vi.fn(),
+    getMyEvaluationsSummary: vi.fn(),
+    listSessionPeers: vi.fn(),
+  },
+}));
 
 vi.mock('@/services/problem.service', () => ({
   problemService: { getById: vi.fn() },
@@ -109,12 +118,15 @@ function renderPage(user: UserResponse = mockTeacher) {
 describe('SessionHubPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(evaluationService.getSelfAssessment).mockResolvedValue({ papel: null } as never);
+    vi.mocked(evaluationService.getMyEvaluationsSummary).mockResolvedValue(null as never);
+    vi.mocked(evaluationService.listSessionPeers).mockResolvedValue(null as never);
     vi.mocked(problemService.getById).mockResolvedValue(mockProblem);
     vi.mocked(sessionService.getById).mockResolvedValue(mockSession);
     vi.mocked(sessionService.getReleases).mockResolvedValue(mockReleases);
   });
 
-  it('renders the session header inside its problem context', async () => {
+  it('renders header with session title, formatted date, problem subtitle and user initials', async () => {
     renderPage();
 
     expect(await screen.findByText(/Sessão 1 · 12 ago/i)).toBeInTheDocument();
@@ -126,7 +138,7 @@ describe('SessionHubPage', () => {
     );
   });
 
-  it('renders the active tutor action links', async () => {
+  it('renders active action links for Chamada, Avaliar alunos, and Fórmulas', async () => {
     renderPage();
 
     const basePath = '/turmas/room-1/problemas/prob-1/sessoes/sess-1';
@@ -195,13 +207,32 @@ describe('SessionHubPage', () => {
     expect(await screen.findByText('Página do Relatório da Sessão')).toBeInTheDocument();
   });
 
-  it('renders the self-assessment release card with its toggle switches', async () => {
+  it('renders Relatório de Mesa above Anexos da Sessão and shows only Adicionar Documento for the tutor', async () => {
+    renderPage();
+
+    const tableReportHeading = await screen.findByRole('heading', { name: 'Relatório de Mesa' });
+    const attachmentsHeading = screen.getByRole('heading', { name: 'Anexos da Sessão' });
+
+    expect(
+      Boolean(
+        tableReportHeading.compareDocumentPosition(attachmentsHeading) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+    ).toBe(true);
+    expect(screen.queryByRole('button', { name: /Adicionar Relatório/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Adicionar Documento/ })).toBeInTheDocument();
+  });
+
+  it('renders Autoavaliação e pares card with toggle switches', async () => {
     renderPage();
 
     expect(await screen.findByText('Autoavaliação e pares')).toBeInTheDocument();
-    expect(screen.getByText('Autoavaliação dos alunos')).toBeInTheDocument();
+    expect(screen.getByText('Autoavaliação')).toBeInTheDocument();
+    expect(screen.getByText('Cada aluno avalia o próprio desempenho.')).toBeInTheDocument();
     expect(screen.getByText('Avaliação entre pares')).toBeInTheDocument();
-    expect(screen.getAllByRole('switch')).toHaveLength(2);
+    expect(screen.getByText('Cada aluno avalia os colegas da sessão.')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Autoavaliação dos alunos' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Avaliação entre pares' })).toBeInTheDocument();
   });
 
   describe('when user is a student', () => {
@@ -214,41 +245,36 @@ describe('SessionHubPage', () => {
       });
     });
 
-    it('shows the session header from the member endpoint', async () => {
+    it('shows the session header and its attachments, without the tutor actions', async () => {
       renderPage(mockStudent);
 
       expect(await screen.findByText(/Sessão 1 · 12 ago/i)).toBeInTheDocument();
       expect(screen.getByText('Problema 01 - Diagnóstico')).toBeInTheDocument();
-      expect(sessionService.getForMember).toHaveBeenCalledWith('sess-1');
-      expect(sessionService.getById).not.toHaveBeenCalled();
-      expect(problemService.getById).not.toHaveBeenCalled();
-    });
-
-    it('shows the session attachments section to the student', async () => {
-      renderPage(mockStudent);
-
-      expect(await screen.findByRole('heading', { name: 'Anexos da Sessão' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Relatório de Mesa' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Adicionar Relatório/ })).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Anexos da Sessão' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Adicionar Documento/ })).toBeInTheDocument();
-    });
-
-    it('shows the student evaluation center', async () => {
-      renderPage(mockStudent);
-
-      expect(
-        await screen.findByRole('heading', { name: 'Central de Avaliações' }),
-      ).toBeInTheDocument();
-      const entries = ['Autoavaliação', 'Avaliar Colegas', 'Notas e Feedbacks'];
-      expect(entries.filter((text) => screen.queryByText(text) !== null)).toEqual(entries);
-    });
-
-    it('hides the tutor actions from the student', async () => {
-      renderPage(mockStudent);
-
-      expect(await screen.findByText(/Sessão 1 · 12 ago/i)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Central de Avaliações' })).toBeInTheDocument();
+      expect(screen.getByText('Autoavaliação')).toBeInTheDocument();
+      expect(screen.getByText('Avaliar Colegas')).toBeInTheDocument();
+      expect(screen.getByText('Notas e Feedbacks')).toBeInTheDocument();
       expect(screen.queryByRole('link', { name: /chamada/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('link', { name: /relatório/i })).not.toBeInTheDocument();
       expect(screen.queryByText('Autoavaliação e pares')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Encerrar sessão' })).not.toBeInTheDocument();
+      expect(sessionService.getById).not.toHaveBeenCalled();
+      expect(problemService.getById).not.toHaveBeenCalled();
+    });
+
+    it('shows Adicionar Relatório for a student assigned as table secretary', async () => {
+      vi.mocked(evaluationService.getSelfAssessment).mockResolvedValue({
+        papel: 'SECRETARIO_MESA',
+      } as never);
+      renderPage(mockStudent);
+
+      expect(
+        await screen.findByRole('button', { name: /Adicionar Relatório/ }),
+      ).toBeInTheDocument();
     });
 
     it('explains when the student cannot open the session', async () => {

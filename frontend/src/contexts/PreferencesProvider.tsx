@@ -156,21 +156,30 @@ async function persistUpdate(params: {
   }
 }
 
-function usePreferencesActions(params: {
+type PreferencesActionsParams = {
   userId: string | null;
   isSaving: boolean;
   stateRef: SyncStateRef;
   setPreferences: Dispatch<SetStateAction<UserPreferences>>;
   setIsSaving: Dispatch<SetStateAction<boolean>>;
   setErrorMessage: Dispatch<SetStateAction<string | null>>;
-}) {
+};
+
+function syncDomAndConfirm(stateRef: SyncStateRef): true {
+  applyPreferencesToDom(stateRef.current.current);
+  return true;
+}
+
+function usePreferencesActions(params: PreferencesActionsParams) {
   const { userId, isSaving, stateRef, setPreferences, setIsSaving, setErrorMessage } = params;
 
   const setTheme = useCallback(
     async (theme: ThemePreference) => {
       if (!userId) return false;
       const nextTheme = normalizeThemePreference(theme);
-      if (stateRef.current.current.tema === nextTheme && !isSaving) return true;
+      if (stateRef.current.current.tema === nextTheme && !isSaving) {
+        return syncDomAndConfirm(stateRef);
+      }
       return persistUpdate({
         userId,
         payload: { tema: nextTheme },
@@ -188,7 +197,9 @@ function usePreferencesActions(params: {
     async (hex: string) => {
       if (!userId) return false;
       const nextColor = normalizeHexColor(hex);
-      if (stateRef.current.current.cor === nextColor && !isSaving) return true;
+      if (stateRef.current.current.cor === nextColor && !isSaving) {
+        return syncDomAndConfirm(stateRef);
+      }
       return persistUpdate({
         userId,
         payload: { cor: nextColor },

@@ -30,13 +30,13 @@ export function ProblemGradesHeader({ room, problem, backTo }: ProblemGradesHead
         : '/turmas';
 
   return (
-    <header className="sticky top-0 z-30 border-b border-brand-primary-border bg-brand-primary text-white shadow-[0_6px_18px_-12px_var(--color-brand-shadow)]">
+    <header className="sticky top-0 z-30 border-b border-brand-primary-border bg-brand-primary text-brand-on-primary shadow-[0_6px_18px_-12px_var(--color-brand-shadow)]">
       <div className={cn(PAGE_CONTAINER_CLASS, 'flex h-16 items-center justify-between')}>
         <div className="flex items-center gap-3">
           <Link
             to={backTo || defaultBack}
             aria-label="Voltar para o problema"
-            className="-ml-1 rounded-full p-2 transition-[background-color,scale] duration-200 hover:bg-white/10 active:scale-90 focus-visible:outline-2 focus-visible:outline-white"
+            className="-ml-1 rounded-full p-2 transition-[background-color,scale] duration-200 hover:bg-brand-on-primary/10 active:scale-90 focus-visible:outline-2 focus-visible:outline-brand-on-primary"
           >
             <ChevronLeftIcon className="size-6" aria-hidden />
           </Link>
@@ -44,10 +44,10 @@ export function ProblemGradesHeader({ room, problem, backTo }: ProblemGradesHead
             <h1 className="text-base font-semibold leading-tight sm:text-lg">
               {problem?.titulo || 'Relatório Final'}
             </h1>
-            {turma && <span className="text-xs text-white/70">{turma}</span>}
+            {turma && <span className="text-xs text-brand-on-primary/70">{turma}</span>}
           </div>
         </div>
-        <UserMenuButton user={user} className="animate-pop-in ring-2 ring-white/20" />
+        <UserMenuButton user={user} className="animate-pop-in ring-2 ring-brand-on-primary/20" />
       </div>
     </header>
   );

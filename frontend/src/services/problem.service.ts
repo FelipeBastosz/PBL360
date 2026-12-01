@@ -3,6 +3,8 @@ import type {
   Problem,
   ProblemAttachment,
   ProblemDeletionImpact,
+  ProblemDeliveries,
+  ProblemDelivery,
   ProblemPerformanceTable,
   UpdateProblemPayload,
 } from '@/types/problem';
@@ -12,6 +14,8 @@ import { api } from './api';
 const problemsOf = (roomId: string) => `/salas/${roomId}/problemas`;
 const attachmentsOf = (roomId: string, problemId: string) =>
   `${problemsOf(roomId)}/${problemId}/anexos`;
+const deliveriesOf = (roomId: string, problemId: string) =>
+  `${problemsOf(roomId)}/${problemId}/entregas`;
 
 export const problemService = {
   list: (roomId: string) => api.get<Problem[]>(problemsOf(roomId)).then((r) => r.data),
@@ -92,4 +96,11 @@ export const problemService = {
 
   deleteAttachment: (roomId: string, problemId: string, attachmentId: string) =>
     api.delete<void>(`${attachmentsOf(roomId, problemId)}/${attachmentId}`).then(() => undefined),
+
+  listDeliveries: (roomId: string, problemId: string) =>
+    api.get<ProblemDeliveries>(deliveriesOf(roomId, problemId)).then((r) => r.data),
+
+  // The API takes the author from the token and replaces only that student's previous link.
+  registerDelivery: (roomId: string, problemId: string, url: string) =>
+    api.post<ProblemDelivery>(deliveriesOf(roomId, problemId), { url }).then((r) => r.data),
 };

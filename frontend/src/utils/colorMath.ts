@@ -117,12 +117,21 @@ export function getRelativeLuminance(hex: string): number {
   return 0.2126 * linearizeChannel(r) + 0.7152 * linearizeChannel(g) + 0.0722 * linearizeChannel(b);
 }
 
+export const CONTRAST_LIGHT_HEX = '#FFFFFF';
+export const CONTRAST_DARK_HEX = '#0F172A';
+
 export function getContrastRatio(hexA: string, hexB: string): number {
   const lumA = getRelativeLuminance(hexA);
   const lumB = getRelativeLuminance(hexB);
   const lighter = Math.max(lumA, lumB);
   const darker = Math.min(lumA, lumB);
   return (lighter + 0.05) / (darker + 0.05);
+}
+
+export function getBestContrastColor(hex: string): string {
+  return getContrastRatio(hex, CONTRAST_LIGHT_HEX) >= getContrastRatio(hex, CONTRAST_DARK_HEX)
+    ? CONTRAST_LIGHT_HEX
+    : CONTRAST_DARK_HEX;
 }
 
 export function rgbToHsv({ r, g, b }: RgbColor): HsvColor {

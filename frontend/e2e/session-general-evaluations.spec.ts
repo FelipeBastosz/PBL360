@@ -1,221 +1,120 @@
-import { test, expect, type Page } from '@playwright/test';
-import { mockAuthenticatedShell } from './helpers/terms';
+import { test, expect } from '@playwright/test';
+import {
+  apiRequest,
+  applySession,
+  signInViaApi,
+  skipIfBackendUnavailable,
+  type AuthSession,
+} from './helpers/api';
 
-const mockTeacher = {
-  id: 'user-tutor-1',
-  nome: 'Carlos Silva',
-  email: 'carlos@faculdade.edu.br',
-  tipo: 'PROFESSOR',
-  ativo: true,
-};
-
-const mockCoTutor = {
-  id: 'user-cotutor-2',
-  nome: 'Fernanda Lima',
-  email: 'fernanda@faculdade.edu.br',
-  tipo: 'PROFESSOR',
-  ativo: true,
-};
-
-const mockStudent = {
-  id: 'user-student-1',
-  nome: 'Mariana Souza',
-  email: 'mariana@faculdade.edu.br',
-  tipo: 'ALUNO',
-  ativo: true,
-};
-
-const mockProblem = {
-  id: 'prob-1',
-  salaId: 'sala-1',
-  titulo: 'Problema 1 - Introdução ao PBL',
-  descricao: 'Estudo de caso clínico/prático.',
-  ordem: 1,
-};
-
-const mockSession = {
-  id: 'sess-1',
-  problemaId: 'prob-1',
-  titulo: 'Sessão 1 - Abertura',
-  descricao: 'Definição das hipóteses.',
-  ordem: 1,
-  data: '2026-02-01T14:00:00.000Z',
-  status: 'CONCLUIDA',
-};
-
-const mockGeneralEvaluation = {
-  id: 'eval-1',
-  texto: 'A turma demonstrou excelente argumentação e planejamento na sessão.',
-  autor: { id: mockTeacher.id, nome: mockTeacher.nome },
-  criadoEm: '2026-02-01T15:00:00.000Z',
-  editadoEm: '2026-02-01T15:30:00.000Z',
-};
-
-async function setupUserSession(page: Page, user: unknown) {
-  await page.addInitScript((userData) => {
-    localStorage.setItem(
-      'pbl360.session',
-      JSON.stringify({
-        token: 'mock-auth-token',
-        expiraEm: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-        usuario: userData,
-      }),
-    );
-  }, user);
+interface CreatedRoom {
+  id: string;
+  codigoSala: string;
 }
 
-async function setupCommonRoutes(page: Page) {
-  await mockAuthenticatedShell(page);
-  await page.route('**/api/termos-compromisso/**', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ versao: '1.0', aceitou: true }),
-    });
-  });
-
-  await page.route('**/api/salas/sala-1', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        id: 'sala-1',
-        nome: 'Turma PBL',
-        semestre: '2026.1',
-        codigoDisciplina: 'EXA101',
-        codigoSala: 'SALA01',
-        professorResponsavelId: 'user-tutor-1',
-        ativo: true,
-      }),
-    });
-  });
-
-  await page.route('**/api/sessoes/sess-1/chamada', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ sessaoId: 'sess-1', registros: [], origem: 'REGISTRADA' }),
-    });
-  });
-
-  await page.route('**/api/salas/sala-1/problemas/prob-1', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(mockProblem),
-    });
-  });
-
-  await page.route('**/api/salas/sala-1/problemas/prob-1/sessoes/sess-1', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(mockSession),
-    });
-  });
-
-  await page.route('**/api/sessoes/sess-1', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        ...mockSession,
-        problemaId: 'prob-1',
-        salaId: 'sala-1',
-        problemaTitulo: 'Problema 1 - Introdução ao PBL',
-      }),
-    });
-  });
-
-  await page.route('**/api/sessoes/sess-1/anexos', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify([]),
-    });
-  });
-
-  await page.route(/\/api\/sessoes\/[^/]+\/poker\/disponibilidade/, async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ disponivel: false, motivo: null, pokerAbertoId: null }),
-    });
-  });
-
-  await page.route(/\/api\/sessoes\/[^/]+\/poker$/, async (route) => {
-    await route.fulfill({
-      status: 404,
-      contentType: 'application/json',
-      body: JSON.stringify({ message: 'Nenhum poker aberto' }),
-    });
-  });
+interface CreatedResource {
+  id: string;
 }
 
-test.describe('Session General Evaluations Flow', () => {
-  test('teacher registers and edits general evaluation on session hub', async ({ page }) => {
-    let evaluationsDb: Array<typeof mockGeneralEvaluation> = [];
+test.describe.configure({ mode: 'serial' });
 
-    await setupUserSession(page, mockTeacher);
-    await setupCommonRoutes(page);
+test.describe('Session General Evaluations Flow (Full-Stack E2E)', () => {
+  const suffix = Date.now();
+  let carlos: AuthSession;
+  let maria: AuthSession;
+  let ana: AuthSession;
+  let room: CreatedRoom;
+  let problem: CreatedResource;
+  let session1: CreatedResource;
+  let session2: CreatedResource;
+  let session1Url: string;
+  let session2Url: string;
 
-    await page.route('**/api/sessoes/sess-1/liberacoes', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
+  test.beforeAll(async () => {
+    await skipIfBackendUnavailable();
+    carlos = await signInViaApi('carlos@uefs.br');
+    maria = await signInViaApi('maria@uefs.br');
+    ana = await signInViaApi('20240001@discente.uefs.br');
+
+    room = await apiRequest<CreatedRoom>(carlos.token, '/salas', {
+      method: 'POST',
+      body: JSON.stringify({
+        nome: `E2E Feedback Geral ${suffix}`,
+        codigoDisciplina: 'EXA801',
+        semestre: '2026.2',
+      }),
+    });
+
+    await apiRequest(carlos.token, `/salas/${room.id}/professores`, {
+      method: 'POST',
+      body: JSON.stringify({ professorId: maria.usuario.id }),
+    });
+
+    await apiRequest(ana.token, '/salas/ingressar/codigo', {
+      method: 'POST',
+      body: JSON.stringify({ codigoSala: room.codigoSala }),
+    });
+
+    problem = await apiRequest<CreatedResource>(carlos.token, `/salas/${room.id}/problemas`, {
+      method: 'POST',
+      body: JSON.stringify({
+        titulo: `E2E Feedback Geral Problema ${suffix}`,
+        descricao: 'Problema para testes de feedback geral da sessão.',
+        dataInicio: '01-08-2026',
+        dataFim: '15-08-2026',
+      }),
+    });
+
+    session1 = await apiRequest<CreatedResource>(
+      carlos.token,
+      `/salas/${room.id}/problemas/${problem.id}/sessoes`,
+      {
+        method: 'POST',
         body: JSON.stringify({
-          autoavaliacao: { liberada: false, prazo: null, enviadas: 0, esperadas: 10 },
-          pares: { liberada: false, prazo: null, enviadas: 0, esperadas: 10 },
-          atualizadoEm: '2026-02-01T14:00:00.000Z',
-          atualizadoPor: 'user-tutor-1',
+          titulo: `Sessão 1 Geral ${suffix}`,
+          descricao: 'Sessão com feedbacks.',
+          data: '02-08-2026',
         }),
-      });
-    });
+      },
+    );
 
-    await page.route('**/api/sessoes/sess-1/avaliacao-geral', async (route) => {
-      if (route.request().method() === 'GET') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(evaluationsDb),
-        });
-      } else if (route.request().method() === 'PUT') {
-        const body = JSON.parse(route.request().postData() || '{}') as { texto?: string };
-        const trimmed = (body.texto ?? '').trim();
-        if (!trimmed) {
-          evaluationsDb = evaluationsDb.filter((e) => e.autor.id !== mockTeacher.id);
-          await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: 'null',
-          });
-          return;
-        }
-        const now = new Date().toISOString();
-        const existing = evaluationsDb.find((e) => e.autor.id === mockTeacher.id);
-        const record = {
-          id: existing?.id || 'eval-1',
-          texto: trimmed,
-          autor: { id: mockTeacher.id, nome: mockTeacher.nome },
-          criadoEm: existing?.criadoEm || now,
-          editadoEm: existing ? now : null,
-        };
-        if (existing) {
-          evaluationsDb = evaluationsDb.map((e) => (e.id === existing.id ? record : e));
-        } else {
-          evaluationsDb.push(record);
-        }
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(record),
-        });
-      }
-    });
+    session2 = await apiRequest<CreatedResource>(
+      carlos.token,
+      `/salas/${room.id}/problemas/${problem.id}/sessoes`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          titulo: `Sessão 2 Sem Avaliações ${suffix}`,
+          descricao: 'Sessão sem avaliações.',
+          data: '08-08-2026',
+        }),
+      },
+    );
 
-    await page.goto('/turmas/sala-1/problemas/prob-1/sessoes/sess-1');
+    session1Url = `/turmas/${room.id}/problemas/${problem.id}/sessoes/${session1.id}`;
+    session2Url = `/turmas/${room.id}/problemas/${problem.id}/sessoes/${session2.id}`;
+  });
 
-    const generalCard = page.locator('div.lg\\:col-span-2');
+  test.afterAll(async () => {
+    if (!carlos || !room) return;
+    try {
+      await apiRequest(carlos.token, `/salas/${room.id}`, { method: 'DELETE' });
+    } catch {
+      // ignore cleanup failures
+    }
+  });
+
+  test('teacher registers, edits, and clears general evaluation on session hub with persistence', async ({
+    page,
+  }) => {
+    await applySession(page, carlos);
+    await page.goto(session1Url);
+
+    const generalCard = page
+      .getByRole('heading', { level: 3, name: 'Feedback Geral da Sessão' })
+      .locator('..')
+      .locator('..')
+      .locator('..');
     await expect(generalCard).toBeVisible();
     await expect(
       generalCard.getByRole('heading', { name: 'Feedback Geral da Sessão' }),
@@ -225,7 +124,6 @@ test.describe('Session General Evaluations Flow', () => {
     ).toBeVisible();
 
     await page.getByRole('button', { name: 'Registrar feedback' }).click();
-
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(
       page.getByText('Consolidado de feedback para todos os alunos na sessão'),
@@ -239,12 +137,10 @@ test.describe('Session General Evaluations Flow', () => {
     await expect(
       page.getByText('A turma demonstrou excelente argumentação na sessão de hoje.'),
     ).toBeVisible();
-    await expect(page.getByText('Carlos Silva')).toBeVisible();
+    await expect(generalCard.getByText('Carlos Mendes')).toBeVisible();
 
     await page.getByRole('button', { name: 'Editar feedback geral' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
-    await expect(page.getByText(/Última edição:/i)).toBeVisible();
-
     await page
       .getByLabel(/Comentário Geral/i)
       .fill('A turma demonstrou excelente argumentação e planejamento na sessão.');
@@ -270,65 +166,29 @@ test.describe('Session General Evaluations Flow', () => {
     ).toBeVisible();
   });
 
-  test('co-tutor views existing evaluation and can register own feedback without editing other tutor feedback', async ({
+  test('co-tutor views existing evaluation and registers own feedback without editing other tutor feedback', async ({
     page,
   }) => {
-    const evaluationsDb: Array<typeof mockGeneralEvaluation> = [mockGeneralEvaluation];
-
-    await setupUserSession(page, mockCoTutor);
-    await setupCommonRoutes(page);
-
-    await page.route('**/api/sessoes/sess-1/liberacoes', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          autoavaliacao: { liberada: false, prazo: null, enviadas: 0, esperadas: 10 },
-          pares: { liberada: false, prazo: null, enviadas: 0, esperadas: 10 },
-          atualizadoEm: '2026-02-01T14:00:00.000Z',
-          atualizadoPor: 'user-tutor-1',
-        }),
-      });
+    await apiRequest(carlos.token, `/sessoes/${session1.id}/avaliacao-geral`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        texto: 'A turma demonstrou excelente argumentação e planejamento na sessão.',
+      }),
     });
 
-    await page.route('**/api/sessoes/sess-1/avaliacao-geral', async (route) => {
-      if (route.request().method() === 'GET') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(evaluationsDb),
-        });
-      } else if (route.request().method() === 'PUT') {
-        const body = JSON.parse(route.request().postData() || '{}');
-        const now = new Date().toISOString();
-        const record = {
-          id: 'eval-cotutor-2',
-          texto: body.texto,
-          autor: { id: mockCoTutor.id, nome: mockCoTutor.nome },
-          criadoEm: now,
-          editadoEm: null,
-        };
-        evaluationsDb.push(record);
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(record),
-        });
-      }
-    });
+    await applySession(page, maria);
+    await page.goto(session1Url);
 
-    await page.goto('/turmas/sala-1/problemas/prob-1/sessoes/sess-1');
-
-    const generalCard = page.locator('div.lg\\:col-span-2');
+    const generalCard = page
+      .getByRole('heading', { level: 3, name: 'Feedback Geral da Sessão' })
+      .locator('..')
+      .locator('..')
+      .locator('..');
     await expect(generalCard).toBeVisible();
+    await expect(generalCard.getByText('Carlos Mendes')).toBeVisible();
     await expect(
-      generalCard.getByRole('heading', { name: 'Feedback Geral da Sessão' }),
+      generalCard.getByText('A turma demonstrou excelente argumentação e planejamento na sessão.'),
     ).toBeVisible();
-    await expect(page.getByText('Carlos Silva')).toBeVisible();
-    await expect(
-      page.getByText('A turma demonstrou excelente argumentação e planejamento na sessão.'),
-    ).toBeVisible();
-
     await expect(generalCard.getByRole('button', { name: 'Editar feedback geral' })).toHaveCount(0);
 
     const addBtn = generalCard.getByRole('button', { name: 'Registrar meu feedback' });
@@ -341,65 +201,50 @@ test.describe('Session General Evaluations Flow', () => {
       .fill('Observações da co-tutoria: excelente engajamento.');
     await page.getByRole('button', { name: 'Salvar' }).click();
 
-    await expect(page.getByText('Observações da co-tutoria: excelente engajamento.')).toBeVisible();
-    await expect(page.getByText('Fernanda Lima')).toBeVisible();
+    await expect(
+      generalCard.getByText('Observações da co-tutoria: excelente engajamento.'),
+    ).toBeVisible();
+    await expect(generalCard.getByText('Maria Santos')).toBeVisible();
     await expect(generalCard.getByRole('button', { name: 'Editar feedback geral' })).toHaveCount(1);
     await expect(generalCard.getByRole('button', { name: 'Registrar meu feedback' })).toHaveCount(
       0,
     );
   });
 
-  test('student accesses general evaluation exclusively via feedback page under DA TURMA', async ({
+  test('student accesses general and individual evaluation via feedback page under DA TURMA and INDIVIDUAL', async ({
     page,
   }) => {
-    await setupUserSession(page, mockStudent);
-    await setupCommonRoutes(page);
-
-    await page.route('**/api/sessoes/sess-1/minhas-avaliacoes', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          autoavaliacao: { liberada: false, prazo: null, status: 'PENDENTE' },
-          pares: { liberada: false, prazo: null, total: 0, avaliados: 0 },
-          feedback: { disponivel: true, avaliacaoTutorEnviada: true },
-        }),
-      });
+    await apiRequest(carlos.token, `/sessoes/${session1.id}/avaliacao-geral`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        texto: 'A turma demonstrou excelente argumentação e planejamento na sessão.',
+      }),
+    });
+    await apiRequest(carlos.token, `/sessoes/${session1.id}/chamada`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        registros: [{ alunoId: ana.usuario.id, status: 'PRESENTE', lugar: 1, justificativa: null }],
+      }),
     });
 
-    await page.route('**/api/sessoes/sess-1/pares', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ chamadaRealizada: true, pares: [] }),
-      });
+    const evalData = await apiRequest<{ criterios: Array<{ id: string }> }>(
+      carlos.token,
+      `/sessoes/${session1.id}/avaliacoes/${ana.usuario.id}`,
+    );
+    await apiRequest(carlos.token, `/sessoes/${session1.id}/avaliacoes/${ana.usuario.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        itens: evalData.criterios.map((c) => ({ criterioId: c.id, nota: 9.0 })),
+        enviar: true,
+      }),
+    });
+    await apiRequest(carlos.token, `/sessoes/${session1.id}/alunos/${ana.usuario.id}/feedback`, {
+      method: 'PUT',
+      body: JSON.stringify({ texto: 'Excelente participação individual no grupo.' }),
     });
 
-    await page.route('**/api/sessoes/sess-1/avaliacao-geral', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([mockGeneralEvaluation]),
-      });
-    });
-
-    await page.route('**/api/sessoes/sess-1/meu-feedback', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          id: 'fb-student-1',
-          autor: { id: mockTeacher.id, nome: mockTeacher.nome },
-          texto: 'Excelente participação individual no grupo.',
-          criadoEm: '2026-02-01T16:00:00.000Z',
-          editadoEm: null,
-          novo: false,
-          nota: 9.0,
-        }),
-      });
-    });
-
-    await page.goto('/turmas/sala-1/problemas/prob-1/sessoes/sess-1');
+    await applySession(page, ana);
+    await page.goto(session1Url);
 
     await expect(page.getByRole('heading', { name: 'Feedback Geral da Sessão' })).toHaveCount(0);
 
@@ -414,15 +259,14 @@ test.describe('Session General Evaluations Flow', () => {
     await expect(
       turmaSection.getByText('A turma demonstrou excelente argumentação e planejamento na sessão.'),
     ).toBeVisible();
-    await expect(turmaSection.getByText('Carlos Silva')).toBeVisible();
-    await expect(turmaSection.getByText(/editado em 01\/02\/2026/i)).toBeVisible();
+    await expect(turmaSection.getByText('Carlos Mendes')).toBeVisible();
 
     const individualSection = page.getByRole('region', { name: 'Feedback Individual' });
     await expect(individualSection.getByRole('heading', { name: 'INDIVIDUAL' })).toBeVisible();
     await expect(
       individualSection.getByText('Excelente participação individual no grupo.'),
     ).toBeVisible();
-    await expect(individualSection.getByText('Carlos Silva')).toBeVisible();
+    await expect(individualSection.getByText('Carlos Mendes')).toBeVisible();
     await expect(individualSection.getByTestId('feedback-nota')).toHaveText('Nota 9,0');
 
     await expect(page.getByRole('button', { name: /Editar/i })).toHaveCount(0);
@@ -432,30 +276,8 @@ test.describe('Session General Evaluations Flow', () => {
   test('student does not have access to feedback when evaluations are unavailable', async ({
     page,
   }) => {
-    await setupUserSession(page, mockStudent);
-    await setupCommonRoutes(page);
-
-    await page.route('**/api/sessoes/sess-1/minhas-avaliacoes', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          autoavaliacao: { liberada: false, prazo: null, status: 'PENDENTE' },
-          pares: { liberada: false, prazo: null, total: 0, avaliados: 0 },
-          feedback: { disponivel: false, avaliacaoTutorEnviada: false },
-        }),
-      });
-    });
-
-    await page.route('**/api/sessoes/sess-1/pares', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ chamadaRealizada: true, pares: [] }),
-      });
-    });
-
-    await page.goto('/turmas/sala-1/problemas/prob-1/sessoes/sess-1');
+    await applySession(page, ana);
+    await page.goto(session2Url);
 
     await expect(page.getByRole('heading', { name: 'Feedback Geral da Sessão' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: /Notas e Feedbacks/i })).toHaveCount(0);

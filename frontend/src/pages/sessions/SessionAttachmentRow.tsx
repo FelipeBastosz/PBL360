@@ -17,6 +17,7 @@ function formatFileSize(bytes: number): string {
 type RowProps = {
   attachment: SessionAttachment;
   canDelete: boolean;
+  deleteConfirmText?: string;
   isDownloading?: boolean;
   showSize?: boolean;
   onDownload: () => void;
@@ -25,11 +26,13 @@ type RowProps = {
 
 function DeleteConfirmation({
   fileName,
+  confirmText,
   isDeleting,
   onConfirm,
   onCancel,
 }: {
   fileName: string;
+  confirmText: string;
   isDeleting: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -40,7 +43,7 @@ function DeleteConfirmation({
       aria-label={`Confirmar exclusão de ${fileName}`}
       className="flex w-full animate-fade-up flex-wrap items-center justify-end gap-2 border-t border-border-subtle pt-3 [animation-duration:200ms]"
     >
-      <span className="mr-auto text-sm text-ink">Excluir este documento?</span>
+      <span className="mr-auto text-sm text-ink">{confirmText}</span>
       <button
         type="button"
         onClick={onCancel}
@@ -114,6 +117,7 @@ function RowActions({
 export function SessionAttachmentRow({
   attachment,
   canDelete,
+  deleteConfirmText = 'Excluir este documento?',
   isDownloading = false,
   showSize = false,
   onDownload,
@@ -153,6 +157,7 @@ export function SessionAttachmentRow({
       {isConfirming && (
         <DeleteConfirmation
           fileName={attachment.nomeArquivo}
+          confirmText={deleteConfirmText}
           isDeleting={isDeleting}
           onConfirm={() => void confirmDelete()}
           onCancel={() => setIsConfirming(false)}

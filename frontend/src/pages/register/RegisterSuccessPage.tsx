@@ -12,7 +12,7 @@ export default function RegisterSuccessPage() {
 
   return (
     <FlowShell title="Criar conta" backTo={ROUTES.login} backLabel="Voltar para o login">
-      <div className="pt-16 lg:pt-4">
+      <div className="pt-10 sm:pt-0">
         <SuccessState
           title="Cadastro concluído!"
           description="Sua conta foi ativada. Entre com seu e-mail institucional e senha."

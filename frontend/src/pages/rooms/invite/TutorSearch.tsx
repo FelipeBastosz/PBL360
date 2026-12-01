@@ -35,7 +35,7 @@ function ResultRow({
         onClick={() => onAdd(tutor)}
         disabled={isPending}
         aria-label={`Adicionar ${tutor.nome}`}
-        className="flex items-center gap-1.5 rounded-xl bg-brand-primary px-3 py-2 text-sm font-semibold text-white transition-[background-color,scale] duration-200 hover:bg-brand-primary-hover active:scale-95 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent"
+        className="flex items-center gap-1.5 rounded-xl border border-brand-primary-border bg-brand-primary px-3 py-2 text-sm font-semibold text-brand-on-primary transition-[background-color,scale] duration-200 hover:bg-brand-primary-hover active:scale-95 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent"
       >
         {isPending ? (
           <Spinner className="size-4" />

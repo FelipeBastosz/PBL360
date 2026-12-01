@@ -57,7 +57,7 @@ function RadioCard<T>({
       )}
     >
       <span className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-brand-accent">
-        <span className={cn('size-2.5 rounded-full bg-brand-primary', !selected && 'opacity-0')} />
+        <span className={cn('size-2.5 rounded-full bg-brand-accent', !selected && 'opacity-0')} />
       </span>
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="flex items-center gap-2">

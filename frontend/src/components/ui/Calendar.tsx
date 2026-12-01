@@ -73,7 +73,9 @@ function DayButton({ day, isSelected, isToday, onSelect }: DayButtonProps) {
         'mx-auto flex size-9 items-center justify-center rounded-full text-sm transition-colors focus-visible:outline-2 focus-visible:outline-brand-accent',
         day.inMonth ? 'text-ink' : 'text-placeholder',
         isToday && !isSelected && 'font-bold text-brand-accent ring-1 ring-brand-300',
-        isSelected ? 'bg-brand-primary font-semibold text-brand-on-primary' : 'hover:bg-brand-soft',
+        isSelected
+          ? 'border border-brand-primary-border bg-brand-primary font-semibold text-brand-on-primary'
+          : 'hover:bg-brand-soft',
       )}
     >
       {day.day}

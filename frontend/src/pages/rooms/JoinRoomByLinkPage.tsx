@@ -14,7 +14,7 @@ function JoinErrorContent({ message }: { message: string }) {
       <Alert tone="error" className="w-full text-left">
         {message}
       </Alert>
-      <Link to={ROUTES.rooms} className="font-semibold text-brand-900 hover:underline">
+      <Link to={ROUTES.rooms} className="font-semibold text-brand-accent hover:underline">
         Ir para minhas turmas
       </Link>
     </div>
@@ -24,7 +24,7 @@ function JoinErrorContent({ message }: { message: string }) {
 function JoinLoadingContent() {
   return (
     <div className="flex flex-col items-center gap-3">
-      <Spinner className="size-8 text-brand-900" label="Entrando na turma" />
+      <Spinner className="size-8 text-brand-accent" label="Entrando na turma" />
       <p className="text-sm font-medium text-muted">Entrando na turma…</p>
     </div>
   );

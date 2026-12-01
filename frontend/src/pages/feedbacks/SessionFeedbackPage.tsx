@@ -11,6 +11,7 @@ import { FeedbackEmptyState } from './FeedbackEmptyState';
 import { EvaluationGradeCard } from './EvaluationGradeCard';
 import { sessionSubtitle } from './sessionSubtitle';
 import { useSessionInfo } from './useSessionInfo';
+import { GradeChangeNotice } from './GradeChangeNotice';
 import { useProblemFeedbacks } from './useProblemFeedbacks';
 import { useSessionFeedback } from './useSessionFeedback';
 import { useSessionGeneralEvaluations } from '@/pages/sessions/components/hooks/useSessionGeneralEvaluations';
@@ -29,6 +30,7 @@ function IndividualFeedbackCard({
   subtitle,
 }: IndividualFeedbackSectionProps) {
   const avaliacoes = feedback?.avaliacoes ?? sessionGrades?.avaliacoes;
+  const alteracao = feedback?.alteracaoNota ?? sessionGrades?.alteracaoNota;
   if (avaliacoes) {
     return (
       <EvaluationGradeCard
@@ -36,7 +38,9 @@ function IndividualFeedbackCard({
         nota={feedback?.nota ?? sessionGrades?.nota}
         subtitle={subtitle}
         feedback={feedback}
-      />
+      >
+        <GradeChangeNotice alteracao={alteracao} />
+      </EvaluationGradeCard>
     );
   }
   if (!feedback) return null;
@@ -50,7 +54,9 @@ function IndividualFeedbackCard({
       nota={feedback.nota}
       subtitle={subtitle}
       emptyTextMessage="Nenhum feedback textual registrado para esta sessão."
-    />
+    >
+      <GradeChangeNotice alteracao={alteracao} />
+    </FeedbackCard>
   );
 }
 

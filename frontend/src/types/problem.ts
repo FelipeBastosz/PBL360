@@ -51,3 +51,16 @@ export type ProblemDeletionImpact = {
   entregas?: number;
   anexosGerais?: number;
 };
+
+// Mirrors GET/POST /salas/:salaId/problemas/:problemaId/entregas: each student owns one delivery.
+export type ProblemDelivery = {
+  id: string;
+  url: string;
+  enviadoPor: { id: string; nome: string };
+  enviadoEm: string;
+};
+
+export type ProblemDeliveries = {
+  minhaEntregaId: string | null;
+  entregas: ProblemDelivery[];
+};

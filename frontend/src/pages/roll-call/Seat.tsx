@@ -36,11 +36,11 @@ function OccupiedSeat({
         student={student}
         className={cn(
           'size-full text-base ring-[3px]',
-          student.status === 'ATRASADO' ? 'ring-warning-line' : 'ring-white',
+          student.status === 'ATRASADO' ? 'ring-warning-line' : 'ring-surface',
         )}
       />
       {student.status === 'ATRASADO' && (
-        <span className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-warning text-white ring-2 ring-surface">
+        <span className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-warning text-white ring-2 ring-surface dark:text-surface">
           <ClockIcon className="size-3.5" strokeWidth={2.5} aria-hidden />
         </span>
       )}
@@ -85,7 +85,9 @@ export function Seat({
           student
             ? 'shadow-[0_6px_16px_-8px_var(--color-brand-shadow)]'
             : 'border-2 border-brand-accent/70 bg-brand-soft text-placeholder hover:bg-brand-soft',
-          isTarget && !student && 'shadow-[0_0_0_5px_rgb(158_158_255/0.45)]',
+          isTarget &&
+            !student &&
+            'shadow-[0_0_0_5px_color-mix(in_srgb,var(--color-brand-accent)_35%,transparent)]',
           isHovered && 'scale-110 shadow-[0_0_0_5px_var(--color-brand-shadow)]',
           isDragging && 'opacity-30',
         )}

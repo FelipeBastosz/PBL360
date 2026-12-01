@@ -110,4 +110,25 @@ describe('Received feedback responses', () => {
     });
     expect(result.feedbacks).toEqual([]);
   });
+
+  it('exposes only the latest grade change of each session', () => {
+    const changedAt = new Date('2026-10-02T20:30:00.000Z');
+    const gradeChange = { justification: 'Revisão da participação.', changedAt };
+    const result = toReceivedProblemResponse({
+      finalScore: 9,
+      general: feedback,
+      sessions: [
+        { sessionId: 'changed', label: 'S1', date: '2026-10-01', feedback, gradeChange },
+        { sessionId: 'unchanged', label: 'S2', date: '2026-10-02', feedback: null },
+      ],
+    });
+    const expected = { justificativa: 'Revisão da participação.', alteradaEm: changedAt };
+    expect(result.sessoes[0]?.alteracaoNota).toEqual(expected);
+    expect(result.sessoes[1]?.alteracaoNota).toBeNull();
+    expect(result.geral).not.toHaveProperty('alteracaoNota');
+    expect(toReceivedFeedbackResponse({ ...feedback, gradeChange }).alteracaoNota).toEqual(
+      expected,
+    );
+    expect(toReceivedFeedbackResponse({ ...feedback, gradeChange: null }).alteracaoNota).toBeNull();
+  });
 });

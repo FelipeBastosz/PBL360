@@ -37,13 +37,13 @@ function HideNamesToggle({ checked, onToggle }: HideNamesToggleProps) {
           onClick={onToggle}
           className={cn(
             'relative inline-flex h-6 w-11 shrink-0 after:absolute after:inset-x-0 after:-inset-y-2.5 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:outline-2 focus-visible:outline-brand-accent',
-            checked ? 'bg-brand-primary' : 'bg-border',
+            checked ? 'bg-brand-accent' : 'bg-border',
           )}
         >
           <span
             className={cn(
-              'pointer-events-none inline-block size-5 rounded-full bg-white shadow-md transform transition duration-200 ease-in-out',
-              checked ? 'translate-x-5' : 'translate-x-0',
+              'pointer-events-none inline-block size-5 rounded-full shadow-md transform transition duration-200 ease-in-out',
+              checked ? 'translate-x-5 bg-white dark:bg-surface' : 'translate-x-0 bg-white',
             )}
           />
         </button>
@@ -81,7 +81,7 @@ function StudentRow({
       : 'text-danger';
 
   return (
-    <tr className="transition-colors hover:bg-black/[0.02]">
+    <tr className="transition-colors hover:bg-subtle/60">
       <td className="px-4 py-3.5 text-left font-medium text-ink">
         {isNamesHidden ? student.matricula : student.nome}
       </td>

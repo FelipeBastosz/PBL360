@@ -1,14 +1,13 @@
-import { useRef, useState } from 'react';
-import { ChevronDownIcon, PaperClipIcon, PlusIcon } from '@heroicons/react/24/outline';
+import { useRef } from 'react';
+import { PaperClipIcon, PlusIcon } from '@heroicons/react/24/outline';
+import { AccordionCard } from '@/components/ui/AccordionCard';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
-import { CARD_CLASS } from '@/components/ui/cardStyles';
 import { Spinner } from '@/components/ui/Spinner';
 import { useAuth } from '@/hooks/useAuth';
 import { useProblemAttachments } from '@/hooks/useProblemAttachments';
 import { useToast } from '@/hooks/useToast';
 import type { ProblemAttachment } from '@/types/problem';
-import { cn } from '@/utils/cn';
 import { countLabel } from '@/utils/countLabel';
 import { SessionAttachmentRow } from '../SessionAttachmentRow';
 
@@ -150,42 +149,6 @@ function UploadControl({
   );
 }
 
-function AccordionTrigger({
-  isOpen,
-  summary,
-  onToggle,
-}: {
-  isOpen: boolean;
-  summary: string;
-  onToggle: () => void;
-}) {
-  return (
-    <h2 id="problem-attachments-title" className="m-0">
-      <button
-        type="button"
-        aria-expanded={isOpen}
-        aria-controls="problem-attachments-panel"
-        onClick={onToggle}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-subtle/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-accent"
-      >
-        <span className="flex min-w-0 items-center gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-accent">
-            <PaperClipIcon className="size-5" aria-hidden />
-          </span>
-          <span className="truncate text-base font-bold text-ink">Arquivos do Problema</span>
-        </span>
-        <span className="flex shrink-0 items-center gap-2 text-sm text-muted">
-          <span>{summary}</span>
-          <ChevronDownIcon
-            className={cn('size-5 transition-transform duration-200', isOpen && 'rotate-180')}
-            aria-hidden
-          />
-        </span>
-      </button>
-    </h2>
-  );
-}
-
 function useSectionActions(roomId: string, problemId: string) {
   const { notify } = useToast();
   const { user } = useAuth();
@@ -210,7 +173,6 @@ function useSectionActions(roomId: string, problemId: string) {
 }
 
 export function ProblemAttachmentsSection({ roomId, problemId }: ProblemAttachmentsSectionProps) {
-  const [isOpen, setIsOpen] = useState(false);
   const actions = useSectionActions(roomId, problemId);
 
   if (!roomId || !problemId) return null;
@@ -222,43 +184,29 @@ export function ProblemAttachmentsSection({ roomId, problemId }: ProblemAttachme
       : countLabel(actions.attachments.length, 'arquivo', 'arquivos');
 
   return (
-    <section aria-labelledby="problem-attachments-title" className={CARD_CLASS}>
-      <AccordionTrigger
-        isOpen={isOpen}
-        summary={summary}
-        onToggle={() => setIsOpen((open) => !open)}
+    <AccordionCard
+      id="problem-attachments"
+      title="Arquivos do Problema"
+      icon={<PaperClipIcon className="size-5" aria-hidden />}
+      summary={summary}
+    >
+      <AttachmentsBody
+        isLoading={actions.isLoading}
+        error={actions.error}
+        attachments={actions.attachments}
+        downloadingId={actions.downloadingId}
+        canDelete={actions.canDelete}
+        onDownload={(a) => void actions.handleDownload(a)}
+        onDelete={actions.handleDelete}
+        onRetry={actions.refetch}
       />
-      <div
-        id="problem-attachments-panel"
-        className={cn(
-          'grid transition-[grid-template-rows,opacity] duration-200 ease-out',
-          isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
-        )}
-      >
-        <div className="overflow-hidden">
-          {isOpen && (
-            <div className="flex animate-fade-up flex-col gap-3 border-t border-border-subtle p-4 [animation-duration:180ms]">
-              <AttachmentsBody
-                isLoading={actions.isLoading}
-                error={actions.error}
-                attachments={actions.attachments}
-                downloadingId={actions.downloadingId}
-                canDelete={actions.canDelete}
-                onDownload={(a) => void actions.handleDownload(a)}
-                onDelete={actions.handleDelete}
-                onRetry={actions.refetch}
-              />
-              {!actions.error && (
-                <UploadControl
-                  isUploading={actions.isUploading}
-                  uploadProgress={actions.uploadProgress}
-                  onFile={(file) => void actions.handleFile(file)}
-                />
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-    </section>
+      {!actions.error && (
+        <UploadControl
+          isUploading={actions.isUploading}
+          uploadProgress={actions.uploadProgress}
+          onFile={(file) => void actions.handleFile(file)}
+        />
+      )}
+    </AccordionCard>
   );
 }

@@ -3,6 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { AuthContext } from '@/contexts/authContext';
+import {
+  DEFAULT_PREFERENCES_CONTEXT,
+  PreferencesContext,
+  type PreferencesContextValue,
+} from '@/contexts/preferencesContext';
 import { UserMenuButton } from './UserMenu';
 import { ROUTES } from '@/routes/paths';
 import type { UserResponse } from '@/types/auth';
@@ -18,8 +23,13 @@ const mockUser: UserResponse = {
   criadoEm: '2026-01-01',
 };
 
-function renderUserMenu() {
-  return render(
+function renderUserMenu(prefOverrides: Partial<PreferencesContextValue> = {}) {
+  const prefValue: PreferencesContextValue = {
+    ...DEFAULT_PREFERENCES_CONTEXT,
+    clearError: vi.fn(),
+    ...prefOverrides,
+  };
+  const result = render(
     <AuthContext.Provider
       value={{
         user: mockUser,
@@ -29,11 +39,14 @@ function renderUserMenu() {
         updateUser: vi.fn(),
       }}
     >
-      <MemoryRouter>
-        <UserMenuButton user={mockUser} />
-      </MemoryRouter>
+      <PreferencesContext.Provider value={prefValue}>
+        <MemoryRouter>
+          <UserMenuButton user={mockUser} />
+        </MemoryRouter>
+      </PreferencesContext.Provider>
     </AuthContext.Provider>,
   );
+  return { ...result, prefValue };
 }
 
 describe('UserMenu', () => {
@@ -49,7 +62,7 @@ describe('UserMenu', () => {
     expect(profileLink).not.toHaveTextContent('Em breve');
   });
 
-  it('opens the additional information popup with the logo from the drawer', async () => {
+  it('renders Informações adicionais button and opens popup with logo and legal links', async () => {
     const user = userEvent.setup();
     renderUserMenu();
 
@@ -65,18 +78,10 @@ describe('UserMenu', () => {
     expect(
       screen.getByRole('button', { name: 'Termos de Uso e Política de Privacidade' }),
     ).toBeInTheDocument();
-  });
 
-  it('shows the contact email as plain text in the legal terms from the popup', async () => {
-    const user = userEvent.setup();
-    renderUserMenu();
-
-    await user.click(screen.getByRole('button', { name: /abrir menu da conta/i }));
-    await user.click(screen.getByRole('button', { name: /informações adicionais/i }));
     await user.click(
       screen.getByRole('button', { name: 'Termos de Uso e Política de Privacidade' }),
     );
-
     expect(
       screen.getByRole('heading', { name: 'Termos de Uso e Política de Privacidade' }),
     ).toBeInTheDocument();
@@ -86,47 +91,51 @@ describe('UserMenu', () => {
     ).not.toBeInTheDocument();
   });
 
-  describe('customization', () => {
-    it('lists Personalização before Informações adicionais in the drawer', async () => {
-      const user = userEvent.setup();
-      renderUserMenu();
+  it('renders Personalização button in the drawer and opens customization popup', async () => {
+    const user = userEvent.setup();
+    renderUserMenu();
 
-      await user.click(screen.getByRole('button', { name: /abrir menu da conta/i }));
+    await user.click(screen.getByRole('button', { name: /abrir menu da conta/i }));
 
-      expect(screen.queryByRole('radiogroup', { name: 'Tema' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Tema' })).not.toBeInTheDocument();
 
-      const appearanceButton = screen.getByRole('button', { name: /personalização/i });
-      const infoButton = screen.getByRole('button', { name: /informações adicionais/i });
-      expect(appearanceButton).toBeInTheDocument();
-      expect(
-        Boolean(
-          appearanceButton.compareDocumentPosition(infoButton) & Node.DOCUMENT_POSITION_FOLLOWING,
-        ),
-      ).toBe(true);
-    });
+    const appearanceButton = screen.getByRole('button', { name: /personalização/i });
+    const infoButton = screen.getByRole('button', { name: /informações adicionais/i });
+    expect(appearanceButton).toBeInTheDocument();
+    expect(
+      Boolean(
+        appearanceButton.compareDocumentPosition(infoButton) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+    ).toBe(true);
 
-    it('opens the customization popup with the theme and color controls', async () => {
-      const user = userEvent.setup();
-      renderUserMenu();
+    await user.click(appearanceButton);
 
-      await user.click(screen.getByRole('button', { name: /abrir menu da conta/i }));
-      await user.click(screen.getByRole('button', { name: /personalização/i }));
+    expect(screen.getByRole('heading', { name: 'Personalização' })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Tema' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Código hexadecimal da cor')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /restaurar cor padrão/i })).toBeInTheDocument();
 
-      expect(screen.getByRole('heading', { name: 'Personalização' })).toBeInTheDocument();
-      expect(screen.getByRole('radiogroup', { name: 'Tema' })).toBeInTheDocument();
-      expect(screen.getByLabelText('Código hexadecimal da cor')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /restaurar cor padrão/i })).toBeInTheDocument();
-    });
+    await user.click(screen.getByRole('button', { name: 'Fechar personalização' }));
+    expect(screen.queryByRole('heading', { name: 'Personalização' })).not.toBeInTheDocument();
+    expect(appearanceButton).toHaveFocus();
+  });
 
-    it('closes the customization popup from its close button', async () => {
-      const user = userEvent.setup();
-      renderUserMenu();
+  it('closes Personalização modal on Escape without closing the drawer, restores focus, and clears errors', async () => {
+    const user = userEvent.setup();
+    const { prefValue } = renderUserMenu();
 
-      await user.click(screen.getByRole('button', { name: /abrir menu da conta/i }));
-      await user.click(screen.getByRole('button', { name: /personalização/i }));
-      await user.click(screen.getByRole('button', { name: 'Fechar personalização' }));
+    await user.click(screen.getByRole('button', { name: /abrir menu da conta/i }));
+    const appearanceButton = screen.getByRole('button', { name: /personalização/i });
+    await user.click(appearanceButton);
 
-      expect(screen.queryByRole('heading', { name: 'Personalização' })).not.toBeInTheDocument();
-    });
+    expect(screen.getByRole('heading', { name: 'Personalização' })).toBeInTheDocument();
+    expect(prefValue.clearError).toHaveBeenCalledTimes(1);
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('heading', { name: 'Personalização' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: mockUser.nome })).toBeInTheDocument();
+    expect(appearanceButton).toHaveFocus();
+    expect(prefValue.clearError).toHaveBeenCalledTimes(2);
   });
 });

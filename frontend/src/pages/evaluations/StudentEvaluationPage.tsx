@@ -34,7 +34,7 @@ function EvaluationActionButtons({
         type="button"
         onClick={onSend}
         disabled={isSaving || isBlocked || isOverLimit}
-        className="w-full rounded-2xl bg-brand-primary py-3.5 text-base font-bold text-white shadow-lg transition hover:bg-brand-primary-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+        className="w-full rounded-2xl border border-brand-primary-border bg-brand-primary py-3.5 text-base font-bold text-brand-on-primary shadow-lg transition hover:bg-brand-primary-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
       >
         Enviar avaliação e feedback
       </button>

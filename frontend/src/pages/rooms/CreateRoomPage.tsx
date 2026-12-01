@@ -24,17 +24,19 @@ function toSelectOptions(disciplines: Discipline[]) {
 
 function CreateRoomActions({ isLoading, onCancel }: { isLoading: boolean; onCancel: () => void }) {
   return (
-    <div className="mt-8 flex flex-col gap-4">
-      <p className="text-center text-sm text-brand-300">
+    <div className="mt-4 flex flex-col gap-4">
+      <p className="text-center text-sm text-muted">
         O código e o link de acesso da turma serão gerados automaticamente após a criação, para que
         os alunos possam entrar.
       </p>
-      <Button type="submit" isLoading={isLoading}>
-        Criar turma
-      </Button>
-      <Button variant="link" onClick={onCancel}>
-        Cancelar
-      </Button>
+      <div className="flex w-full flex-col gap-3 sm:mx-auto sm:max-w-sm">
+        <Button type="submit" isLoading={isLoading}>
+          Criar turma
+        </Button>
+        <Button variant="link" onClick={onCancel}>
+          Cancelar
+        </Button>
+      </div>
     </div>
   );
 }
@@ -82,7 +84,7 @@ function CreateRoomFields(props: CreateRoomFieldsProps) {
   const { form, isCustom } = props;
 
   return (
-    <>
+    <div className="flex flex-col gap-5">
       <DisciplineCodeFields {...props} />
       <TextField
         label="Nome da Disciplina"
@@ -105,7 +107,7 @@ function CreateRoomFields(props: CreateRoomFieldsProps) {
         onChange={(v) => form.setValue('semestre', v)}
         error={form.errors.semestre}
       />
-    </>
+    </div>
   );
 }
 
@@ -165,7 +167,8 @@ export default function CreateRoomPage() {
       title="Criar turma"
       subtitle="Dados da disciplina"
       backTo={ROUTES.rooms}
-      trailing={<UserMenuButton user={user} className="ring-2 ring-white/20" />}
+      size="wide"
+      trailing={<UserMenuButton user={user} className="ring-2 ring-brand-on-primary/20" />}
     >
       <CreateRoomForm />
     </FlowShell>

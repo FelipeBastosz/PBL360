@@ -1,0 +1,107 @@
+import { Alert } from '@/components/ui/Alert';
+import { AvatarPicker } from '@/components/ui/AvatarPicker';
+import { PasswordField } from '@/components/ui/PasswordField';
+import { TextField } from '@/components/ui/TextField';
+import type { FieldErrors } from '@/hooks/useForm';
+import type { RegisterFormValues } from '@/utils/authForms';
+
+export type RegisterFieldProps = {
+  values: RegisterFormValues;
+  errors: FieldErrors<RegisterFormValues>;
+  onChange: <K extends keyof RegisterFormValues>(field: K, value: RegisterFormValues[K]) => void;
+  errorMessages?: string[];
+};
+
+function IdentityFields({ values, errors, onChange }: RegisterFieldProps) {
+  const isStudent = values.tipo === 'ALUNO';
+
+  return (
+    <>
+      <TextField
+        label="Nome completo"
+        autoComplete="name"
+        placeholder="Seu nome completo"
+        value={values.nome}
+        onChange={(value) => onChange('nome', value)}
+        error={errors.nome}
+      />
+      <TextField
+        label="Email Institucional"
+        type="email"
+        inputMode="email"
+        autoComplete="email"
+        placeholder={isStudent ? 'matricula@discente.uefs.br' : 'seunome@uefs.br'}
+        value={values.email}
+        onChange={(value) => onChange('email', value)}
+        error={errors.email}
+      />
+      <TextField
+        label="Matrícula"
+        optional={!isStudent}
+        inputMode="numeric"
+        maxLength={8}
+        placeholder="Número de matrícula"
+        value={values.matricula}
+        onChange={(value) => onChange('matricula', value.replace(/\D/g, ''))}
+        error={errors.matricula}
+      />
+    </>
+  );
+}
+
+function PasswordFields({ values, errors, onChange }: RegisterFieldProps) {
+  return (
+    <>
+      <PasswordField
+        label="Senha"
+        autoComplete="new-password"
+        placeholder="Crie uma senha"
+        hint="Mínimo de 8 caracteres."
+        value={values.senha}
+        onChange={(value) => onChange('senha', value)}
+        error={errors.senha}
+      />
+      <PasswordField
+        label="Confirmar a Senha"
+        autoComplete="new-password"
+        placeholder="Repita a senha"
+        value={values.confirmacao}
+        onChange={(value) => onChange('confirmacao', value)}
+        error={errors.confirmacao}
+      />
+    </>
+  );
+}
+
+function FormErrorAlert({ errorMessages }: { errorMessages?: string[] }) {
+  if (!errorMessages?.length) return null;
+  return (
+    <div className="animate-shake">
+      <Alert tone="error">
+        {errorMessages.map((message) => (
+          <p key={message}>{message}</p>
+        ))}
+      </Alert>
+    </div>
+  );
+}
+
+export function RegisterFields(props: RegisterFieldProps) {
+  const { values, errors, onChange, errorMessages } = props;
+
+  return (
+    <>
+      <AvatarPicker
+        value={values.foto}
+        onChange={(file) => onChange('foto', file)}
+        error={errors.foto}
+        optional={values.tipo !== 'ALUNO'}
+      />
+      <FormErrorAlert errorMessages={errorMessages} />
+      <div className="flex flex-col gap-5">
+        <IdentityFields {...props} />
+        <PasswordFields {...props} />
+      </div>
+    </>
+  );
+}

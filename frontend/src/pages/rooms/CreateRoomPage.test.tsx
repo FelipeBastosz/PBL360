@@ -61,8 +61,9 @@ describe('CreateRoomPage', () => {
     );
   };
 
-  it('renders all main elements, headings, and inputs', () => {
+  it('renders all main elements, headings, and inputs', async () => {
     renderComponent();
+    await screen.findByRole('option', { name: 'EXA863 - MI Programação' });
 
     expect(screen.getByRole('heading', { name: 'Criar turma' })).toBeInTheDocument();
     expect(screen.getByLabelText('Código')).toBeInTheDocument();

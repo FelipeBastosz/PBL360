@@ -41,7 +41,7 @@ export function FormActions({
         type="button"
         disabled={disabled}
         onClick={onSave}
-        className="w-full rounded-[14px] bg-brand-primary py-3.5 text-base font-bold text-white shadow-lg transition-transform hover:bg-brand-primary-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-brand-primary disabled:active:scale-100"
+        className="w-full rounded-[14px] border border-brand-primary-border bg-brand-primary py-3.5 text-base font-bold text-brand-on-primary shadow-lg transition-transform hover:bg-brand-primary-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-brand-primary disabled:active:scale-100"
       >
         Salvar Fórmula
       </button>

@@ -13,6 +13,20 @@ function parseHexInput(raw: string): string | null {
   return isValidHexColor(prefixed) ? prefixed : null;
 }
 
+function sanitizeRgbInput(raw: string): string {
+  const trimmed = raw.trim();
+  const isNegative = trimmed.startsWith('-');
+  const digits = trimmed.replace(/\D/g, '');
+  return isNegative ? `-${digits}` : digits;
+}
+
+function parseRgbChannel(raw: string): number | null {
+  if (raw === '' || raw === '-') return null;
+  const parsed = Number.parseInt(raw, 10);
+  if (Number.isNaN(parsed)) return null;
+  return clamp(parsed, 0, 255);
+}
+
 function HexInputField({
   hex,
   onCommitHex,
@@ -25,9 +39,13 @@ function HexInputField({
 
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const raw = event.target.value;
-    setDraft({ source: hex, text: raw });
     const parsed = parseHexInput(raw);
-    if (parsed) onCommitHex(parsed);
+    if (parsed) {
+      setDraft(null);
+      if (parsed !== hex) onCommitHex(parsed);
+      return;
+    }
+    setDraft({ source: hex, text: raw });
   }
 
   function handleCommit() {
@@ -53,7 +71,6 @@ function HexInputField({
         type="text"
         inputMode="text"
         spellCheck={false}
-        maxLength={7}
         value={value}
         onChange={handleChange}
         onBlur={handleCommit}
@@ -65,13 +82,45 @@ function HexInputField({
   );
 }
 
-function RgbInputGroup({
-  rgb,
-  onChangeChannel,
-}: {
+type RgbInputGroupProps = {
   rgb: RgbColor;
-  onChangeChannel: (channel: keyof RgbColor, raw: string) => void;
-}) {
+  onPreviewHex: (nextHex: string) => void;
+  onCommitHex: (nextHex: string) => void;
+  onCancelPreview: () => void;
+};
+
+function useRgbChannelDraft({
+  rgb,
+  onPreviewHex,
+  onCommitHex,
+  onCancelPreview,
+}: RgbInputGroupProps) {
+  const [draft, setDraft] = useState<{ channel: keyof RgbColor; text: string } | null>(null);
+
+  function handleChange(channel: keyof RgbColor, raw: string) {
+    const sanitized = sanitizeRgbInput(raw);
+    setDraft({ channel, text: sanitized });
+    const parsed = parseRgbChannel(sanitized);
+    if (parsed !== null) onPreviewHex(rgbToHex({ ...rgb, [channel]: parsed }));
+  }
+
+  function handleCommit(channel: keyof RgbColor) {
+    if (!draft || draft.channel !== channel) return;
+    const parsed = parseRgbChannel(draft.text);
+    setDraft(null);
+    if (parsed === null) {
+      onCancelPreview();
+      return;
+    }
+    onCommitHex(rgbToHex({ ...rgb, [channel]: parsed }));
+  }
+
+  return { draft, handleChange, handleCommit };
+}
+
+function RgbInputGroup(props: RgbInputGroupProps) {
+  const { draft, handleChange, handleCommit } = useRgbChannelDraft(props);
+
   return (
     <div>
       <div className="grid grid-cols-3 text-left">
@@ -92,9 +141,12 @@ function RgbInputGroup({
             id={`color-picker-${key}`}
             type="text"
             inputMode="numeric"
-            maxLength={3}
-            value={rgb[key]}
-            onChange={(event) => onChangeChannel(key, event.target.value)}
+            value={draft?.channel === key ? draft.text : String(props.rgb[key])}
+            onChange={(event) => handleChange(key, event.target.value)}
+            onBlur={() => handleCommit(key)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') handleCommit(key);
+            }}
             aria-label={ariaLabel}
             className="w-full bg-transparent px-1 py-2 text-center font-mono text-xs font-medium text-ink focus:outline-none"
           />
@@ -106,23 +158,26 @@ function RgbInputGroup({
 
 export function HexRgbInputs({
   hex,
+  onPreviewHex,
   onCommitHex,
+  onCancelPreview,
 }: {
   hex: string;
+  onPreviewHex: (nextHex: string) => void;
   onCommitHex: (nextHex: string) => void;
+  onCancelPreview: () => void;
 }) {
   const rgb = hexToRgb(hex);
-
-  function handleChannelChange(channel: keyof RgbColor, raw: string) {
-    const digits = raw.replace(/\D/g, '');
-    const numeric = digits === '' ? 0 : clamp(Number.parseInt(digits, 10), 0, 255);
-    onCommitHex(rgbToHex({ ...rgb, [channel]: numeric }));
-  }
 
   return (
     <div className="mt-3 grid grid-cols-[1.15fr_1.65fr] gap-2.5">
       <HexInputField hex={hex} onCommitHex={onCommitHex} />
-      <RgbInputGroup rgb={rgb} onChangeChannel={handleChannelChange} />
+      <RgbInputGroup
+        rgb={rgb}
+        onPreviewHex={onPreviewHex}
+        onCommitHex={onCommitHex}
+        onCancelPreview={onCancelPreview}
+      />
     </div>
   );
 }

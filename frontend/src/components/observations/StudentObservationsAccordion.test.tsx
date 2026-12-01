@@ -134,7 +134,7 @@ describe('StudentObservationsAccordion', () => {
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
 
     const toggle = await screen.findByRole('button', { name: /Observações da sessão/i });
-    expect(within(toggle).getByLabelText('1 marcações')).toHaveTextContent('1');
+    expect(within(toggle).getByLabelText('1 marcação')).toHaveTextContent('1');
     expect(observationService.listStudentObservations).toHaveBeenCalledTimes(2);
   });
 });
