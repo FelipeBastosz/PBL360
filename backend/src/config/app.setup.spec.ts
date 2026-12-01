@@ -1,4 +1,8 @@
+import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { DomainExceptionFilter } from '@/shared/filters/domain-exception.filter';
+import { CorsIoAdapter } from '@/shared/realtime/cors-io.adapter';
 import { setupSwagger } from './swagger.config';
 import { configureApp } from './app.setup';
 
@@ -7,6 +11,8 @@ jest.mock('@/shared/realtime/cors-io.adapter', () => ({
   CorsIoAdapter: class MockCorsIoAdapter {},
 }));
 jest.mock('./swagger.config', () => ({ setupSwagger: jest.fn() }));
+
+type HealthMiddleware = (req: { url?: string }, response: unknown, next: () => void) => void;
 
 describe('configureApp', () => {
   const createApp = (environment: string, apiPrefix?: string, trustProxy?: boolean) => {
@@ -20,82 +26,137 @@ describe('configureApp', () => {
       get: jest.fn((key: string) => values[key]),
       getOrThrow: jest.fn((key: string) => values[key]),
     };
-    let healthMiddleware:
-      ((req: { url?: string }, response: unknown, next: () => void) => void) | undefined;
     const app = {
       get: jest.fn().mockReturnValue(config),
       set: jest.fn(),
-      use: jest.fn((middleware: unknown) => {
-        if (typeof middleware === 'function') {
-          healthMiddleware = middleware as typeof healthMiddleware;
-        }
-      }),
+      use: jest.fn(),
       setGlobalPrefix: jest.fn(),
       enableCors: jest.fn(),
       useWebSocketAdapter: jest.fn(),
       useGlobalPipes: jest.fn(),
       useGlobalFilters: jest.fn(),
     };
-    return { app, config, healthMiddleware: () => healthMiddleware };
+    configureApp(app as unknown as NestExpressApplication);
+    return { app, config };
   };
+
+  const healthMiddlewareOf = (app: ReturnType<typeof createApp>['app']) =>
+    (app.use.mock.calls[1] as unknown[])[0] as HealthMiddleware;
 
   beforeEach(() => jest.clearAllMocks());
 
-  it('reads configuration from the app', () => {
-    const { app, config } = createApp('development', 'v1', true);
-    configureApp(app as never);
+  describe('configuration source', () => {
+    it('resolves the configuration service from the app', () => {
+      const { app } = createApp('development', 'v1', true);
 
-    expect(app.get).toHaveBeenCalledWith(ConfigService);
-    expect(config.getOrThrow).toHaveBeenCalledWith('app.corsOrigin');
+      expect(app.get.mock.calls).toEqual([[ConfigService]]);
+    });
+
+    it('requires the CORS origins once per transport', () => {
+      const { config } = createApp('development', 'v1', true);
+
+      expect(config.getOrThrow.mock.calls).toEqual([['app.corsOrigin'], ['app.corsOrigin']]);
+    });
   });
 
-  it('configures proxy trust and the API prefix from configuration', () => {
-    const { app } = createApp('development', 'v1', true);
-    configureApp(app as never);
+  describe('configured values', () => {
+    it('trusts the proxy setting from configuration', () => {
+      const { app } = createApp('development', 'v1', true);
 
-    expect(app.set).toHaveBeenCalledWith('trust proxy', true);
-    expect(app.setGlobalPrefix).toHaveBeenCalledWith('v1');
+      expect(app.set.mock.calls).toEqual([['trust proxy', true]]);
+    });
+
+    it('prefixes routes with the configured API prefix', () => {
+      const { app } = createApp('development', 'v1', true);
+
+      expect(app.setGlobalPrefix.mock.calls).toEqual([['v1']]);
+    });
+
+    it('enables CORS for the configured origins', () => {
+      const { app } = createApp('development', 'v1');
+
+      expect(app.enableCors.mock.calls).toEqual([[{ origin: ['https://pbl360.example.test'] }]]);
+    });
+
+    it('installs the helmet middleware first', () => {
+      const { app } = createApp('development', 'v1');
+
+      expect(app.use.mock.calls[0]).toEqual(['helmet-middleware']);
+    });
   });
 
-  it('configures CORS, websocket adapter, validation and global filters', () => {
-    const { app } = createApp('development', 'v1');
-    configureApp(app as never);
+  describe('global infrastructure', () => {
+    it('uses the CORS-aware websocket adapter', () => {
+      const { app } = createApp('development', 'v1');
 
-    expect(app.enableCors).toHaveBeenCalledWith({ origin: ['https://pbl360.example.test'] });
-    expect(app.useWebSocketAdapter).toHaveBeenCalledTimes(1);
-    expect(app.useGlobalPipes).toHaveBeenCalledTimes(1);
-    expect(app.useGlobalFilters).toHaveBeenCalledTimes(1);
+      expect(app.useWebSocketAdapter.mock.calls).toEqual([[expect.any(CorsIoAdapter)]]);
+    });
+
+    it('registers a single global validation pipe', () => {
+      const { app } = createApp('development', 'v1');
+
+      expect(app.useGlobalPipes.mock.calls).toEqual([[expect.any(ValidationPipe)]]);
+    });
+
+    it('registers the domain exception filter globally', () => {
+      const { app } = createApp('development', 'v1');
+
+      expect(app.useGlobalFilters.mock.calls).toEqual([[expect.any(DomainExceptionFilter)]]);
+    });
   });
 
-  it('rewrites health checks with the configured API prefix and leaves other paths unchanged', () => {
-    const { app, healthMiddleware } = createApp('development', 'v1');
-    configureApp(app as never);
+  describe('health rewrite', () => {
+    it('rewrites the health check path with the configured API prefix', () => {
+      const { app } = createApp('development', 'v1');
+      const healthRequest = { url: '/saude' };
 
-    const rewrite = healthMiddleware();
-    const next = jest.fn();
-    const healthRequest = { url: '/saude' };
-    rewrite?.(healthRequest, {}, next);
-    expect(healthRequest.url).toBe('/v1/saude');
-    expect(next).toHaveBeenCalledTimes(1);
+      healthMiddlewareOf(app)(healthRequest, {}, jest.fn());
 
-    const otherRequest = { url: '/outro' };
-    rewrite?.(otherRequest, {}, next);
-    expect(otherRequest.url).toBe('/outro');
+      expect(healthRequest.url).toBe('/v1/saude');
+    });
+
+    it('continues the request chain after rewriting', () => {
+      const { app } = createApp('development', 'v1');
+      const next = jest.fn();
+
+      healthMiddlewareOf(app)({ url: '/saude' }, {}, next);
+
+      expect(next.mock.calls).toEqual([[]]);
+    });
+
+    it('leaves other paths unchanged', () => {
+      const { app } = createApp('development', 'v1');
+      const otherRequest = { url: '/outro' };
+
+      healthMiddlewareOf(app)(otherRequest, {}, jest.fn());
+
+      expect(otherRequest.url).toBe('/outro');
+    });
   });
 
-  it('sets up Swagger outside production', () => {
-    const { app } = createApp('development', 'v1');
-    configureApp(app as never);
+  describe('environment defaults', () => {
+    it('sets up Swagger outside production', () => {
+      const { app } = createApp('development', 'v1');
 
-    expect(setupSwagger).toHaveBeenCalledWith(app, 'v1/docs');
-  });
+      expect(jest.mocked(setupSwagger).mock.calls).toEqual([[app, 'v1/docs']]);
+    });
 
-  it('uses defaults and omits Swagger in production', () => {
-    const { app } = createApp('production');
-    configureApp(app as never);
+    it('does not trust proxies by default', () => {
+      const { app } = createApp('production');
 
-    expect(app.set).toHaveBeenCalledWith('trust proxy', false);
-    expect(app.setGlobalPrefix).toHaveBeenCalledWith('api');
-    expect(setupSwagger).not.toHaveBeenCalled();
+      expect(app.set.mock.calls).toEqual([['trust proxy', false]]);
+    });
+
+    it('falls back to the api prefix by default', () => {
+      const { app } = createApp('production');
+
+      expect(app.setGlobalPrefix.mock.calls).toEqual([['api']]);
+    });
+
+    it('omits Swagger in production', () => {
+      createApp('production');
+
+      expect(jest.mocked(setupSwagger).mock.calls).toEqual([]);
+    });
   });
 });

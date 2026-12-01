@@ -1,5 +1,6 @@
 import { ProblemEvaluationCriteriaController } from './problem-evaluation-criteria.controller';
 
+import { stub } from '@/shared/testing/stub';
 describe('ProblemEvaluationCriteriaController', () => {
   it('returns table and ordered criteria for the requested problem', async () => {
     const config = {
@@ -8,7 +9,7 @@ describe('ProblemEvaluationCriteriaController', () => {
       criteria: [{ id: 'c1', name: 'Participação', description: null, weight: 2, orderIndex: 1 }],
     };
     const get = { execute: jest.fn().mockResolvedValue(config) };
-    const controller = new ProblemEvaluationCriteriaController(get as never);
+    const controller = new ProblemEvaluationCriteriaController(stub(get));
 
     await expect(controller.get('r1', 'p1', 't1')).resolves.toEqual({
       tabela: { id: 'pt1', nome: 'Barema' },

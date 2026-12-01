@@ -72,7 +72,7 @@ describe('User profile and photos (e2e)', () => {
       });
     });
 
-    it('requires authentication', async () => {
+    it('requires authentication to read the profile', async () => {
       await api(app).get('/usuarios/meu-perfil').expect(401);
     });
   });
@@ -137,7 +137,7 @@ describe('User profile and photos (e2e)', () => {
       expect(asProfile(unchanged.body).matricula).toBe('20240001');
     });
 
-    it('requires authentication', async () => {
+    it('requires authentication to update the profile', async () => {
       await api(app).patch('/usuarios/meu-perfil').send({ nome: 'Novo Nome' }).expect(401);
     });
   });
@@ -150,34 +150,27 @@ describe('User profile and photos (e2e)', () => {
         .attach('foto', buffer, { filename, contentType: mime });
 
     it('allows adding, updating and removing photo for student and tutor', async () => {
-      // 1. Student adds PNG photo
       await uploadPhoto(student, pngPhotoBytes(), 'photo.png', 'image/png').expect(204);
 
-      // Student profile reflects possuiFoto = true
       let profile = await api(app, student).get('/usuarios/meu-perfil').expect(200);
       expect(asProfile(profile.body).possuiFoto).toBe(true);
 
-      // Student photo is served
       let photoResponse = await api(app, student).get(`/usuarios/${student.id}/foto`).expect(200);
       expect(photoResponse.headers['content-type']).toBe('image/png');
       expect(Buffer.from(photoResponse.body as Buffer).equals(pngPhotoBytes())).toBe(true);
 
-      // 2. Student substitutes photo with JPEG
       await uploadPhoto(student, jpegPhotoBytes(), 'photo.jpg', 'image/jpeg').expect(204);
 
       photoResponse = await api(app, student).get(`/usuarios/${student.id}/foto`).expect(200);
       expect(photoResponse.headers['content-type']).toBe('image/jpeg');
 
-      // 3. Tutor can also add webp photo
       await uploadPhoto(tutor, webpPhotoBytes(), 'photo.webp', 'image/webp').expect(204);
 
       profile = await api(app, tutor).get('/usuarios/meu-perfil').expect(200);
       expect(asProfile(profile.body).possuiFoto).toBe(true);
 
-      // 4. Student is forbidden from removing photo
       await api(app, student).delete('/usuarios/minha-foto').expect(403);
 
-      // 5. Tutor removes photo
       await api(app, tutor).delete('/usuarios/minha-foto').expect(204);
 
       profile = await api(app, tutor).get('/usuarios/meu-perfil').expect(200);
@@ -189,12 +182,10 @@ describe('User profile and photos (e2e)', () => {
     it('rejects invalid photo format and preserves previous photo', async () => {
       await uploadPhoto(student, pngPhotoBytes(), 'valid.png', 'image/png').expect(204);
 
-      // Attempt invalid file format
       await uploadPhoto(student, Buffer.from('plain text file'), 'test.txt', 'text/plain').expect(
         400,
       );
 
-      // Previous photo preserved
       const photoResponse = await api(app, student).get(`/usuarios/${student.id}/foto`).expect(200);
       expect(Buffer.from(photoResponse.body as Buffer).equals(pngPhotoBytes())).toBe(true);
     });
@@ -212,7 +203,6 @@ describe('User profile and photos (e2e)', () => {
 
   describe('Persistence after new access', () => {
     it('persists updated name and photo on subsequent login', async () => {
-      // 1. Update name and upload photo
       await api(app, student)
         .patch('/usuarios/meu-perfil')
         .send({ nome: 'Nome Persistido' })
@@ -224,7 +214,6 @@ describe('User profile and photos (e2e)', () => {
         .attach('foto', pngPhotoBytes(), { filename: 'photo.png', contentType: 'image/png' })
         .expect(204);
 
-      // 2. User accesses the system again (simulating a fresh login / new session token)
       const freshToken = signAccessToken(app, student.id, student.email, student.type);
       const newAccessUser: TestUser = { ...student, token: freshToken };
 

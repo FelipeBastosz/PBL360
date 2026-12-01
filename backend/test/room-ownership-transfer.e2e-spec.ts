@@ -1,3 +1,4 @@
+import { rollbackAndRelease } from './helpers/teardown';
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import type { TestingModule } from '@nestjs/testing';
@@ -77,7 +78,6 @@ describe('Room Ownership Transfer (e2e)', () => {
       ]),
     );
 
-    // New owner can perform owner-only actions; previous owner becomes co-tutor
     await api(app, coTutor)
       .post(`/salas/${room.id}/professores`, { professorId: otherTutor.id })
       .expect(201);
@@ -113,13 +113,11 @@ describe('Room Ownership Transfer (e2e)', () => {
   it('blocks unauthorized, invalid, inactive, unlinked and self-transfer requests', async () => {
     const room = await createRoomWithCoTutor();
 
-    // 401 without authentication
     await request(app.getHttpServer() as Server)
       .patch(`/api/salas/${room.id}/proprietario`)
       .send({ professorId: coTutor.id })
       .expect(401);
 
-    // 400 invalid UUID or self-transfer
     await api(app, owner)
       .patch(`/salas/invalid-uuid/proprietario`, { professorId: coTutor.id })
       .expect(400);
@@ -130,7 +128,6 @@ describe('Room Ownership Transfer (e2e)', () => {
       .patch(`/salas/${room.id}/proprietario`, { professorId: owner.id })
       .expect(400);
 
-    // 403 co-tutor, student, or tutor from another room
     await api(app, coTutor)
       .patch(`/salas/${room.id}/proprietario`, { professorId: owner.id })
       .expect(403);
@@ -141,7 +138,6 @@ describe('Room Ownership Transfer (e2e)', () => {
       .patch(`/salas/${room.id}/proprietario`, { professorId: coTutor.id })
       .expect(403);
 
-    // 404 missing room or non-tutor/missing target
     await api(app, owner)
       .patch(`/salas/${MISSING_ID}/proprietario`, { professorId: coTutor.id })
       .expect(404);
@@ -152,12 +148,10 @@ describe('Room Ownership Transfer (e2e)', () => {
       .patch(`/salas/${room.id}/proprietario`, { professorId: student.id })
       .expect(404);
 
-    // 422 unlinked tutor
     await api(app, owner)
       .patch(`/salas/${room.id}/proprietario`, { professorId: otherTutor.id })
       .expect(422);
 
-    // 422 inactive linked tutor
     await dataSource.query('UPDATE users SET active = FALSE WHERE id = $1;', [coTutor.id]);
     await api(app, owner)
       .patch(`/salas/${room.id}/proprietario`, { professorId: coTutor.id })
@@ -284,7 +278,10 @@ describe('Room Ownership Transfer (e2e)', () => {
     const statuses = [resA.status, resB.status].sort((a, b) => a - b);
     expect(statuses).toEqual([200, 403]);
 
-    const winnerId = resA.status === 200 ? coTutor.id : otherTutor.id;
+    const winnerId = new Map([
+      [200, coTutor.id],
+      [403, otherTutor.id],
+    ]).get(resA.status);
     const [persistedRoom] = await dataSource.query<[{ tutor_id: string }]>(
       'SELECT tutor_id FROM rooms WHERE id = $1;',
       [room.id],
@@ -316,10 +313,7 @@ describe('Room Ownership Transfer (e2e)', () => {
       const res = await transferPromise;
       expect(res.status).toBe(422);
     } finally {
-      if (queryRunner.isTransactionActive) {
-        await queryRunner.rollbackTransaction();
-      }
-      await queryRunner.release();
+      await rollbackAndRelease(queryRunner);
     }
 
     const [persistedRoom] = await dataSource.query<[{ tutor_id: string }]>(

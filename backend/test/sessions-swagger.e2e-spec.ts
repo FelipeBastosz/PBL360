@@ -42,6 +42,8 @@ interface OpenApiDocument {
   };
 }
 
+const listOf = <T>(items: T[] | undefined): T[] => items ?? [];
+
 describe('Sessions Swagger Documentation (e2e)', () => {
   let app: INestApplication;
   let document: OpenApiDocument;
@@ -153,7 +155,7 @@ describe('Sessions Swagger Documentation (e2e)', () => {
 
   describe('Path Parameters Specification', () => {
     it('documents roomId and problemId parameters as UUID path variables', () => {
-      const parameters = document.paths[basePath]!.post!.parameters ?? [];
+      const parameters = listOf(document.paths[basePath]!.post!.parameters);
       const paramNames = parameters.map((p) => p.name);
 
       expect(paramNames).toContain('roomId');
@@ -166,11 +168,11 @@ describe('Sessions Swagger Documentation (e2e)', () => {
     });
 
     it('documents sessionId parameter for item and impact endpoints', () => {
-      const itemParams = document.paths[itemPath]!.get!.parameters ?? [];
+      const itemParams = listOf(document.paths[itemPath]!.get!.parameters);
       const itemParamNames = itemParams.map((p) => p.name);
       expect(itemParamNames).toContain('sessionId');
 
-      const impactParams = document.paths[impactPath]!.get!.parameters ?? [];
+      const impactParams = listOf(document.paths[impactPath]!.get!.parameters);
       const impactParamNames = impactParams.map((p) => p.name);
       expect(impactParamNames).toContain('sessionId');
     });
@@ -233,7 +235,7 @@ describe('Sessions Swagger Documentation (e2e)', () => {
     it('publishes CreateSessionDto schema with Portuguese property names and examples', () => {
       const schema = document.components.schemas.CreateSessionDto;
       expect(schema).toBeDefined();
-      expect(Object.keys(schema?.properties ?? {})).toEqual(['titulo', 'descricao', 'data']);
+      expect(Object.keys({ ...schema?.properties })).toEqual(['titulo', 'descricao', 'data']);
       expect(schema?.properties?.data?.pattern).toBe('^\\d{2}-\\d{2}-\\d{4}$');
       expect(schema?.properties?.descricao?.nullable).toBe(true);
     });
@@ -241,14 +243,14 @@ describe('Sessions Swagger Documentation (e2e)', () => {
     it('publishes UpdateSessionDto schema', () => {
       const schema = document.components.schemas.UpdateSessionDto;
       expect(schema).toBeDefined();
-      expect(Object.keys(schema?.properties ?? {})).toEqual(['titulo', 'descricao', 'data']);
+      expect(Object.keys({ ...schema?.properties })).toEqual(['titulo', 'descricao', 'data']);
       expect(schema?.properties?.data?.pattern).toBe('^\\d{2}-\\d{2}-\\d{4}$');
     });
 
     it('publishes SessionListResponseDto with expected fields', () => {
       const schema = document.components.schemas.SessionListResponseDto;
       expect(schema).toBeDefined();
-      expect(Object.keys(schema?.properties ?? {})).toEqual([
+      expect(Object.keys({ ...schema?.properties })).toEqual([
         'id',
         'titulo',
         'descricao',
@@ -261,7 +263,7 @@ describe('Sessions Swagger Documentation (e2e)', () => {
     it('publishes SessionDetailResponseDto containing problemaId and salaId', () => {
       const schema = document.components.schemas.SessionDetailResponseDto;
       expect(schema).toBeDefined();
-      const properties = Object.keys(schema?.properties ?? {});
+      const properties = Object.keys({ ...schema?.properties });
       expect(properties).toContain('problemaId');
       expect(properties).toContain('salaId');
     });
@@ -269,7 +271,7 @@ describe('Sessions Swagger Documentation (e2e)', () => {
     it('publishes SessionDeletionImpactDto schema with podeExcluir and record counts', () => {
       const schema = document.components.schemas.SessionDeletionImpactDto;
       expect(schema).toBeDefined();
-      expect(Object.keys(schema?.properties ?? {})).toEqual([
+      expect(Object.keys({ ...schema?.properties })).toEqual([
         'podeExcluir',
         'chamada',
         'papeis',
@@ -294,9 +296,9 @@ describe('Sessions Swagger Documentation (e2e)', () => {
       );
       expect(document.paths[generalEvaluationPath]?.get?.responses['400']).toBeDefined();
       expect(
-        Object.keys(
-          document.components.schemas.SessionGeneralEvaluationResponseDto?.properties ?? {},
-        ),
+        Object.keys({
+          ...document.components.schemas.SessionGeneralEvaluationResponseDto?.properties,
+        }),
       ).toEqual(['id', 'texto', 'autor', 'criadoEm', 'editadoEm']);
     });
   });
@@ -345,7 +347,7 @@ describe('Sessions Swagger Documentation (e2e)', () => {
     it('publishes UpdateSessionRoleDto, SessionRoleResponseDto and AssignedSessionRoleResponseDto schemas', () => {
       const updateSchema = document.components.schemas.UpdateSessionRoleDto;
       expect(updateSchema).toBeDefined();
-      expect(Object.keys(updateSchema?.properties ?? {})).toEqual([
+      expect(Object.keys({ ...updateSchema?.properties })).toEqual([
         'papel',
         'notaPapel',
         'transferir',
@@ -353,7 +355,7 @@ describe('Sessions Swagger Documentation (e2e)', () => {
 
       const roleResponseSchema = document.components.schemas.SessionRoleResponseDto;
       expect(roleResponseSchema).toBeDefined();
-      expect(Object.keys(roleResponseSchema?.properties ?? {})).toEqual([
+      expect(Object.keys({ ...roleResponseSchema?.properties })).toEqual([
         'alunoId',
         'nome',
         'papel',
@@ -362,7 +364,7 @@ describe('Sessions Swagger Documentation (e2e)', () => {
 
       const assignedRoleSchema = document.components.schemas.AssignedSessionRoleResponseDto;
       expect(assignedRoleSchema).toBeDefined();
-      expect(Object.keys(assignedRoleSchema?.properties ?? {})).toEqual([
+      expect(Object.keys({ ...assignedRoleSchema?.properties })).toEqual([
         'alunoId',
         'papel',
         'notaPapel',
@@ -388,11 +390,11 @@ describe('Sessions Swagger Documentation (e2e)', () => {
 
     it('documents query parameter formato and response codes 200, 400, 401, 403, 404, 500', () => {
       const operation = document.paths[exportPath]?.get;
-      const responses = Object.keys(operation?.responses ?? {});
+      const responses = Object.keys({ ...operation?.responses });
       expect(responses).toEqual(expect.arrayContaining(['200', '400', '401', '403', '404', '500']));
 
       const okResponse = operation?.responses['200'];
-      expect(Object.keys(okResponse?.content ?? {})).toEqual(
+      expect(Object.keys({ ...okResponse?.content })).toEqual(
         expect.arrayContaining([
           'application/pdf',
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

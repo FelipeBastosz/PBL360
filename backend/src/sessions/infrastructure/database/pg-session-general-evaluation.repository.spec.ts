@@ -1,6 +1,7 @@
 import { SessionGeneralEvaluation } from '../../domain/entities/session-general-evaluation.entity';
 import { PgSessionGeneralEvaluationRepository } from './pg-session-general-evaluation.repository';
 
+import { stub } from '@/shared/testing/stub';
 describe('PgSessionGeneralEvaluationRepository', () => {
   const row = {
     id: 'e1',
@@ -16,7 +17,7 @@ describe('PgSessionGeneralEvaluationRepository', () => {
 
   it('lists evaluations by creation order and maps author data', async () => {
     const query = jest.fn().mockResolvedValue([row]);
-    const repository = new PgSessionGeneralEvaluationRepository({ query } as never);
+    const repository = new PgSessionGeneralEvaluationRepository(stub({ query }));
 
     const result = await repository.findBySessionId('sess1');
     expect(result).toHaveLength(1);
@@ -34,7 +35,7 @@ describe('PgSessionGeneralEvaluationRepository', () => {
 
   it('upserts the tutor evaluation and requires the returned row', async () => {
     const query = jest.fn().mockResolvedValueOnce([row]).mockResolvedValueOnce([]);
-    const repository = new PgSessionGeneralEvaluationRepository({ query } as never);
+    const repository = new PgSessionGeneralEvaluationRepository(stub({ query }));
 
     await expect(repository.save('sess1', 'Avaliação geral', 't1')).resolves.toMatchObject({
       id: 'e1',

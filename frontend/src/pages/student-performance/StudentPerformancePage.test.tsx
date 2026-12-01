@@ -171,7 +171,7 @@ describe('StudentPerformancePage', () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findByText('Sessão 3 de 3');
-    getPerformance.mockReturnValueOnce(new Promise(() => {}));
+    getPerformance.mockReturnValueOnce(new Promise(() => undefined));
 
     await user.selectOptions(screen.getByLabelText('Trocar aluno'), 's2');
 

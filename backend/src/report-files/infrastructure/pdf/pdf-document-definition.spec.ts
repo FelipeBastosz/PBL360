@@ -28,6 +28,7 @@ import { buildPdfDefinition, keepSectionTitleWithContent } from './pdf-document-
 import { TEXT_CARD_LAYOUT } from './pdf-text-content';
 import { breakLongWords } from './pdf-text-format';
 
+import { stub } from '@/shared/testing/stub';
 const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><path/></svg>';
 const ISSUED_AT = new Date('2026-11-12T20:22:00Z');
 const PORTRAIT: ContextPageSize = { width: 595.28, height: 841.89, orientation: 'portrait' };
@@ -50,7 +51,7 @@ const headerOf = (definition: ReturnType<typeof buildPdfDefinition>, page: numbe
 
 const singleTable = (columns: { header: string; type: ReportColumnType }[], rows: unknown[][]) =>
   buildReportDocument({
-    sections: [{ kind: 'table', title: 'Tabela', columns, rows: rows as never }],
+    sections: [{ kind: 'table', title: 'Tabela', columns, rows: stub(rows) }],
   });
 
 describe('buildPdfDefinition', () => {

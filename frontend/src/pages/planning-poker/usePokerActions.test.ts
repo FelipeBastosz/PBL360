@@ -18,8 +18,8 @@ describe('usePokerActions', () => {
     vi.clearAllMocks();
   });
 
-  it('confirms the adjusted grade and refreshes the round after the API accepts it', async () => {
-    vi.mocked(planningPokerService.decide).mockResolvedValue(undefined as never);
+  it('confirms the adjusted grade with its justification', async () => {
+    vi.mocked(planningPokerService.decide).mockResolvedValue(undefined);
     const { result } = renderHook(() => usePokerActions('sess-1', refresh));
 
     let ok = false;
@@ -28,32 +28,36 @@ describe('usePokerActions', () => {
     });
 
     expect(ok).toBe(true);
-    expect(planningPokerService.decide).toHaveBeenCalledWith('sess-1', 'rodada-1', {
-      acao: 'REAJUSTAR',
-      nota: 8.5,
-      justificativa: 'Conduziu a síntese.',
-    });
-    expect(notify).toHaveBeenCalledWith({ tone: 'success', message: 'Nota reajustada.' });
+    expect(vi.mocked(planningPokerService.decide).mock.calls).toEqual([
+      [
+        'sess-1',
+        'rodada-1',
+        { acao: 'REAJUSTAR', nota: 8.5, justificativa: 'Conduziu a síntese.' },
+      ],
+    ]);
+    expect(notify.mock.calls).toEqual([[{ tone: 'success', message: 'Nota reajustada.' }]]);
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(result.current.isBusy).toBe(false);
   });
 
-  it('confirms the accepted average and refreshes the round', async () => {
-    vi.mocked(planningPokerService.decide).mockResolvedValue(undefined as never);
+  it('confirms the accepted average through the API', async () => {
+    vi.mocked(planningPokerService.decide).mockResolvedValue(undefined);
     const { result } = renderHook(() => usePokerActions('sess-1', refresh));
 
+    let ok = false;
     await act(async () => {
-      await result.current.accept('rodada-1');
+      ok = await result.current.accept('rodada-1');
     });
 
-    expect(planningPokerService.decide).toHaveBeenCalledWith('sess-1', 'rodada-1', {
-      acao: 'ACEITAR',
-    });
-    expect(notify).toHaveBeenCalledWith({ tone: 'success', message: 'Média aceita.' });
+    expect(ok).toBe(true);
+    expect(vi.mocked(planningPokerService.decide).mock.calls).toEqual([
+      ['sess-1', 'rodada-1', { acao: 'ACEITAR' }],
+    ]);
+    expect(notify.mock.calls).toEqual([[{ tone: 'success', message: 'Média aceita.' }]]);
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the API error and keeps the round as it was when the decision fails', async () => {
+  it('keeps the round untouched when the decision fails', async () => {
     vi.mocked(planningPokerService.decide).mockRejectedValue(new Error('Rodada já decidida.'));
     const { result } = renderHook(() => usePokerActions('sess-1', refresh));
 

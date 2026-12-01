@@ -2,7 +2,7 @@ import type { GradeRecalculationRepository } from '../../domain/repositories/gra
 import { ListGradeRecalculationNoticesUseCase } from './list-grade-recalculation-notices.use-case';
 
 describe('ListGradeRecalculationNoticesUseCase', () => {
-  it('returns a session-specific message with previous and updated scores', async () => {
+  it('returns a session-specific message with the score change', async () => {
     const notices: jest.Mocked<GradeRecalculationRepository> = {
       findNoticesByStudentId: jest.fn().mockResolvedValue([
         {
@@ -31,7 +31,7 @@ describe('ListGradeRecalculationNoticesUseCase', () => {
     expect(notices.findNoticesByStudentId).toHaveBeenCalledWith('student-1');
   });
 
-  it('maps unknown reason codes to the general message and preserves an empty result', async () => {
+  it('maps unknown reason codes to the general message', async () => {
     const notices: jest.Mocked<GradeRecalculationRepository> = {
       findNoticesByStudentId: jest.fn().mockResolvedValue([
         {
@@ -53,8 +53,14 @@ describe('ListGradeRecalculationNoticesUseCase', () => {
         criadoEm: new Date('2026-10-13T12:00:00Z'),
       },
     ]);
+  });
 
-    notices.findNoticesByStudentId.mockResolvedValueOnce([]);
+  it('returns an empty list when the student has no notices', async () => {
+    const notices: jest.Mocked<GradeRecalculationRepository> = {
+      findNoticesByStudentId: jest.fn().mockResolvedValue([]),
+    };
+    const useCase = new ListGradeRecalculationNoticesUseCase(notices);
+
     await expect(useCase.execute('student-2')).resolves.toEqual([]);
   });
 });

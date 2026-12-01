@@ -436,11 +436,11 @@ describe('Problem table reports consolidated query (e2e)', () => {
       expect(operation?.parameters?.map((p) => p.name)).toEqual(
         expect.arrayContaining(['salaId', 'problemaId']),
       );
-      expect(Object.keys(operation?.responses ?? {})).toEqual(
+      expect(Object.keys({ ...operation?.responses })).toEqual(
         expect.arrayContaining(['200', '400', '401', '403', '404']),
       );
       expect(
-        Object.keys(doc.components.schemas.ProblemTableReportResponseDto?.properties ?? {}),
+        Object.keys({ ...doc.components.schemas.ProblemTableReportResponseDto?.properties }),
       ).toEqual([
         'id',
         'nomeArquivo',
@@ -453,7 +453,7 @@ describe('Problem table reports consolidated query (e2e)', () => {
         'urlDownload',
       ]);
       expect(
-        Object.keys(doc.components.schemas.ProblemTableReportSessionDto?.properties ?? {}),
+        Object.keys({ ...doc.components.schemas.ProblemTableReportSessionDto?.properties }),
       ).toEqual(['id', 'titulo', 'data', 'ordem']);
     });
   });

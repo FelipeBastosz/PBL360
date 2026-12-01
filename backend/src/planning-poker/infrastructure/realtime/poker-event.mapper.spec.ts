@@ -1,6 +1,7 @@
 import { PokerRoundStatus } from '../../domain/entities/poker-round';
 import { toSocketMessage } from './poker-event.mapper';
 
+import { stub } from '@/shared/testing/stub';
 describe('toSocketMessage', () => {
   const round = {
     roundId: 'round-1',
@@ -14,13 +15,13 @@ describe('toSocketMessage', () => {
   };
 
   it('maps round, vote and reveal events to socket messages', () => {
-    expect(toSocketMessage({ type: 'ROUND_OPENED', round } as never, 'TUTOR')).toMatchObject({
+    expect(toSocketMessage(stub({ type: 'ROUND_OPENED', round }), 'TUTOR')).toMatchObject({
       name: 'poker.rodada_aberta',
       payload: { rodadaId: 'round-1', votantesEsperados: 2 },
     });
     expect(
       toSocketMessage(
-        { type: 'VOTE_CAST', roundId: 'r1', votedSeats: [1, 3], expected: 4 } as never,
+        stub({ type: 'VOTE_CAST', roundId: 'r1', votedSeats: [1, 3], expected: 4 }),
         'STUDENT',
       ),
     ).toEqual({
@@ -29,7 +30,7 @@ describe('toSocketMessage', () => {
     });
     expect(
       toSocketMessage(
-        {
+        stub({
           type: 'REVEALED',
           roundId: 'r1',
           reveal: {
@@ -38,14 +39,14 @@ describe('toSocketMessage', () => {
             totalVotes: 1,
             missing: 1,
           },
-        } as never,
+        }),
         'STUDENT',
       ),
     ).toMatchObject({ name: 'poker.revelada', payload: { rodadaId: 'r1', totalVotos: 1 } });
   });
 
   it('limits decision details to tutors and maps the remaining lifecycle events', () => {
-    const decision = { type: 'DECIDED', roundId: 'r1', finalGrade: 9, adjusted: true } as never;
+    const decision = stub({ type: 'DECIDED', roundId: 'r1', finalGrade: 9, adjusted: true });
     expect(toSocketMessage(decision, 'TUTOR')).toEqual({
       name: 'poker.decidida',
       payload: { rodadaId: 'r1', notaFinal: 9, ajustada: true },
@@ -54,14 +55,15 @@ describe('toSocketMessage', () => {
       name: 'poker.decidida',
       payload: { rodadaId: 'r1' },
     });
-    expect(toSocketMessage({ type: 'ROUND_CANCELLED', roundId: 'r1' } as never, 'STUDENT')).toEqual(
-      { name: 'poker.rodada_cancelada', payload: { rodadaId: 'r1' } },
-    );
-    expect(toSocketMessage({ type: 'QUEUE_UPDATED', queue: ['s1'] } as never, 'TUTOR')).toEqual({
+    expect(toSocketMessage(stub({ type: 'ROUND_CANCELLED', roundId: 'r1' }), 'STUDENT')).toEqual({
+      name: 'poker.rodada_cancelada',
+      payload: { rodadaId: 'r1' },
+    });
+    expect(toSocketMessage(stub({ type: 'QUEUE_UPDATED', queue: ['s1'] }), 'TUTOR')).toEqual({
       name: 'poker.fila_atualizada',
       payload: { fila: ['s1'] },
     });
-    expect(toSocketMessage({ type: 'CLOSED', pokerId: 'p1' } as never, 'TUTOR')).toEqual({
+    expect(toSocketMessage(stub({ type: 'CLOSED', pokerId: 'p1' }), 'TUTOR')).toEqual({
       name: 'poker.encerrado',
       payload: { pokerId: 'p1' },
     });

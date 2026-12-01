@@ -1,18 +1,21 @@
 import { appConfig, authConfig, databaseConfig, mailConfig, readDatabaseEnv } from './env.config';
 
+const setEnvironment = (key: string, value: string | undefined): boolean =>
+  value === undefined
+    ? Reflect.deleteProperty(process.env, key)
+    : Reflect.set(process.env, key, value);
+
 const withEnvironment = <T>(values: Record<string, string | undefined>, run: () => T): T => {
   const original = new Map<string, string | undefined>();
   for (const [key, value] of Object.entries(values)) {
     original.set(key, process.env[key]);
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
+    setEnvironment(key, value);
   }
   try {
     return run();
   } finally {
     for (const [key, value] of original) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
+      setEnvironment(key, value);
     }
   }
 };

@@ -25,6 +25,9 @@ interface ErrorResponseBody {
   error: string;
 }
 
+const authorizationOf = (token?: string): Record<string, string> =>
+  token ? { Authorization: `Bearer ${token}` } : {};
+
 describe('Problems (e2e)', () => {
   let moduleRef: TestingModule;
   let app: INestApplication;
@@ -103,9 +106,7 @@ describe('Problems (e2e)', () => {
   const postProblem = (targetRoomId: string, payload: object, token?: string) => {
     const req = request(app.getHttpServer() as Server).post(`/api/salas/${targetRoomId}/problemas`);
 
-    if (token) {
-      req.set('Authorization', `Bearer ${token}`);
-    }
+    req.set(authorizationOf(token));
 
     return req.send(payload);
   };
@@ -120,9 +121,7 @@ describe('Problems (e2e)', () => {
       `/api/salas/${targetRoomId}/problemas/${targetProblemId}`,
     );
 
-    if (token) {
-      req.set('Authorization', `Bearer ${token}`);
-    }
+    req.set(authorizationOf(token));
 
     return req.send(payload);
   };
@@ -130,9 +129,7 @@ describe('Problems (e2e)', () => {
   const getProblems = (targetRoomId: string, token?: string) => {
     const req = request(app.getHttpServer() as Server).get(`/api/salas/${targetRoomId}/problemas`);
 
-    if (token) {
-      req.set('Authorization', `Bearer ${token}`);
-    }
+    req.set(authorizationOf(token));
 
     return req;
   };
@@ -142,9 +139,7 @@ describe('Problems (e2e)', () => {
       `/api/salas/${targetRoomId}/problemas/${targetProblemId}`,
     );
 
-    if (token) {
-      req.set('Authorization', `Bearer ${token}`);
-    }
+    req.set(authorizationOf(token));
 
     return req;
   };
@@ -158,9 +153,7 @@ describe('Problems (e2e)', () => {
       `/api/salas/${targetRoomId}/problemas/${targetProblemId}/impacto-exclusao`,
     );
 
-    if (token) {
-      req.set('Authorization', `Bearer ${token}`);
-    }
+    req.set(authorizationOf(token));
 
     return req;
   };
@@ -170,9 +163,7 @@ describe('Problems (e2e)', () => {
       `/api/salas/${targetRoomId}/problemas/${targetProblemId}`,
     );
 
-    if (token) {
-      req.set('Authorization', `Bearer ${token}`);
-    }
+    req.set(authorizationOf(token));
 
     return req;
   };
@@ -283,7 +274,7 @@ describe('Problems (e2e)', () => {
     );
   });
 
-  it('returns 404 Not Found when room does not exist', async () => {
+  it('returns 404 Not Found when room does not exist (Problems (e2e))', async () => {
     const nonExistentRoomId = '00000000-0000-0000-0000-000000000000';
     const response = await postProblem(
       nonExistentRoomId,
@@ -295,7 +286,7 @@ describe('Problems (e2e)', () => {
     expect(body.message).toBe('Sala não encontrada.');
   });
 
-  it('returns 403 Forbidden when tutor has no permission in the room', async () => {
+  it('returns 403 Forbidden when tutor has no permission in the room (Problems (e2e))', async () => {
     const response = await postProblem(
       roomId,
       { titulo: 'Problema por outro professor' },
@@ -310,12 +301,12 @@ describe('Problems (e2e)', () => {
     await postProblem(roomId, { titulo: 'Tentativa de Aluno' }, studentToken).expect(403);
   });
 
-  it('returns 401 Unauthorized when request lacks authorization token', async () => {
+  it('returns 401 Unauthorized when request lacks authorization token (Problems (e2e))', async () => {
     await postProblem(roomId, { titulo: 'Sem Token' }).expect(401);
   });
 
   describe('GET /api/salas/:roomId/problemas', () => {
-    it('returns 401 Unauthorized when request lacks authorization token', async () => {
+    it('returns 401 Unauthorized when request lacks authorization token (GET /api/salas/:roomId/problemas)', async () => {
       await getProblems(roomId).expect(401);
     });
 
@@ -340,13 +331,13 @@ describe('Problems (e2e)', () => {
       expect(body[0]?.ordem).toBe(1);
     });
 
-    it('returns 403 Forbidden when tutor has no permission in the room', async () => {
+    it('returns 403 Forbidden when tutor has no permission in the room (GET /api/salas/:roomId/problemas)', async () => {
       const response = await getProblems(roomId, tutor2Token).expect(403);
       const body = response.body as ErrorResponseBody;
       expect(body.message).toBe('Você não tem permissão para acessar ou modificar esta sala.');
     });
 
-    it('returns 404 Not Found when room does not exist', async () => {
+    it('returns 404 Not Found when room does not exist (GET /api/salas/:roomId/problemas)', async () => {
       const nonExistentRoomId = '00000000-0000-0000-0000-000000000000';
       const response = await getProblems(nonExistentRoomId, tutor1Token).expect(404);
       const body = response.body as ErrorResponseBody;
@@ -377,7 +368,7 @@ describe('Problems (e2e)', () => {
   });
 
   describe('GET /api/salas/:roomId/problemas/:problemId', () => {
-    it('returns 401 Unauthorized when request lacks authorization token', async () => {
+    it('returns 401 Unauthorized when request lacks authorization token (GET /api/salas/:roomId/problemas/:problemId)', async () => {
       const nonExistentProblemId = '00000000-0000-0000-0000-000000000000';
       await getProblemById(roomId, nonExistentProblemId).expect(401);
     });
@@ -387,14 +378,14 @@ describe('Problems (e2e)', () => {
       await getProblemById(roomId, nonExistentProblemId, studentToken).expect(403);
     });
 
-    it('returns 403 Forbidden when tutor has no permission in the room', async () => {
+    it('returns 403 Forbidden when tutor has no permission in the room (GET /api/salas/:roomId/problemas/:problemId)', async () => {
       const nonExistentProblemId = '00000000-0000-0000-0000-000000000000';
       const response = await getProblemById(roomId, nonExistentProblemId, tutor2Token).expect(403);
       const body = response.body as ErrorResponseBody;
       expect(body.message).toBe('Você não tem permissão para acessar ou modificar esta sala.');
     });
 
-    it('returns 404 Not Found when room does not exist', async () => {
+    it('returns 404 Not Found when room does not exist (GET /api/salas/:roomId/problemas/:problemId)', async () => {
       const nonExistentRoomId = '00000000-0000-0000-0000-000000000000';
       const nonExistentProblemId = '00000000-0000-0000-0000-000000000000';
       const response = await getProblemById(
@@ -406,7 +397,7 @@ describe('Problems (e2e)', () => {
       expect(body.message).toBe('Sala não encontrada.');
     });
 
-    it('returns 404 Not Found when problem does not exist', async () => {
+    it('returns 404 Not Found when problem does not exist (GET /api/salas/:roomId/problemas/:problemId)', async () => {
       const nonExistentProblemId = '00000000-0000-0000-0000-000000000000';
       const response = await getProblemById(roomId, nonExistentProblemId, tutor1Token).expect(404);
       const body = response.body as ErrorResponseBody;
@@ -478,7 +469,7 @@ describe('Problems (e2e)', () => {
       ).expect(403);
     });
 
-    it('returns 403 Forbidden when tutor has no access to the room', async () => {
+    it('returns 403 Forbidden when tutor has no access to the room (PUT /api/salas/:roomId/problemas/:problemId)', async () => {
       const created = (
         await postProblem(roomId, { titulo: 'Título original' }, tutor1Token).expect(201)
       ).body as ProblemResponseBody;
@@ -557,11 +548,11 @@ describe('Problems (e2e)', () => {
   });
 
   describe('GET /api/salas/:roomId/problemas/:problemId/impacto-exclusao', () => {
-    it('returns 401 Unauthorized when request lacks a JWT', async () => {
+    it('returns 401 Unauthorized when request lacks a JWT (GET /api/salas/:roomId/problemas/:problemId/impacto-exclusao)', async () => {
       await getProblemDeletionImpact(roomId, '00000000-0000-0000-0000-000000000000').expect(401);
     });
 
-    it('returns 403 Forbidden when tutor has no access to the room', async () => {
+    it('returns 403 Forbidden when tutor has no access to the room (GET /api/salas/:roomId/problemas/:problemId/impacto-exclusao)', async () => {
       const res = await postProblem(
         roomId,
         { titulo: 'Problema Para Impacto' },
@@ -656,7 +647,7 @@ describe('Problems (e2e)', () => {
   });
 
   describe('DELETE /api/salas/:roomId/problemas/:problemId', () => {
-    it('returns 401 Unauthorized when request lacks a JWT', async () => {
+    it('returns 401 Unauthorized when request lacks a JWT (DELETE /api/salas/:roomId/problemas/:problemId)', async () => {
       await deleteProblem(roomId, '00000000-0000-0000-0000-000000000000').expect(401);
     });
 
@@ -678,7 +669,7 @@ describe('Problems (e2e)', () => {
       expect(body.message).toBe('Apenas o professor responsável pode realizar esta ação.');
     });
 
-    it('returns 404 Not Found when problem does not exist', async () => {
+    it('returns 404 Not Found when problem does not exist (DELETE /api/salas/:roomId/problemas/:problemId)', async () => {
       const response = await deleteProblem(
         roomId,
         '00000000-0000-0000-0000-000000000000',

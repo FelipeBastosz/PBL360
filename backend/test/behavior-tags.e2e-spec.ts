@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { UserType } from '@/users/domain/enums/user-type.enum';
 import { createTestApp } from './helpers/create-test-app';
 import { api, cleanDatabase, insertUser, type TestUser } from './helpers/fixtures';
+import { anyUuid } from './helpers/matchers';
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000';
 
@@ -13,6 +14,11 @@ interface TagBody {
   ativa: boolean;
 }
 
+const createTag = async (app: INestApplication, user: TestUser, nome: string): Promise<TagBody> => {
+  const response = await api(app, user).post('/marcacoes', { nome }).expect(201);
+  return response.body as TagBody;
+};
+
 describe('Behavior tags (e2e)', () => {
   let app: INestApplication;
   let database: DataSource;
@@ -21,11 +27,6 @@ describe('Behavior tags (e2e)', () => {
   let student: TestUser;
   let predefinedId: string;
 
-  const createTag = async (user: TestUser, nome: string): Promise<TagBody> => {
-    const response = await api(app, user).post('/marcacoes', { nome }).expect(201);
-    return response.body as TagBody;
-  };
-
   beforeAll(async () => {
     const testApp = await createTestApp();
     app = testApp.app;
@@ -33,8 +34,8 @@ describe('Behavior tags (e2e)', () => {
   });
 
   afterAll(async () => {
-    if (database) await cleanDatabase(database);
-    if (app) await app.close();
+    await cleanDatabase(database);
+    await app.close();
   });
 
   beforeEach(async () => {
@@ -49,10 +50,10 @@ describe('Behavior tags (e2e)', () => {
   });
 
   describe('GET /marcacoes', () => {
-    it("lists predefined and own active tags, never another tutor's or deactivated ones", async () => {
-      const own = await createTag(tutor, 'Liderou o grupo');
-      const removed = await createTag(tutor, 'Antiga');
-      await createTag(otherTutor, 'Só do outro');
+    it('lists only predefined tags plus the active tags owned by the tutor', async () => {
+      const own = await createTag(app, tutor, 'Liderou o grupo');
+      const removed = await createTag(app, tutor, 'Antiga');
+      await createTag(app, otherTutor, 'Só do outro');
       await api(app, tutor).delete(`/marcacoes/${removed.id}`).expect(204);
 
       const response = await api(app, tutor).get('/marcacoes').expect(200);
@@ -63,47 +64,62 @@ describe('Behavior tags (e2e)', () => {
       ]);
     });
 
-    it('rejects students and anonymous requests', async () => {
+    it('forbids students from listing tags', async () => {
       await api(app, student).get('/marcacoes').expect(403);
+    });
+
+    it('rejects anonymous listing requests', async () => {
       await api(app).get('/marcacoes').expect(401);
     });
   });
 
   describe('POST /marcacoes', () => {
     it('creates a custom tag with the trimmed name', async () => {
-      const tag = await createTag(tutor, '  Liderou o grupo ');
+      const tag = await createTag(app, tutor, '  Liderou o grupo ');
 
       expect(tag).toEqual({
-        id: expect.any(String) as string,
+        id: anyUuid(),
         nome: 'Liderou o grupo',
         predefinida: false,
         ativa: true,
       });
     });
 
-    it('rejects a name the tutor already uses, but lets another tutor use it', async () => {
-      await createTag(tutor, 'Liderou o grupo');
+    it('rejects a name the tutor already uses', async () => {
+      await createTag(app, tutor, 'Liderou o grupo');
 
       await api(app, tutor).post('/marcacoes', { nome: 'Liderou o grupo' }).expect(409);
+    });
+
+    it('lets another tutor reuse a name taken by a different tutor', async () => {
+      await createTag(app, tutor, 'Liderou o grupo');
+
       await api(app, otherTutor).post('/marcacoes', { nome: 'Liderou o grupo' }).expect(201);
     });
 
-    it('rejects blank, too long and unexpected fields', async () => {
-      await api(app, tutor).post('/marcacoes', { nome: '   ' }).expect(400);
-      await api(app, tutor)
-        .post('/marcacoes', { nome: 'x'.repeat(81) })
-        .expect(400);
-      await api(app, tutor)
-        .post('/marcacoes', { nome: 'Válida', tutorId: otherTutor.id })
-        .expect(400);
+    it.each([
+      ['a blank name', { nome: '   ' }],
+      ['a name longer than 80 characters', { nome: 'x'.repeat(81) }],
+      ['an unexpected tutorId field', { nome: 'Válida', tutorId: MISSING_ID }],
+    ])('rejects a payload with %s', async (_label, body) => {
+      await api(app, tutor).post('/marcacoes', body).expect(400);
     });
   });
 
   describe('PUT /marcacoes/:id', () => {
-    it('renames an own tag, including saving it with the same name', async () => {
-      const tag = await createTag(tutor, 'Liderou');
+    it('accepts saving an own tag with its current name', async () => {
+      const tag = await createTag(app, tutor, 'Liderou');
 
-      await api(app, tutor).put(`/marcacoes/${tag.id}`, { nome: 'Liderou' }).expect(200);
+      const response = await api(app, tutor)
+        .put(`/marcacoes/${tag.id}`, { nome: 'Liderou' })
+        .expect(200);
+
+      expect((response.body as TagBody).nome).toBe('Liderou');
+    });
+
+    it('renames an own tag', async () => {
+      const tag = await createTag(app, tutor, 'Liderou');
+
       const response = await api(app, tutor)
         .put(`/marcacoes/${tag.id}`, { nome: 'Liderou o grupo' })
         .expect(200);
@@ -112,28 +128,34 @@ describe('Behavior tags (e2e)', () => {
     });
 
     it('rejects the name of another own tag', async () => {
-      await createTag(tutor, 'Primeira');
-      const second = await createTag(tutor, 'Segunda');
+      await createTag(app, tutor, 'Primeira');
+      const second = await createTag(app, tutor, 'Segunda');
 
       await api(app, tutor).put(`/marcacoes/${second.id}`, { nome: 'Primeira' }).expect(409);
     });
 
-    it("forbids renaming a predefined or another tutor's tag", async () => {
-      const others = await createTag(otherTutor, 'Do outro');
-
+    it('forbids renaming a predefined tag', async () => {
       await api(app, tutor).put(`/marcacoes/${predefinedId}`, { nome: 'X' }).expect(403);
+    });
+
+    it("forbids renaming another tutor's tag", async () => {
+      const others = await createTag(app, otherTutor, 'Do outro');
+
       await api(app, tutor).put(`/marcacoes/${others.id}`, { nome: 'X' }).expect(403);
     });
 
-    it('reports a missing tag and validates the id', async () => {
+    it('reports a missing tag on rename', async () => {
       await api(app, tutor).put(`/marcacoes/${MISSING_ID}`, { nome: 'X' }).expect(404);
+    });
+
+    it('rejects a rename with an invalid id', async () => {
       await api(app, tutor).put('/marcacoes/abc', { nome: 'X' }).expect(400);
     });
   });
 
   describe('DELETE /marcacoes/:id', () => {
     it('deactivates the tag instead of deleting the row', async () => {
-      const tag = await createTag(tutor, 'Liderou');
+      const tag = await createTag(app, tutor, 'Liderou');
 
       await api(app, tutor).delete(`/marcacoes/${tag.id}`).expect(204);
 
@@ -145,10 +167,13 @@ describe('Behavior tags (e2e)', () => {
       await api(app, tutor).delete(`/marcacoes/${tag.id}`).expect(404);
     });
 
-    it("forbids deleting a predefined or another tutor's tag", async () => {
-      const others = await createTag(otherTutor, 'Do outro');
-
+    it('forbids deleting a predefined tag', async () => {
       await api(app, tutor).delete(`/marcacoes/${predefinedId}`).expect(403);
+    });
+
+    it("forbids deleting another tutor's tag", async () => {
+      const others = await createTag(app, otherTutor, 'Do outro');
+
       await api(app, tutor).delete(`/marcacoes/${others.id}`).expect(403);
     });
   });

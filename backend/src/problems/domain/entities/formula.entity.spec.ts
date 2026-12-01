@@ -1,3 +1,4 @@
+import { resolveRelationType } from '@/shared/testing/typeorm-metadata';
 import { getMetadataArgsStorage } from 'typeorm';
 import { Session } from '@/sessions/domain/entities/session.entity';
 import { User } from '@/users/domain/entities/user.entity';
@@ -214,9 +215,7 @@ describe('Formula', () => {
     const relations = getMetadataArgsStorage().relations.filter(
       (relation) => relation.target === Formula,
     );
-    const targets = relations.map((relation) =>
-      typeof relation.type === 'function' ? (relation.type() as unknown) : relation.type,
-    );
+    const targets = relations.map(resolveRelationType);
     const componentsRel = relations.find((relation) => relation.propertyName === 'components');
     const inverse = componentsRel?.inverseSideProperty as
       ((component: { formula: string }) => string) | undefined;

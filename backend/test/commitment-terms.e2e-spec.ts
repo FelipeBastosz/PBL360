@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { UserType } from '@/users/domain/enums/user-type.enum';
 import { createTestApp } from './helpers/create-test-app';
 import { api, cleanDatabase, insertUser, type TestUser } from './helpers/fixtures';
+import { anyIsoTimestamp } from './helpers/b03-matchers';
 
 interface TermAcceptancePayload {
   aceito: boolean;
@@ -97,8 +98,8 @@ describe('Commitment Terms (e2e)', () => {
   });
 
   afterAll(async () => {
-    if (database) await cleanDatabase(database);
-    if (app) await app.close();
+    await cleanDatabase(database);
+    await app.close();
   });
 
   beforeEach(async () => {
@@ -120,7 +121,7 @@ describe('Commitment Terms (e2e)', () => {
   });
 
   describe('GET /termos-compromisso/vigente', () => {
-    it('allows public unauthenticated query and returns current term', async () => {
+    it('returns the current term to an unauthenticated request', async () => {
       const response = await api(app).get('/termos-compromisso/vigente').expect(200);
       const body = response.body as TermPayload;
 
@@ -129,6 +130,10 @@ describe('Commitment Terms (e2e)', () => {
         titulo: CURRENT_TERM_TITLE,
         texto: CURRENT_TERM_TEXT,
       });
+    });
+
+    it('keeps the current term not accepted for a tutor who only read it', async () => {
+      await api(app).get('/termos-compromisso/vigente').expect(200);
 
       const status = await api(app, tutorWithoutAcceptance)
         .get('/usuarios/meu-aceite-termo')
@@ -203,7 +208,7 @@ describe('Commitment Terms (e2e)', () => {
         .expect(409);
     });
 
-    it('successfully registers first acceptance and unlocks business features', async () => {
+    it('registers the first acceptance of a tutor', async () => {
       const acceptResponse = await api(app, tutorWithoutAcceptance)
         .post('/usuarios/meu-aceite-termo')
         .send({ versao: CURRENT_TERM_VERSION })
@@ -212,34 +217,55 @@ describe('Commitment Terms (e2e)', () => {
       expect(acceptResponse.body).toEqual({
         aceito: true,
         versaoAceita: CURRENT_TERM_VERSION,
-        aceitoEm: expect.any(String) as string,
+        aceitoEm: anyIsoTimestamp(),
         versaoVigente: CURRENT_TERM_VERSION,
       });
+    });
+
+    it('reports the first tutor acceptance in the acceptance status', async () => {
+      await api(app, tutorWithoutAcceptance)
+        .post('/usuarios/meu-aceite-termo')
+        .send({ versao: CURRENT_TERM_VERSION })
+        .expect(200);
 
       const statusResponse = await api(app, tutorWithoutAcceptance)
         .get('/usuarios/meu-aceite-termo')
         .expect(200);
-      const statusBody = statusResponse.body as TermAcceptancePayload;
 
-      expect(statusBody.aceito).toBe(true);
-      expect(statusBody.versaoAceita).toBe(CURRENT_TERM_VERSION);
+      expect(statusResponse.body).toMatchObject({
+        aceito: true,
+        versaoAceita: CURRENT_TERM_VERSION,
+      });
+    });
+
+    it('unlocks business features for a tutor after the first acceptance', async () => {
+      await api(app, tutorWithoutAcceptance)
+        .post('/usuarios/meu-aceite-termo')
+        .send({ versao: CURRENT_TERM_VERSION })
+        .expect(200);
 
       await api(app, tutorWithoutAcceptance).get('/usuarios/meu-perfil').expect(200);
     });
 
-    it('registers first acceptance for a student and unlocks business features', async () => {
+    it('registers the first acceptance of a student', async () => {
       const response = await api(app, studentWithoutAcceptance)
         .post('/usuarios/meu-aceite-termo')
         .send({ versao: CURRENT_TERM_VERSION })
         .expect(200);
-      const responseBody = response.body as TermAcceptancePayload;
 
-      expect(responseBody).toMatchObject({
+      expect(response.body).toEqual({
         aceito: true,
         versaoAceita: CURRENT_TERM_VERSION,
+        aceitoEm: anyIsoTimestamp(),
         versaoVigente: CURRENT_TERM_VERSION,
       });
-      expect(responseBody.aceitoEm).toEqual(expect.any(String));
+    });
+
+    it('unlocks business features for a student after the first acceptance', async () => {
+      await api(app, studentWithoutAcceptance)
+        .post('/usuarios/meu-aceite-termo')
+        .send({ versao: CURRENT_TERM_VERSION })
+        .expect(200);
 
       await api(app, studentWithoutAcceptance).get('/usuarios/meu-perfil').expect(200);
     });
@@ -294,45 +320,63 @@ describe('Commitment Terms (e2e)', () => {
       expect(otherUserStatusBody.aceito).toBe(false);
     });
 
-    it('blocks access and requires re-acceptance when a new term version becomes current', async () => {
-      const acceptedResponse = await api(app, tutorWithoutAcceptance)
-        .post('/usuarios/meu-aceite-termo')
-        .send({ versao: CURRENT_TERM_VERSION })
-        .expect(200);
-      const acceptedAt = (acceptedResponse.body as TermAcceptancePayload).aceitoEm;
+    describe('when a new term version becomes current', () => {
+      let acceptedAt: string | null;
 
-      await database.query(
-        'UPDATE commitment_terms SET is_current = FALSE WHERE is_current = TRUE;',
-      );
-      await database.query(
-        `INSERT INTO commitment_terms (version, title, content, is_current)
-         VALUES ($1, $2, $3, TRUE);`,
-        ['test-current', CURRENT_TERM_TITLE, 'Nova redação'],
-      );
-
-      const statusResponse = await api(app, tutorWithoutAcceptance)
-        .get('/usuarios/meu-aceite-termo')
-        .expect(200);
-      expect(statusResponse.body).toEqual({
-        aceito: false,
-        versaoAceita: CURRENT_TERM_VERSION,
-        aceitoEm: acceptedAt,
-        versaoVigente: 'test-current',
+      beforeEach(async () => {
+        const acceptedResponse = await api(app, tutorWithoutAcceptance)
+          .post('/usuarios/meu-aceite-termo')
+          .send({ versao: CURRENT_TERM_VERSION })
+          .expect(200);
+        acceptedAt = (acceptedResponse.body as TermAcceptancePayload).aceitoEm;
+        await database.query(
+          'UPDATE commitment_terms SET is_current = FALSE WHERE is_current = TRUE;',
+        );
+        await database.query(
+          `INSERT INTO commitment_terms (version, title, content, is_current)
+           VALUES ($1, $2, $3, TRUE);`,
+          ['test-current', CURRENT_TERM_TITLE, 'Nova redação'],
+        );
       });
 
-      await api(app, tutorWithoutAcceptance).get('/usuarios/meu-perfil').expect(403);
+      it('reports the previous acceptance as outdated', async () => {
+        const statusResponse = await api(app, tutorWithoutAcceptance)
+          .get('/usuarios/meu-aceite-termo')
+          .expect(200);
 
-      const reacceptResponse = await api(app, tutorWithoutAcceptance)
-        .post('/usuarios/meu-aceite-termo')
-        .send({ versao: 'test-current' })
-        .expect(200);
-      expect(reacceptResponse.body).toMatchObject({
-        aceito: true,
-        versaoAceita: 'test-current',
-        versaoVigente: 'test-current',
+        expect(statusResponse.body).toEqual({
+          aceito: false,
+          versaoAceita: CURRENT_TERM_VERSION,
+          aceitoEm: acceptedAt,
+          versaoVigente: 'test-current',
+        });
       });
 
-      await api(app, tutorWithoutAcceptance).get('/usuarios/meu-perfil').expect(200);
+      it('blocks business features until the new version is accepted', async () => {
+        await api(app, tutorWithoutAcceptance).get('/usuarios/meu-perfil').expect(403);
+      });
+
+      it('registers the acceptance of the new version', async () => {
+        const reacceptResponse = await api(app, tutorWithoutAcceptance)
+          .post('/usuarios/meu-aceite-termo')
+          .send({ versao: 'test-current' })
+          .expect(200);
+
+        expect(reacceptResponse.body).toMatchObject({
+          aceito: true,
+          versaoAceita: 'test-current',
+          versaoVigente: 'test-current',
+        });
+      });
+
+      it('unlocks business features after accepting the new version', async () => {
+        await api(app, tutorWithoutAcceptance)
+          .post('/usuarios/meu-aceite-termo')
+          .send({ versao: 'test-current' })
+          .expect(200);
+
+        await api(app, tutorWithoutAcceptance).get('/usuarios/meu-perfil').expect(200);
+      });
     });
 
     it('keeps business features blocked when acceptance persistence fails', async () => {

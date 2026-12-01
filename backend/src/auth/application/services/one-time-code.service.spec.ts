@@ -70,7 +70,7 @@ describe('OneTimeCodeService', () => {
 
       expect(logError).toHaveBeenCalledWith(
         'Could not send a code to user user-1.',
-        expect.any(String),
+        expect.stringContaining('smtp is down'),
       );
       logError.mockRestore();
     });

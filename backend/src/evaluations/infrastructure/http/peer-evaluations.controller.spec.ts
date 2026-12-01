@@ -1,5 +1,6 @@
 import { PeerEvaluationsController } from './peer-evaluations.controller';
 
+import { stub } from '@/shared/testing/stub';
 describe('PeerEvaluationsController', () => {
   it('returns available peers and their evaluation status', async () => {
     const peers = {
@@ -20,11 +21,7 @@ describe('PeerEvaluationsController', () => {
         itens: [{ criterioId: 'c1', nota: 7 }],
       }),
     };
-    const controller = new PeerEvaluationsController(
-      peers as never,
-      evaluation as never,
-      {} as never,
-    );
+    const controller = new PeerEvaluationsController(stub(peers), stub(evaluation), stub({}));
 
     await expect(controller.list('sess1', 's1')).resolves.toMatchObject({
       liberada: true,
@@ -48,7 +45,7 @@ describe('PeerEvaluationsController', () => {
       itens: [],
     };
     const save = { execute: jest.fn().mockResolvedValue(result) };
-    const controller = new PeerEvaluationsController({} as never, {} as never, save as never);
+    const controller = new PeerEvaluationsController(stub({}), stub({}), stub(save));
 
     await controller.put('sess1', 's2', 's1', {
       itens: [{ criterioId: 'c1', nota: 6 }],

@@ -1,6 +1,7 @@
 import { Discipline } from '../../domain/entities/discipline.entity';
 import { DisciplinesController } from './disciplines.controller';
 
+import { stub } from '@/shared/testing/stub';
 describe('DisciplinesController', () => {
   it('lists disciplines using the Portuguese response contract', async () => {
     const listDisciplines = {
@@ -11,10 +12,7 @@ describe('DisciplinesController', () => {
         ]),
     };
     const createDiscipline = { execute: jest.fn() };
-    const controller = new DisciplinesController(
-      listDisciplines as never,
-      createDiscipline as never,
-    );
+    const controller = new DisciplinesController(stub(listDisciplines), stub(createDiscipline));
 
     await expect(controller.list()).resolves.toEqual([
       { id: 'd-1', codigo: 'BIO101', nome: 'Biologia' },
@@ -30,10 +28,7 @@ describe('DisciplinesController', () => {
       name: 'Medicina',
     });
     const createDiscipline = { execute: jest.fn().mockResolvedValue(created) };
-    const controller = new DisciplinesController(
-      listDisciplines as never,
-      createDiscipline as never,
-    );
+    const controller = new DisciplinesController(stub(listDisciplines), stub(createDiscipline));
 
     await expect(controller.create({ codigo: 'MED201', nome: 'Medicina' })).resolves.toEqual({
       id: 'd-2',

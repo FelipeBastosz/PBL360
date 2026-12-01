@@ -1,6 +1,60 @@
 import type { DataSource, Repository } from 'typeorm';
 import { User } from '@/users/domain/entities/user.entity';
 import { seedReviewData } from './review.seed';
+import { queryParams, routeQuery, rows, type SqlRoute } from './testing/sql-query-double';
+
+const reviewUsers = [
+  Object.assign(new User(), { id: 'tutor-carlos', email: 'carlos@uefs.br' }),
+  Object.assign(new User(), { id: 'tutor-maria', email: 'maria@uefs.br' }),
+  Object.assign(new User(), { id: 'student-ana', email: '20240001@discente.uefs.br' }),
+  Object.assign(new User(), { id: 'student-joao', email: '20240002@discente.uefs.br' }),
+];
+
+const freshSeedRoutes: SqlRoute[] = [
+  ['SELECT id FROM rooms', rows()],
+  ['INSERT INTO rooms', rows({ id: 'room-1' })],
+  ['FROM performance_tables', rows({ id: 'table-1' })],
+  ['SELECT id FROM problems', rows()],
+  ['INSERT INTO problems', rows({ id: 'problem-1' })],
+  ['SELECT id FROM sessions', rows()],
+  ['INSERT INTO sessions', (params) => [{ id: `sess-${String(params[4])}` }]],
+  ['INSERT INTO formulas', rows({ id: 'formula-1' })],
+  [
+    'FROM behavior_tags',
+    rows(
+      { id: 'tag-1', name: 'Liderança e Proatividade' },
+      { id: 'tag-2', name: 'Síntese e Clareza' },
+    ),
+  ],
+  ['SELECT id FROM observations', rows()],
+  ['INSERT INTO observations', rows({ id: 'obs-1' })],
+  [
+    'SELECT s.id AS session_id, pc.id',
+    rows(
+      { id: 'crit-1', session_id: 'sess-1' },
+      { id: 'crit-2', session_id: 'sess-1' },
+      { id: 'crit-1', session_id: 'sess-2' },
+      { id: 'crit-2', session_id: 'sess-2' },
+    ),
+  ],
+  ['SELECT id FROM feedback', rows()],
+];
+
+const alreadySeededRoutes: SqlRoute[] = [
+  ['SELECT id FROM rooms', rows({ id: 'existing-room' })],
+  ['FROM performance_tables', rows({ id: 'table-1' })],
+  ['SELECT id FROM problems', rows({ id: 'existing-problem' })],
+  ['SELECT id FROM sessions', rows({ id: 'existing-session' })],
+  ['SELECT id FROM formulas', rows({ id: 'formula-1' })],
+  ['SELECT id FROM observations', rows({ id: 'obs-1' })],
+  ['SELECT id FROM feedback', rows({ id: 'fb-1' })],
+];
+
+const roomRoutes: SqlRoute[] = [
+  ['SELECT id FROM rooms', rows({ id: 'room-1' })],
+  ['INSERT INTO room_tutors', rows()],
+  ['INSERT INTO room_students', rows()],
+];
 
 describe('review.seed.ts', () => {
   let mockUserRepo: jest.Mocked<Pick<Repository<User>, 'findOneBy'>>;
@@ -18,83 +72,41 @@ describe('review.seed.ts', () => {
   });
 
   const provideReviewUsers = () => {
-    mockUserRepo.findOneBy
-      .mockResolvedValueOnce(Object.assign(new User(), { id: 'tutor-1' }))
-      .mockResolvedValueOnce(Object.assign(new User(), { id: 'tutor-2' }))
-      .mockResolvedValueOnce(Object.assign(new User(), { id: 'student-1' }))
-      .mockResolvedValueOnce(Object.assign(new User(), { id: 'student-2' }));
+    reviewUsers.forEach((user) => mockUserRepo.findOneBy.mockResolvedValueOnce(user));
   };
+
+  const useRoutes = (routes: readonly SqlRoute[]) => {
+    mockDataSource.query.mockImplementation(routeQuery(routes));
+  };
+
+  const seed = (studentEmails?: string[]) =>
+    seedReviewData(mockDataSource as unknown as DataSource, studentEmails);
 
   it('skips seeding if review users do not exist yet', async () => {
     mockUserRepo.findOneBy.mockResolvedValue(null);
 
-    await seedReviewData(mockDataSource as unknown as DataSource);
+    await expect(seed()).resolves.toBeUndefined();
 
-    expect(mockDataSource.query).not.toHaveBeenCalled();
+    expect(mockDataSource.query.mock.calls).toEqual([]);
   });
 
-  it('seeds room, problem, sessions, roles and feedbacks idempotently', async () => {
-    const mockTutor = Object.assign(new User(), { id: 'tutor-carlos', email: 'carlos@uefs.br' });
-    const mockCoTutor = Object.assign(new User(), { id: 'tutor-maria', email: 'maria@uefs.br' });
-    const mockStudent1 = Object.assign(new User(), {
-      id: 'student-ana',
-      email: '20240001@discente.uefs.br',
-    });
-    const mockStudent2 = Object.assign(new User(), {
-      id: 'student-joao',
-      email: '20240002@discente.uefs.br',
+  describe('when nothing has been seeded yet', () => {
+    beforeEach(async () => {
+      provideReviewUsers();
+      useRoutes(freshSeedRoutes);
+      await seed(['extra@discente.uefs.br']);
     });
 
-    mockUserRepo.findOneBy
-      .mockResolvedValueOnce(mockTutor)
-      .mockResolvedValueOnce(mockCoTutor)
-      .mockResolvedValueOnce(mockStudent1)
-      .mockResolvedValueOnce(mockStudent2);
-
-    mockDataSource.query.mockImplementation((sql: string, params?: unknown[]) => {
-      if (sql.includes('SELECT id FROM rooms')) return Promise.resolve([]);
-      if (sql.includes('INSERT INTO rooms')) return Promise.resolve([{ id: 'room-1' }]);
-      if (sql.includes('FROM performance_tables')) return Promise.resolve([{ id: 'table-1' }]);
-      if (sql.includes('SELECT id FROM problems')) return Promise.resolve([]);
-      if (sql.includes('INSERT INTO problems')) return Promise.resolve([{ id: 'problem-1' }]);
-      if (sql.includes('SELECT id FROM sessions')) return Promise.resolve([]);
-      if (sql.includes('INSERT INTO sessions')) {
-        const order = (params as unknown[])?.[4];
-        return Promise.resolve([{ id: `sess-${String(order)}` }]);
-      }
-      if (sql.includes('INSERT INTO formulas')) return Promise.resolve([{ id: 'formula-1' }]);
-      if (sql.includes('FROM behavior_tags')) {
-        return Promise.resolve([
-          { id: 'tag-1', name: 'Liderança e Proatividade' },
-          { id: 'tag-2', name: 'Síntese e Clareza' },
-        ]);
-      }
-      if (sql.includes('SELECT id FROM observations')) return Promise.resolve([]);
-      if (sql.includes('INSERT INTO observations')) return Promise.resolve([{ id: 'obs-1' }]);
-      if (sql.includes('SELECT s.id AS session_id, pc.id')) {
-        return Promise.resolve([
-          { id: 'crit-1', session_id: 'sess-1' },
-          { id: 'crit-2', session_id: 'sess-1' },
-          { id: 'crit-1', session_id: 'sess-2' },
-          { id: 'crit-2', session_id: 'sess-2' },
-        ]);
-      }
-      if (sql.includes('SELECT id FROM feedback')) return Promise.resolve([]);
-      return Promise.resolve([]);
+    it('enrolls the review students plus the extra seeded emails in the room', () => {
+      expect(queryParams(mockDataSource.query, 'email = ANY($4)')).toEqual([
+        ['room-1', 'student-ana', 'student-joao', ['extra@discente.uefs.br']],
+      ]);
     });
 
-    await seedReviewData(mockDataSource as unknown as DataSource, ['extra@discente.uefs.br']);
-
-    expect(mockDataSource.query).toHaveBeenCalled();
-    expect(mockDataSource.query).toHaveBeenCalledWith(expect.stringContaining('email = ANY($4)'), [
-      'room-1',
-      'student-ana',
-      'student-joao',
-      ['extra@discente.uefs.br'],
-    ]);
-    expect(mockDataSource.query).toHaveBeenCalledWith(
-      expect.stringContaining('VALUES ($1, $7, $2, $3, $4, $5, $6)'),
-      [
+    it('creates the opening session with the review table', () => {
+      expect(
+        queryParams(mockDataSource.query, 'VALUES ($1, $7, $2, $3, $4, $5, $6)'),
+      ).toContainEqual([
         'problem-1',
         'Sessão 1 - Abertura',
         'Sessão 1 - Abertura',
@@ -102,127 +114,103 @@ describe('review.seed.ts', () => {
         1,
         'concluida',
         'table-1',
-      ],
-    );
-    expect(mockDataSource.query).toHaveBeenCalledWith(
-      expect.stringContaining('INSERT INTO attendances'),
-      expect.any(Array),
-    );
-    expect(mockDataSource.query).toHaveBeenCalledWith(
-      expect.stringContaining('INSERT INTO criterion_grades'),
-      expect.any(Array),
-    );
-    expect(mockDataSource.query).toHaveBeenCalledWith(
-      expect.stringContaining("'SESSAO'"),
-      expect.any(Array),
-    );
-    expect(mockDataSource.query).toHaveBeenCalledWith(
-      expect.stringContaining("'PROBLEMA'"),
-      expect.any(Array),
-    );
-    expect(mockDataSource.query).not.toHaveBeenCalledWith(
-      expect.stringContaining("'ALUNO'"),
-      expect.any(Array),
-    );
+      ]);
+    });
+
+    it('records attendance for both review sessions', () => {
+      expect(queryParams(mockDataSource.query, 'INSERT INTO attendances')).toEqual([
+        ['sess-1', 'student-ana', 'student-joao', 'tutor-carlos'],
+        ['sess-2', 'student-ana', 'student-joao', 'tutor-carlos'],
+      ]);
+    });
+
+    it('grades every criterion of the review sessions', () => {
+      expect(queryParams(mockDataSource.query, 'INSERT INTO criterion_grades')).toEqual([
+        ['sess-1', 'student-ana', 'crit-1', 9],
+        ['sess-1', 'student-joao', 'crit-1', 8.5],
+        ['sess-1', 'student-ana', 'crit-2', 9],
+        ['sess-1', 'student-joao', 'crit-2', 8.5],
+        ['sess-2', 'student-ana', 'crit-1', 9.5],
+        ['sess-2', 'student-ana', 'crit-2', 9.5],
+      ]);
+    });
+
+    it('writes session scoped feedbacks for the opening session', () => {
+      expect(queryParams(mockDataSource.query, "$4, 'SESSAO'")).toEqual([
+        ['tutor-carlos', 'problem-1', 'student-ana', 'sess-1', 'student-joao'],
+      ]);
+    });
+
+    it('writes a problem scoped feedback', () => {
+      expect(queryParams(mockDataSource.query, "'PROBLEMA'")).toEqual([
+        ['tutor-carlos', 'problem-1'],
+      ]);
+    });
+
+    it('writes no student scoped feedback', () => {
+      expect(queryParams(mockDataSource.query, "'ALUNO'")).toEqual([]);
+    });
   });
 
-  it('reuses existing room, problem and sessions when already seeded', async () => {
-    const mockTutor = Object.assign(new User(), { id: 'tutor-carlos', email: 'carlos@uefs.br' });
-    const mockCoTutor = Object.assign(new User(), { id: 'tutor-maria', email: 'maria@uefs.br' });
-    const mockStudent1 = Object.assign(new User(), {
-      id: 'student-ana',
-      email: '20240001@discente.uefs.br',
-    });
-    const mockStudent2 = Object.assign(new User(), {
-      id: 'student-joao',
-      email: '20240002@discente.uefs.br',
+  describe('when the review data was already seeded', () => {
+    beforeEach(async () => {
+      provideReviewUsers();
+      useRoutes(alreadySeededRoutes);
+      await seed();
     });
 
-    mockUserRepo.findOneBy
-      .mockResolvedValueOnce(mockTutor)
-      .mockResolvedValueOnce(mockCoTutor)
-      .mockResolvedValueOnce(mockStudent1)
-      .mockResolvedValueOnce(mockStudent2);
-
-    mockDataSource.query.mockImplementation((sql: string) => {
-      if (sql.includes('SELECT id FROM rooms')) return Promise.resolve([{ id: 'existing-room' }]);
-      if (sql.includes('FROM performance_tables')) return Promise.resolve([{ id: 'table-1' }]);
-      if (sql.includes('SELECT id FROM problems')) {
-        return Promise.resolve([{ id: 'existing-problem' }]);
-      }
-      if (sql.includes('SELECT id FROM sessions')) {
-        return Promise.resolve([{ id: 'existing-session' }]);
-      }
-      if (sql.includes('SELECT id FROM formulas')) return Promise.resolve([{ id: 'formula-1' }]);
-      if (sql.includes('SELECT id FROM observations')) return Promise.resolve([{ id: 'obs-1' }]);
-      if (sql.includes('SELECT id FROM feedback')) return Promise.resolve([{ id: 'fb-1' }]);
-      return Promise.resolve([]);
+    it('reuses the existing review room', () => {
+      expect(queryParams(mockDataSource.query, 'INSERT INTO rooms')).toEqual([]);
     });
 
-    await seedReviewData(mockDataSource as unknown as DataSource);
-
-    expect(mockDataSource.query).not.toHaveBeenCalledWith(
-      expect.stringContaining('INSERT INTO rooms'),
-      expect.anything(),
-    );
-    expect(mockDataSource.query).not.toHaveBeenCalledWith(
-      expect.stringContaining('INSERT INTO sessions'),
-      expect.anything(),
-    );
+    it('reuses the existing review sessions', () => {
+      expect(queryParams(mockDataSource.query, 'INSERT INTO sessions')).toEqual([]);
+    });
   });
 
-  it.each([
+  it.each<{ route: string; routes: SqlRoute[]; error: string }>([
     {
       route: 'the review table is unavailable',
-      query: (sql: string, _params?: unknown[]) => {
-        if (sql.includes('SELECT id FROM problems')) return Promise.resolve([{ id: 'problem-1' }]);
-        if (sql.includes('FROM performance_tables')) return Promise.resolve([]);
-        return Promise.resolve([]);
-      },
+      routes: [
+        ['SELECT id FROM problems', rows({ id: 'problem-1' })],
+        ['FROM performance_tables', rows()],
+      ],
       error: 'A tabela Barema PBL não está disponível para a turma.',
     },
     {
       route: 'the review problem insert returns no id',
-      query: (sql: string, _params?: unknown[]) => {
-        if (sql.includes('SELECT id FROM problems')) return Promise.resolve([]);
-        if (sql.includes('INSERT INTO problems')) return Promise.resolve([]);
-        return Promise.resolve([]);
-      },
+      routes: [
+        ['SELECT id FROM problems', rows()],
+        ['INSERT INTO problems', rows()],
+      ],
       error: 'Falha ao criar o problema de revisão.',
     },
     {
       route: 'the review session insert returns no id',
-      query: (sql: string, _params?: unknown[]) => {
-        if (sql.includes('SELECT id FROM problems')) return Promise.resolve([{ id: 'problem-1' }]);
-        if (sql.includes('FROM performance_tables')) return Promise.resolve([{ id: 'table-1' }]);
-        if (sql.includes('SELECT id FROM sessions')) return Promise.resolve([]);
-        if (sql.includes('INSERT INTO sessions')) return Promise.resolve([]);
-        return Promise.resolve([]);
-      },
+      routes: [
+        ['SELECT id FROM problems', rows({ id: 'problem-1' })],
+        ['FROM performance_tables', rows({ id: 'table-1' })],
+        ['SELECT id FROM sessions', rows()],
+        ['INSERT INTO sessions', rows()],
+      ],
       error: 'Falha ao criar uma sessão de revisão.',
     },
     {
       route: 'the default session formula insert returns no id',
-      query: (sql: string, _params?: unknown[]) => {
-        if (sql.includes('SELECT id FROM problems')) return Promise.resolve([{ id: 'problem-1' }]);
-        if (sql.includes('FROM performance_tables')) return Promise.resolve([{ id: 'table-1' }]);
-        if (sql.includes('SELECT id FROM sessions')) return Promise.resolve([]);
-        if (sql.includes('INSERT INTO sessions')) return Promise.resolve([{ id: 'session-1' }]);
-        if (sql.includes('SELECT id FROM formulas')) return Promise.resolve([]);
-        if (sql.includes('INSERT INTO formulas')) return Promise.resolve([]);
-        return Promise.resolve([]);
-      },
+      routes: [
+        ['SELECT id FROM problems', rows({ id: 'problem-1' })],
+        ['FROM performance_tables', rows({ id: 'table-1' })],
+        ['SELECT id FROM sessions', rows()],
+        ['INSERT INTO sessions', rows({ id: 'session-1' })],
+        ['SELECT id FROM formulas', rows()],
+        ['INSERT INTO formulas', rows()],
+      ],
       error: 'Falha ao criar a fórmula padrão da sessão de revisão.',
     },
-  ])('reports setup errors when $route', async ({ query, error }) => {
+  ])('reports setup errors when $route', async ({ routes, error }) => {
     provideReviewUsers();
-    mockDataSource.query.mockImplementation((sql: string, params?: unknown[]) => {
-      if (sql.includes('SELECT id FROM rooms')) return Promise.resolve([{ id: 'room-1' }]);
-      if (sql.includes('INSERT INTO room_tutors') || sql.includes('INSERT INTO room_students'))
-        return Promise.resolve([]);
-      return query(sql, params);
-    });
+    useRoutes([...roomRoutes, ...routes]);
 
-    await expect(seedReviewData(mockDataSource as unknown as DataSource)).rejects.toThrow(error);
+    await expect(seed()).rejects.toThrow(error);
   });
 });

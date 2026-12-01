@@ -10,13 +10,12 @@ const validateQuery = (query: Record<string, unknown>) =>
   validate(toQuery(query), { whitelist: true, forbidNonWhitelisted: true });
 
 describe('ExportProblemReportQueryDto', () => {
-  it('accepts valid query without optional flags', async () => {
+  it('leaves optional flags undefined when only the format is given', () => {
     const instance = toQuery({ formato: 'PDF' });
-    expect(instance.formato).toBe(ReportFileFormat.PDF);
-    expect(instance.ocultarNomes).toBeUndefined();
-    expect(instance.mostrarPendencias).toBeUndefined();
-    expect(instance.mostrarFeedback).toBeUndefined();
-    expect(instance.mostrarMarcacoes).toBeUndefined();
+    expect({ ...instance }).toEqual({ formato: ReportFileFormat.PDF });
+  });
+
+  it('accepts a query with only the format', async () => {
     expect(await validateQuery({ formato: 'PDF' })).toEqual([]);
   });
 
@@ -30,29 +29,29 @@ describe('ExportProblemReportQueryDto', () => {
     ['null', false],
     [null, false],
   ])('transforms %p to boolean %p for boolean query flags', async (input, expected) => {
-    const instance = toQuery({
+    const query = {
       formato: 'PDF',
       ocultarNomes: input,
       ocultarNome: input,
       mostrarPendencias: input,
       mostrarFeedback: input,
       mostrarMarcacoes: input,
+    };
+    const instance = toQuery(query);
+    expect({
+      ocultarNomes: instance.ocultarNomes,
+      ocultarNome: instance.ocultarNome,
+      mostrarPendencias: instance.mostrarPendencias,
+      mostrarFeedback: instance.mostrarFeedback,
+      mostrarMarcacoes: instance.mostrarMarcacoes,
+    }).toEqual({
+      ocultarNomes: expected,
+      ocultarNome: expected,
+      mostrarPendencias: expected,
+      mostrarFeedback: expected,
+      mostrarMarcacoes: expected,
     });
-    expect(instance.ocultarNomes).toBe(expected);
-    expect(instance.ocultarNome).toBe(expected);
-    expect(instance.mostrarPendencias).toBe(expected);
-    expect(instance.mostrarFeedback).toBe(expected);
-    expect(instance.mostrarMarcacoes).toBe(expected);
-    expect(
-      await validateQuery({
-        formato: 'PDF',
-        ocultarNomes: input,
-        ocultarNome: input,
-        mostrarPendencias: input,
-        mostrarFeedback: input,
-        mostrarMarcacoes: input,
-      }),
-    ).toEqual([]);
+    expect(await validateQuery(query)).toEqual([]);
   });
 
   it('rejects invalid non-boolean value for flags', async () => {
@@ -65,10 +64,14 @@ describe('ExportProblemReportQueryDto', () => {
       mostrarMarcacoes: 'invalido',
     });
     const properties = errors.map((e) => e.property);
-    expect(properties).toContain('ocultarNomes');
-    expect(properties).toContain('ocultarNome');
-    expect(properties).toContain('mostrarPendencias');
-    expect(properties).toContain('mostrarFeedback');
-    expect(properties).toContain('mostrarMarcacoes');
+    expect(properties).toEqual(
+      expect.arrayContaining([
+        'ocultarNomes',
+        'ocultarNome',
+        'mostrarPendencias',
+        'mostrarFeedback',
+        'mostrarMarcacoes',
+      ]),
+    );
   });
 });

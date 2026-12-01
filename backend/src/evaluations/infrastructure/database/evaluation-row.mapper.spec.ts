@@ -2,6 +2,7 @@ import { Evaluation } from '../../domain/entities/evaluation.entity';
 import { EvaluationStatus } from '../../domain/enums/evaluation-status.enum';
 import { toEvaluation, type EvaluationRow } from './evaluation-row.mapper';
 
+import { stub } from '@/shared/testing/stub';
 describe('toEvaluation', () => {
   const row: EvaluationRow = {
     id: 'e1',
@@ -18,7 +19,7 @@ describe('toEvaluation', () => {
 
   it('maps nullable and numeric scores and items into an entity', () => {
     const evaluation = toEvaluation({ ...row, sessionScore: '8.75' }, [
-      { id: 'i1', evaluationId: 'e1', criterionId: 'c1', score: '4.25' } as never,
+      stub({ id: 'i1', evaluationId: 'e1', criterionId: 'c1', score: '4.25' }),
     ]);
     expect(evaluation).toBeInstanceOf(Evaluation);
     expect(evaluation).toMatchObject({

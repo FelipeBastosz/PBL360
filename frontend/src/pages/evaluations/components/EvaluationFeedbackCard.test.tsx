@@ -20,7 +20,7 @@ vi.mock('@/hooks/useFeedbackTemplates', () => ({
 }));
 
 describe('EvaluationFeedbackCard', () => {
-  it('renders feedback section heading, selector and counter', () => {
+  it('renders the feedback section controls', () => {
     render(<EvaluationFeedbackCard feedback="Texto inicial" onChange={vi.fn()} />);
 
     expect(screen.getByRole('heading', { name: 'Feedback' })).toBeInTheDocument();
@@ -35,7 +35,7 @@ describe('EvaluationFeedbackCard', () => {
     const textarea = screen.getByPlaceholderText('Escreva aqui um feedback para o(a) aluno(a)...');
     await userEvent.type(textarea, 'Muito participativo');
 
-    expect(onChange).toHaveBeenCalled();
+    expect(onChange.mock.calls).toEqual('Muito participativo'.split('').map((char) => [char]));
   });
 
   it('concatenates selected template to current feedback text', async () => {
@@ -45,9 +45,9 @@ describe('EvaluationFeedbackCard', () => {
     await userEvent.click(screen.getByRole('button', { name: /usar modelo/i }));
     await userEvent.click(screen.getByRole('button', { name: /Boa participação e engajamento/i }));
 
-    expect(onChange).toHaveBeenCalledWith(
-      'Observação prévia.\n\nDemonstrou participação ativa durante a sessão tutorial.',
-    );
+    expect(onChange.mock.calls).toEqual([
+      ['Observação prévia.\n\nDemonstrou participação ativa durante a sessão tutorial.'],
+    ]);
   });
 
   it('inserts template directly when current feedback is empty', async () => {
@@ -57,9 +57,9 @@ describe('EvaluationFeedbackCard', () => {
     await userEvent.click(screen.getByRole('button', { name: /usar modelo/i }));
     await userEvent.click(screen.getByRole('button', { name: /Boa participação e engajamento/i }));
 
-    expect(onChange).toHaveBeenCalledWith(
-      'Demonstrou participação ativa durante a sessão tutorial.',
-    );
+    expect(onChange.mock.calls).toEqual([
+      ['Demonstrou participação ativa durante a sessão tutorial.'],
+    ]);
   });
 
   it('displays warning alert with proper a11y attributes when feedback exceeds 2000 characters', () => {
@@ -83,7 +83,7 @@ describe('EvaluationFeedbackCard', () => {
     );
   });
 
-  it('disables textarea and selector when disabled prop is true', () => {
+  it('disables the feedback inputs when the disabled prop is set', () => {
     render(<EvaluationFeedbackCard feedback="" onChange={vi.fn()} disabled />);
 
     expect(

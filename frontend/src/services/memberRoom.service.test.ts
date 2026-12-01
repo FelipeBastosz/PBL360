@@ -4,6 +4,8 @@ import { memberRoomService } from '@/services/memberRoom.service';
 import { problemService } from '@/services/problem.service';
 import { roomService } from '@/services/room.service';
 import { sessionService } from '@/services/session.service';
+import type { Problem } from '@/types/problem';
+import type { Room } from '@/types/room';
 
 vi.mock('@/services/room.service');
 vi.mock('@/services/problem.service');
@@ -19,13 +21,42 @@ const roomSession = (id: string, problemaId: string) => ({
   problemaTitulo: 'Problema',
 });
 
+const room: Room = {
+  id: 'r1',
+  professorResponsavelId: 't1',
+  nome: 'Sala',
+  codigoDisciplina: 'MI',
+  codigoSala: 'TP01',
+  semestre: '2026.2',
+  ativo: true,
+  criadoEm: '2026-08-01T10:00:00.000Z',
+};
+
+const problem: Problem = {
+  id: 'p1',
+  salaId: 'r1',
+  titulo: 'Biblioteca',
+  descricao: null,
+  ordem: 1,
+  dataInicio: null,
+  dataFim: null,
+  tabelaId: null,
+  autoavaliacaoLiberada: false,
+  avaliacaoEntreParesLiberada: false,
+  liberadoEm: null,
+  prazoAutoavaliacao: null,
+  criadoPor: 't1',
+  criadoEm: '2026-08-01T10:00:00.000Z',
+  atualizadoEm: '2026-08-01T10:00:00.000Z',
+};
+
 describe('memberRoomService', () => {
   afterEach(() => {
     vi.resetAllMocks();
   });
 
   it('reads the room of a tutor from the tutor route', async () => {
-    vi.mocked(roomService.getById).mockResolvedValue({ id: 'r1', nome: 'Sala' } as never);
+    vi.mocked(roomService.getById).mockResolvedValue(room);
 
     await expect(memberRoomService.room('r1', true)).resolves.toMatchObject({ nome: 'Sala' });
     expect(roomService.listMyRooms).not.toHaveBeenCalled();
@@ -52,7 +83,7 @@ describe('memberRoomService', () => {
   });
 
   it('finds the problem of a student among the room problems', async () => {
-    vi.mocked(problemService.list).mockResolvedValue([{ id: 'p1', titulo: 'Biblioteca' }] as never);
+    vi.mocked(problemService.list).mockResolvedValue([problem]);
 
     await expect(memberRoomService.problem('r1', 'p1', false)).resolves.toMatchObject({
       titulo: 'Biblioteca',

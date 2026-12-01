@@ -1,3 +1,4 @@
+import { teardown } from './helpers/teardown';
 import type { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import {
@@ -46,11 +47,7 @@ describe('Session general evaluations (e2e)', () => {
   afterEach(() => jest.restoreAllMocks());
 
   afterAll(async () => {
-    try {
-      if (db?.isInitialized) await cleanDatabase(db);
-    } finally {
-      await app?.close();
-    }
+    await teardown(app, db);
   }, 30000);
 
   it('returns an empty list before creation and allows members to read after creation', async () => {

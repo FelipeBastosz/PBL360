@@ -169,7 +169,7 @@ describe('SessionEvaluationListPage', () => {
     });
   });
 
-  it('renders student list successfully when problem has evaluation table and roll call is registered', async () => {
+  it('renders the student list without alerts when the session is ready', async () => {
     vi.mocked(evaluationService.listBySession).mockResolvedValue(mockStudents);
     vi.mocked(evaluationService.getProblemCriteria).mockResolvedValue(mockCriteria);
 
@@ -181,7 +181,7 @@ describe('SessionEvaluationListPage', () => {
     expect(screen.queryByText(/chamada pendente/i)).not.toBeInTheDocument();
   });
 
-  it('renders missing criteria alert and disables buttons when problem has no table (Decisão 4)', async () => {
+  it('blocks evaluation with a missing criteria alert when the problem has no table', async () => {
     vi.mocked(evaluationService.listBySession).mockResolvedValue(mockStudents);
     vi.mocked(evaluationService.getProblemCriteria).mockRejectedValue(new Error('Sem tabela'));
 
@@ -200,7 +200,7 @@ describe('SessionEvaluationListPage', () => {
     expect(buttons[0]).toBeDisabled();
   });
 
-  it('renders pending roll call alert and disables buttons when roll call has not been saved', async () => {
+  it('blocks evaluation with a pending roll call alert when the roll call is unsaved', async () => {
     vi.mocked(evaluationService.listBySession).mockResolvedValue(mockStudents);
     vi.mocked(evaluationService.getProblemCriteria).mockResolvedValue(mockCriteria);
     vi.mocked(sessionService.getRollCall).mockResolvedValue({
@@ -220,7 +220,7 @@ describe('SessionEvaluationListPage', () => {
     expect(buttons[0]).toBeDisabled();
   });
 
-  it('renders absent badge, disables button with "Ausente" text, and hides "Pendente" for absent student', async () => {
+  it('shows an absent student with a disabled Ausente button instead of Pendente', async () => {
     const studentsWithAbsent: SessionEvaluationSummary[] = [
       {
         alunoId: 'aluno-1',
@@ -242,10 +242,8 @@ describe('SessionEvaluationListPage', () => {
     expect(absentBtn).toBeDisabled();
   });
 
-  it('shows the sent grade with a single decimal place and a comma', async () => {
-    const students = mockStudents.map((student) =>
-      student.status === 'ENVIADA' ? { ...student, notaSessao: 8.46 } : student,
-    );
+  it('shows the sent grade rounded to one decimal in pt-BR format', async () => {
+    const students = [mockStudents[0], { ...mockStudents[1], notaSessao: 8.46 }];
     vi.mocked(evaluationService.listBySession).mockResolvedValue(students);
     vi.mocked(evaluationService.getProblemCriteria).mockResolvedValue(mockCriteria);
 
@@ -284,7 +282,7 @@ describe('SessionEvaluationListPage', () => {
     expect(await screen.findByText('Avaliada · 7,5')).toBeInTheDocument();
   });
 
-  it('renders active poker alert and disables student evaluation buttons when poker is active', async () => {
+  it('blocks student evaluation links while a planning poker is active', async () => {
     vi.mocked(evaluationService.listBySession).mockResolvedValue(mockStudents);
     vi.mocked(evaluationService.getProblemCriteria).mockResolvedValue(mockCriteria);
     vi.mocked(planningPokerService.getAvailability).mockResolvedValue({

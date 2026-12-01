@@ -79,7 +79,7 @@ describe('RoomAccessService', () => {
       expect(hasTutorMock).toHaveBeenCalledWith('room-uuid-1', 'tutor-co-id');
     });
 
-    it('throws NotFoundError when room does not exist', async () => {
+    it('throws NotFoundError when room does not exist (assertTutorCanAccessRoom)', async () => {
       findByIdMock.mockResolvedValue(null);
 
       await expect(service.assertTutorCanAccessRoom('non-existent-id', 'tutor-id')).rejects.toThrow(
@@ -87,7 +87,7 @@ describe('RoomAccessService', () => {
       );
     });
 
-    it('throws NotFoundError when room is deleted', async () => {
+    it('throws NotFoundError when room is deleted (assertTutorCanAccessRoom)', async () => {
       const deletedRoom = createMockRoom('tutor-owner-id', true);
       findByIdMock.mockResolvedValue(deletedRoom);
 
@@ -119,7 +119,7 @@ describe('RoomAccessService', () => {
       expect(result).toBe(mockRoom);
     });
 
-    it('throws NotFoundError when room does not exist', async () => {
+    it('throws NotFoundError when room does not exist (assertTutorIsRoomOwner)', async () => {
       findByIdMock.mockResolvedValue(null);
 
       await expect(service.assertTutorIsRoomOwner('non-existent-id', 'tutor-id')).rejects.toThrow(
@@ -127,7 +127,7 @@ describe('RoomAccessService', () => {
       );
     });
 
-    it('throws NotFoundError when room is deleted', async () => {
+    it('throws NotFoundError when room is deleted (assertTutorIsRoomOwner)', async () => {
       const deletedRoom = createMockRoom('tutor-owner-id', true);
       findByIdMock.mockResolvedValue(deletedRoom);
 

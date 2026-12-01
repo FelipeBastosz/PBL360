@@ -29,7 +29,7 @@ describe('Throttling (e2e)', () => {
       .post(path)
       .send(body);
 
-  it('limits login attempts per address and e-mail', async () => {
+  it('throttles only the e-mail that exhausted its login attempts', async () => {
     const attempt = () => post(LOGIN, { email: 'alvo@uefs.br', senha: 'tentativa-errada' });
 
     for (let i = 0; i < 10; i++) {

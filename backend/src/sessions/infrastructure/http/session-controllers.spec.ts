@@ -11,6 +11,7 @@ import { SessionRolesController } from './session-roles.controller';
 import { EvaluationReleasesController } from './evaluation-releases.controller';
 import { MemberSessionsController } from './member-sessions.controller';
 
+import { stub } from '@/shared/testing/stub';
 describe('session controllers', () => {
   it('reads and records attendance with domain status conversion', async () => {
     const rollCall = {
@@ -33,7 +34,7 @@ describe('session controllers', () => {
     };
     const get = { execute: jest.fn().mockResolvedValue(rollCall) };
     const record = { execute: jest.fn().mockResolvedValue(rollCall) };
-    const controller = new RollCallController(get as never, record as never);
+    const controller = new RollCallController(stub(get), stub(record));
 
     await expect(controller.get('sess1', 't1')).resolves.toMatchObject({
       sessaoId: 'sess1',
@@ -69,7 +70,7 @@ describe('session controllers', () => {
         .fn()
         .mockResolvedValue({ studentId: 's1', role: SessionRole.BOARD_SECRETARY, roleScore: 7 }),
     };
-    const controller = new SessionRolesController(list as never, assign as never);
+    const controller = new SessionRolesController(stub(list), stub(assign));
 
     await expect(controller.list('sess1', 't1')).resolves.toEqual([
       { alunoId: 's1', nome: 'Ana', papel: SessionRolePayload.COORDENADOR, notaPapel: 8.5 },
@@ -118,7 +119,7 @@ describe('session controllers', () => {
     };
     const get = { execute: jest.fn().mockResolvedValue(releases) };
     const update = { execute: jest.fn().mockResolvedValue(releases) };
-    const controller = new EvaluationReleasesController(get as never, update as never);
+    const controller = new EvaluationReleasesController(stub(get), stub(update));
 
     await expect(controller.get('sess1', 't1')).resolves.toMatchObject({
       autoavaliacao: { liberada: true, enviadas: 2 },
@@ -168,7 +169,7 @@ describe('session controllers', () => {
         .fn()
         .mockResolvedValue({ session, problem: { id: 'p1', title: 'Problema' }, roomId: 'r1' }),
     };
-    const controller = new MemberSessionsController(list as never, get as never);
+    const controller = new MemberSessionsController(stub(list), stub(get));
     const member = { id: 's1', type: 'STUDENT' };
 
     await expect(controller.list('r1', member)).resolves.toMatchObject([

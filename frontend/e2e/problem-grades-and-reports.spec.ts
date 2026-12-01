@@ -342,7 +342,6 @@ test.describe('Professor Flows - Problem Grades & Reports', () => {
 
     await page.goto('/turmas/sala-1/problemas/prob-1');
 
-    // 1. Create first general feedback from the Problem page
     const feedbackCard = page.getByRole('button', { name: /Feedback Geral/i });
     await expect(feedbackCard).toBeVisible();
     await feedbackCard.click();
@@ -361,7 +360,6 @@ test.describe('Professor Flows - Problem Grades & Reports', () => {
       { texto: 'Excelente raciocínio clínico demonstrado por toda a turma.' },
     ]);
 
-    // 2. Test Cancelar discarding unsaved changes without sending PUT
     await feedbackCard.click();
     await expect(dialog).toBeVisible();
     await expect(textarea).toHaveValue(
@@ -372,7 +370,6 @@ test.describe('Professor Flows - Problem Grades & Reports', () => {
     await expect(dialog).not.toBeVisible();
     expect(putPayloads).toHaveLength(1);
 
-    // 3. Reopen and edit existing feedback
     await feedbackCard.click();
     await expect(textarea).toHaveValue(
       'Excelente raciocínio clínico demonstrado por toda a turma.',
@@ -385,7 +382,6 @@ test.describe('Professor Flows - Problem Grades & Reports', () => {
       texto: 'Evolução consistente da turma no fechamento do problema.',
     });
 
-    // 4. Reload Problem page and confirm persisted feedback
     await page.reload();
     await expect(page.getByText('Feedback registrado')).toBeVisible();
     await page.getByRole('button', { name: /Feedback Geral/i }).click();
@@ -395,7 +391,6 @@ test.describe('Professor Flows - Problem Grades & Reports', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
 
-    // 5. Navigate to Final Report and confirm no editable general feedback controls exist and grades remain intact
     await page.getByRole('button', { name: /Relatório Final/i }).click();
     await expect(page).toHaveURL(/\/turmas\/sala-1\/problemas\/prob-1\/notas/);
     await expect(page.getByRole('button', { name: /Feedback geral da turma/i })).toHaveCount(0);
@@ -411,7 +406,6 @@ test.describe('Professor Flows - Problem Grades & Reports', () => {
     await expect(gradesTable.getByText('Bruno Mendes')).toBeVisible();
     await expect(gradesTable.getByText('7,9')).toBeVisible();
 
-    // 6. Return to Problem page, clear general feedback to 0 chars, reload, and verify removal on both pages
     await page.goto('/turmas/sala-1/problemas/prob-1');
     await page.getByRole('button', { name: /Feedback Geral/i }).click();
     await expect(dialog).toBeVisible();
@@ -720,12 +714,10 @@ test.describe('Professor Flows - Problem Grades & Reports', () => {
     await expect(excelBtn).toBeVisible();
     await expect(excelBtn).toBeEnabled();
 
-    // 1. Professor initiates PDF export, opens configuration modal and verifies default options
     await pdfBtn.click();
     const pdfModal = page.getByRole('dialog', { name: /Exportar em PDF/i });
     await expect(pdfModal).toBeVisible();
 
-    // Default configuration: "Nome e Matrícula" and all sections active
     await expect(pdfModal.getByRole('radio', { name: 'Nome e Matrícula' })).toHaveAttribute(
       'aria-checked',
       'true',
@@ -758,7 +750,6 @@ test.describe('Professor Flows - Problem Grades & Reports', () => {
     expect(capturedPdfParams.mostrarMarcacoes).toBe('true');
     expect(pdfDownload.suggestedFilename()).toBe('relatorio-problema-problema-1-dor-toracica.pdf');
 
-    // 2. Validate PDF stream and internal document content
     const stream = await pdfDownload.createReadStream();
     expect(stream).not.toBeNull();
     const downloadedPdf = await readStreamToBuffer(stream!);
@@ -773,13 +764,11 @@ test.describe('Professor Flows - Problem Grades & Reports', () => {
     expect(pdfText).toContain('Bruno Mendes');
     expect(pdfText).toContain('7.00');
 
-    // 3. Attach PDF to Playwright test report for direct inspection
     await testInfo.attach('relatorio-problema-dor-toracica.pdf', {
       body: downloadedPdf,
       contentType: 'application/pdf',
     });
 
-    // 4. Professor visualizes the PDF report in a preview viewer
     const previewPage = await page.context().newPage();
     await previewPage.setContent(`
       <!DOCTYPE html>
@@ -825,7 +814,6 @@ test.describe('Professor Flows - Problem Grades & Reports', () => {
     });
     await previewPage.close();
 
-    // 5. Professor also exports report in Excel format with configuration modal
     await excelBtn.click();
     const excelModal = page.getByRole('dialog', { name: /Exportar em XLSX/i });
     await expect(excelModal).toBeVisible();
@@ -898,7 +886,6 @@ test.describe('Professor Flows - Problem Grades & Reports', () => {
 
     await expect(pdfModal).not.toBeVisible();
 
-    // Verify query parameters sent to the backend API
     expect(capturedPdfParams.formato).toBe('PDF');
     expect(capturedPdfParams.ocultarNomes).toBe('true');
     expect(capturedPdfParams.mostrarFeedback).toBe('false');
@@ -906,7 +893,6 @@ test.describe('Professor Flows - Problem Grades & Reports', () => {
     expect(capturedPdfParams.mostrarMarcacoes).toBe('false');
     expect(pdfDownload.suggestedFilename()).toBe('relatorio-problema-problema-1-dor-toracica.pdf');
 
-    // Verify PDF stream: names are omitted while registration numbers and scores are preserved
     const stream = await pdfDownload.createReadStream();
     expect(stream).not.toBeNull();
     const downloadedPdf = await readStreamToBuffer(stream!);
@@ -998,7 +984,6 @@ test.describe('Professor Flows - Problem Grades & Reports', () => {
 
     await page.goto('/turmas/sala-1/problemas/prob-1/notas');
 
-    // 1. Cancel via "Cancelar" button
     const pdfBtn = page.getByRole('button', { name: 'Exportar em PDF' });
     await pdfBtn.click();
 
@@ -1010,7 +995,6 @@ test.describe('Professor Flows - Problem Grades & Reports', () => {
     await expect(pdfModal).not.toBeVisible();
     expect(exportRequested).toBe(false);
 
-    // 2. Dismiss via Escape key
     const excelBtn = page.getByRole('button', { name: 'Exportar em Excel' });
     await excelBtn.click();
 
@@ -1049,7 +1033,6 @@ test.describe('Professor Flows - Problem Grades & Reports', () => {
     const nomeEMatricula = pdfModal.getByRole('radio', { name: 'Nome e Matrícula' });
     const feedbacksSwitch = pdfModal.getByRole('switch', { name: 'Feedbacks' });
 
-    // Switch to "Apenas Matrícula", then switch back to "Nome e Matrícula"
     await apenasMatricula.click();
     await expect(apenasMatricula).toHaveAttribute('aria-checked', 'true');
 
@@ -1057,7 +1040,6 @@ test.describe('Professor Flows - Problem Grades & Reports', () => {
     await expect(nomeEMatricula).toHaveAttribute('aria-checked', 'true');
     await expect(apenasMatricula).toHaveAttribute('aria-checked', 'false');
 
-    // Toggle Feedbacks off and then back on
     await feedbacksSwitch.click();
     await expect(feedbacksSwitch).toHaveAttribute('aria-checked', 'false');
 

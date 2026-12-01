@@ -83,7 +83,7 @@ describe('Roll call use cases', () => {
       expect(attendances.findBySession).not.toHaveBeenCalled();
     });
 
-    it('looks for the previous roll call across the whole room, up to the session date', async () => {
+    it('suggests the previous roll call of the room up to the session date', async () => {
       attendances.findPreviousRollCall.mockResolvedValue({
         sessionId: 'session-1',
         date: '2026-10-01',
@@ -127,7 +127,7 @@ describe('Roll call use cases', () => {
         entries,
       });
 
-    it('saves the batch as the authenticated tutor and answers the recorded roll call', async () => {
+    it('answers the recorded roll call after saving the batch as the tutor', async () => {
       attendances.findBySession.mockResolvedValue([
         { ...present('ana', 2), recordedAt: new Date('2026-10-08T12:00:00Z') },
         { ...absent('bruno'), recordedAt: new Date('2026-10-08T12:00:00Z') },
@@ -143,7 +143,7 @@ describe('Roll call use cases', () => {
       expect(rollCall.students[0]).toMatchObject({ studentId: 'ana', seatNumber: 2 });
     });
 
-    it('accepts any complete combination of PRESENT, LATE, ABSENT and EXCUSED', async () => {
+    it('accepts a complete batch mixing every attendance status', async () => {
       attendances.findEnrolledStudents.mockResolvedValue([
         { id: 'ana', name: 'Ana Souza' },
         { id: 'bruno', name: 'Bruno Lima' },
@@ -159,7 +159,7 @@ describe('Roll call use cases', () => {
 
       await record(batch);
 
-      expect(attendances.saveBatch).toHaveBeenCalledWith('session-2', 'tutor-1', batch);
+      expect(attendances.saveBatch.mock.calls).toEqual([['session-2', 'tutor-1', batch]]);
     });
 
     it('rejects an incomplete batch when any enrolled student is missing', async () => {
@@ -175,7 +175,7 @@ describe('Roll call use cases', () => {
     it('releases the session roles of the students taken off the table', async () => {
       await record([present('ana', 1), absent('bruno')]);
 
-      expect(roles.removeForStudents).toHaveBeenCalledWith('session-2', ['bruno']);
+      expect(roles.removeForStudents.mock.calls).toEqual([['session-2', ['bruno']]]);
     });
 
     it('rejects a seat for an absent student before touching the database', async () => {

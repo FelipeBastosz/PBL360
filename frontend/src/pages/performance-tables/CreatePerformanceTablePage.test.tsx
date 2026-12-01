@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { performanceTableService } from '@/services/performance-table.service';
 import { CreatePerformanceTablePage } from './CreatePerformanceTablePage';
 
+import { stub } from '@/testing/stub';
 const mockNotify = vi.fn();
 vi.mock('@/hooks/useToast', () => ({ useToast: () => ({ notify: mockNotify }) }));
 vi.mock('@/hooks/useAuth', () => ({
@@ -69,7 +70,7 @@ describe('CreatePerformanceTablePage', () => {
   });
 
   it('adds a criterion via modal and submits successfully when weights equal 10', async () => {
-    vi.mocked(performanceTableService.create).mockResolvedValue({} as never);
+    vi.mocked(performanceTableService.create).mockResolvedValue(stub({}));
     renderPage({ nome: 'Barema Teste' });
 
     await userEvent.click(screen.getByText('+Adicionar critério'));
@@ -175,7 +176,7 @@ describe('CreatePerformanceTablePage', () => {
   });
 
   it('allows decimal weights summing to 10 with weight 0 accepted on submit', async () => {
-    vi.mocked(performanceTableService.create).mockResolvedValue({} as never);
+    vi.mocked(performanceTableService.create).mockResolvedValue(stub({}));
     renderPage({ nome: 'Barema Decimal' });
 
     async function addCriterion(nome: string, peso: string) {

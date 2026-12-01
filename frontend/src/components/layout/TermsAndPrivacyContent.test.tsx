@@ -11,7 +11,7 @@ describe('TermsAndPrivacyContent', () => {
     vi.resetAllMocks();
   });
 
-  it('renders fallback content and fetches current term from backend', async () => {
+  it('renders the current term fetched from the backend', async () => {
     const mockTerm = {
       versao: '1.2',
       titulo: 'Termos de Uso e Política de Privacidade – PBL360',
@@ -52,7 +52,7 @@ Para dúvidas contate contato.pbl360@gmail.com.`,
     ).not.toBeInTheDocument();
   });
 
-  it('does not render static fallback in live mode when getCurrentTerm fails and allows retry', async () => {
+  it('offers a retry instead of the static fallback when the live term fails', async () => {
     const user = userEvent.setup();
     vi.mocked(commitmentTermsService.getCurrentTerm)
       .mockRejectedValueOnce(new Error('Network error'))

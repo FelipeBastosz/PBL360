@@ -2,6 +2,7 @@ import type { SessionAccessService } from '@/sessions/application/services/sessi
 import { EvaluationStatus } from '../../domain/enums/evaluation-status.enum';
 import { GetSelfAssessmentUseCase } from './get-self-assessment.use-case';
 
+import { stub } from '@/shared/testing/stub';
 describe('GetSelfAssessmentUseCase', () => {
   const now = new Date('2026-10-10T12:00:00.000Z');
   const access = {
@@ -35,7 +36,7 @@ describe('GetSelfAssessmentUseCase', () => {
     evaluations.isRollCallRecorded.mockResolvedValue(true);
     useCase = new GetSelfAssessmentUseCase(
       sessionAccess as unknown as SessionAccessService,
-      evaluations as never,
+      stub(evaluations),
     );
   });
 

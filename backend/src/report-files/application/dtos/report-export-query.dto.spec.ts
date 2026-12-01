@@ -22,10 +22,11 @@ describe('ReportExportQueryDto', () => {
   it.each([{ formato: 'DOCX' }, { formato: '' }, {}])(
     'rejects %p with a message in Portuguese',
     async (query) => {
-      const [error] = await validateQuery(query);
+      const errors = await validateQuery(query);
 
-      expect(error?.property).toBe('formato');
-      expect(Object.values(error?.constraints ?? {})).toEqual([INVALID_REPORT_FORMAT_MESSAGE]);
+      expect(errors.map(({ property, constraints }) => ({ property, constraints }))).toEqual([
+        { property: 'formato', constraints: { isEnum: INVALID_REPORT_FORMAT_MESSAGE } },
+      ]);
     },
   );
 });

@@ -64,7 +64,7 @@ describe('validateSessionForm', () => {
 });
 
 describe('toInputDate (API DD-MM-AAAA -> Input AAAA-MM-DD)', () => {
-  it('returns empty string when value is null or empty', () => {
+  it('returns empty string when value is null or empty (toInputDate (API DD-MM-AAAA -> Input AAAA-MM-DD))', () => {
     expect(toInputDate(null)).toBe('');
     expect(toInputDate('')).toBe('');
   });
@@ -79,7 +79,7 @@ describe('toInputDate (API DD-MM-AAAA -> Input AAAA-MM-DD)', () => {
 });
 
 describe('toApiDate (Input AAAA-MM-DD -> API DD-MM-AAAA)', () => {
-  it('returns empty string when value is null or empty', () => {
+  it('returns empty string when value is null or empty (toApiDate (Input AAAA-MM-DD -> API DD-MM-AAAA))', () => {
     expect(toApiDate(null)).toBe('');
     expect(toApiDate('')).toBe('');
   });

@@ -35,7 +35,7 @@ const mockProblem: Problem = {
 };
 
 describe('ProblemSessionsHeader', () => {
-  it('renders problem title, room class and user initials', () => {
+  it('renders the header of the problem with its room', () => {
     render(
       <MemoryRouter>
         <ProblemSessionsHeader room={mockRoom} problem={mockProblem} userNome="Professor Silva" />
@@ -44,7 +44,7 @@ describe('ProblemSessionsHeader', () => {
 
     expect(screen.getByText('Problema 01 - Diagnóstico')).toBeInTheDocument();
     expect(screen.getByText('TP02')).toBeInTheDocument();
-    expect(screen.getByText('PS')).toBeInTheDocument(); // Iniciais
+    expect(screen.getByText('PS')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /voltar para os problemas/i })).toHaveAttribute(
       'href',
       '/turmas/room-1/problemas',

@@ -26,39 +26,48 @@ describe('GetHealthStatusUseCase', () => {
     expect(typeof result.versao).toBe('string');
   });
 
-  it('uses the default version when the package version is not available', async () => {
-    const originalVersion = process.env.npm_package_version;
-    delete process.env.npm_package_version;
+  describe('without a package version', () => {
+    const originalEnv = process.env;
 
-    try {
+    beforeEach(() => {
+      process.env = { ...originalEnv };
+      delete process.env.npm_package_version;
+    });
+
+    afterEach(() => {
+      process.env = originalEnv;
+    });
+
+    it('uses the default version when the package version is not available', async () => {
       await jest.isolateModulesAsync(async () => {
         const { GetHealthStatusUseCase: IsolatedUseCase } =
           await import('./get-health-status.use-case');
-        const isolated = new IsolatedUseCase({ query: jest.fn().mockResolvedValue([]) } as never);
+        const isolated = new IsolatedUseCase({
+          query: jest.fn().mockResolvedValue([]),
+        } as Pick<DataSource, 'query'> as unknown as DataSource);
 
         await expect(isolated.execute()).resolves.toMatchObject({ versao: '0.1.0' });
       });
-    } finally {
-      if (originalVersion === undefined) delete process.env.npm_package_version;
-      else process.env.npm_package_version = originalVersion;
-    }
+    });
   });
 
   it('throws ServiceUnavailableException when database query fails', async () => {
     dataSourceMock.query.mockRejectedValueOnce(new Error('Connection lost'));
 
     await expect(useCase.execute()).rejects.toThrow(ServiceUnavailableException);
+  });
 
-    try {
-      await useCase.execute();
-    } catch (error) {
-      if (error instanceof ServiceUnavailableException) {
-        expect(error.getStatus()).toBe(503);
-        expect(error.getResponse()).toMatchObject({
-          status: 'erro',
-          banco: 'indisponivel',
-        });
-      }
-    }
+  it('answers 503 with the unavailable database status', async () => {
+    dataSourceMock.query.mockRejectedValueOnce(new Error('Connection lost'));
+
+    const error = (await useCase
+      .execute()
+      .catch((caught: unknown) => caught)) as ServiceUnavailableException;
+
+    expect(error.getStatus()).toBe(503);
+    expect(error.getResponse()).toMatchObject({
+      status: 'erro',
+      banco: 'indisponivel',
+    });
   });
 });

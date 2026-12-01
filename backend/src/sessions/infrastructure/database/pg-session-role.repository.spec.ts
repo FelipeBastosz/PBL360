@@ -1,6 +1,7 @@
 import { SessionRole } from '../../domain/enums/session-role.enum';
 import { PgSessionRoleRepository } from './pg-session-role.repository';
 
+import { stub } from '@/shared/testing/stub';
 describe('PgSessionRoleRepository', () => {
   it('lists role assignments and removes empty batches without querying', async () => {
     const query = jest
@@ -8,10 +9,12 @@ describe('PgSessionRoleRepository', () => {
       .mockResolvedValue([
         { studentId: 'student-1', name: 'Ana', role: SessionRole.COORDINATOR, roleScore: '8' },
       ]);
-    const repository = new PgSessionRoleRepository({
-      query,
-      manager: { transaction: jest.fn() },
-    } as never);
+    const repository = new PgSessionRoleRepository(
+      stub({
+        query,
+        manager: { transaction: jest.fn() },
+      }),
+    );
 
     await expect(repository.list('session-1')).resolves.toEqual([
       { studentId: 'student-1', name: 'Ana', role: SessionRole.COORDINATOR, roleScore: '8' },
@@ -31,10 +34,12 @@ describe('PgSessionRoleRepository', () => {
     const transaction = jest.fn((work: (manager: { query: jest.Mock }) => unknown) =>
       work({ query: managerQuery }),
     );
-    const repository = new PgSessionRoleRepository({
-      query: jest.fn(),
-      manager: { transaction },
-    } as never);
+    const repository = new PgSessionRoleRepository(
+      stub({
+        query: jest.fn(),
+        manager: { transaction },
+      }),
+    );
 
     await expect(
       repository.assign('session-1', 'room-1', 'student-1', SessionRole.COORDINATOR, 8, false),
@@ -71,10 +76,12 @@ describe('PgSessionRoleRepository', () => {
     const transaction = jest.fn((work: (manager: { query: jest.Mock }) => unknown) =>
       work({ query: managerQuery }),
     );
-    const repository = new PgSessionRoleRepository({
-      query: jest.fn(),
-      manager: { transaction },
-    } as never);
+    const repository = new PgSessionRoleRepository(
+      stub({
+        query: jest.fn(),
+        manager: { transaction },
+      }),
+    );
 
     await expect(
       repository.assign('session-1', 'room-1', 'student-1', SessionRole.COORDINATOR, null, false),
@@ -105,7 +112,7 @@ describe('PgSessionRoleRepository', () => {
     const transaction = jest.fn((work: (manager: { query: jest.Mock }) => unknown) =>
       work({ query: managerQuery }),
     );
-    const repository = new PgSessionRoleRepository({ query, manager: { transaction } } as never);
+    const repository = new PgSessionRoleRepository(stub({ query, manager: { transaction } }));
 
     await repository.removeForStudents('session-1', ['student-1']);
     await expect(

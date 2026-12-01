@@ -1,3 +1,4 @@
+import { resolveRelationType } from '@/shared/testing/typeorm-metadata';
 import { getMetadataArgsStorage } from 'typeorm';
 import { User } from '@/users/domain/entities/user.entity';
 import { InvalidRoomError } from '../errors/invalid-room.error';
@@ -135,9 +136,7 @@ describe('Room', () => {
   it('maps the owner and tutors relationships', () => {
     const targets = getMetadataArgsStorage()
       .relations.filter((relation) => relation.target === Room)
-      .map((relation) =>
-        typeof relation.type === 'function' ? (relation.type() as unknown) : relation.type,
-      );
+      .map(resolveRelationType);
 
     expect(targets).toEqual([User, User]);
   });

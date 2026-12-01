@@ -31,7 +31,7 @@ const history = (
 });
 
 describe('planSelfAssessmentAdjustment', () => {
-  it('rejects a missing self-assessment', () => {
+  it('rejects a missing self-assessment (planSelfAssessmentAdjustment)', () => {
     expect(() => planSelfAssessmentAdjustment(null, 8, justification)).toThrow(NotFoundError);
   });
 
@@ -77,7 +77,7 @@ describe('planSelfAssessmentAdjustment', () => {
 });
 
 describe('summarizeSelfAssessmentAdjustments', () => {
-  it('rejects a missing self-assessment', () => {
+  it('rejects a missing self-assessment (summarizeSelfAssessmentAdjustments)', () => {
     expect(() => summarizeSelfAssessmentAdjustments(null)).toThrow(NotFoundError);
   });
 

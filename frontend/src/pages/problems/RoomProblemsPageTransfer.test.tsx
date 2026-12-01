@@ -100,6 +100,27 @@ describe('RoomProblemsPage - Transfer Room Ownership', () => {
     ]);
   });
 
+  const ownerWithCoTutor = [
+    {
+      id: 'user-owner',
+      nome: 'Professor Responsavel',
+      email: 'owner@test.com',
+      responsavel: true,
+    },
+    {
+      id: 'user-cotutor',
+      nome: 'Professora Co-tutora',
+      email: 'cotutor@test.com',
+      responsavel: false,
+    },
+  ];
+
+  const openTransferModal = async () => {
+    const fab = await screen.findByRole('button', { name: /ações de problema/i });
+    await userEvent.click(fab);
+    await userEvent.click(screen.getByRole('button', { name: 'Transferir turma' }));
+  };
+
   it('shows "Transferir turma" in fab menu when user is the room owner', async () => {
     renderComponent(mockOwner);
     const fab = await screen.findByRole('button', { name: /ações de problema/i });
@@ -116,7 +137,7 @@ describe('RoomProblemsPage - Transfer Room Ownership', () => {
     expect(screen.queryByRole('button', { name: 'Transferir turma' })).not.toBeInTheDocument();
   });
 
-  it('explains tutor requirement and offers invite button when there are no co-tutors', async () => {
+  it('offers inviting a co-tutor when no other tutor is linked', async () => {
     vi.mocked(roomService.listTutors).mockResolvedValue([
       {
         id: 'user-owner',
@@ -127,9 +148,7 @@ describe('RoomProblemsPage - Transfer Room Ownership', () => {
     ]);
     renderComponent(mockOwner);
 
-    const fab = await screen.findByRole('button', { name: /ações de problema/i });
-    await userEvent.click(fab);
-    await userEvent.click(screen.getByRole('button', { name: 'Transferir turma' }));
+    await openTransferModal();
 
     expect(
       await screen.findByRole('dialog', { name: 'Transferir propriedade da turma' }),
@@ -149,26 +168,11 @@ describe('RoomProblemsPage - Transfer Room Ownership', () => {
     );
   });
 
-  it('opens transfer modal when clicking transfer and co-tutors exist', async () => {
-    vi.mocked(roomService.listTutors).mockResolvedValue([
-      {
-        id: 'user-owner',
-        nome: 'Professor Responsavel',
-        email: 'owner@test.com',
-        responsavel: true,
-      },
-      {
-        id: 'user-cotutor',
-        nome: 'Professora Co-tutora',
-        email: 'cotutor@test.com',
-        responsavel: false,
-      },
-    ]);
+  it('opens the transfer modal when co-tutors exist', async () => {
+    vi.mocked(roomService.listTutors).mockResolvedValue(ownerWithCoTutor);
     renderComponent(mockOwner);
 
-    const fab = await screen.findByRole('button', { name: /ações de problema/i });
-    await userEvent.click(fab);
-    await userEvent.click(screen.getByRole('button', { name: 'Transferir turma' }));
+    await openTransferModal();
 
     expect(
       await screen.findByRole('dialog', { name: 'Transferir propriedade da turma' }),
@@ -176,21 +180,8 @@ describe('RoomProblemsPage - Transfer Room Ownership', () => {
     expect(screen.getByRole('button', { name: 'Transferir' })).toBeDisabled();
   });
 
-  it('transfers ownership, closes modals and updates fab actions so transfer is removed', async () => {
-    vi.mocked(roomService.listTutors).mockResolvedValue([
-      {
-        id: 'user-owner',
-        nome: 'Professor Responsavel',
-        email: 'owner@test.com',
-        responsavel: true,
-      },
-      {
-        id: 'user-cotutor',
-        nome: 'Professora Co-tutora',
-        email: 'cotutor@test.com',
-        responsavel: false,
-      },
-    ]);
+  it('removes the transfer action once the ownership is transferred', async () => {
+    vi.mocked(roomService.listTutors).mockResolvedValue(ownerWithCoTutor);
     vi.mocked(roomService.transferOwnership).mockResolvedValue({
       id: 'room-1',
       professorResponsavelId: 'user-cotutor',
@@ -198,9 +189,7 @@ describe('RoomProblemsPage - Transfer Room Ownership', () => {
 
     renderComponent(mockOwner);
 
-    const fab = await screen.findByRole('button', { name: /ações de problema/i });
-    await userEvent.click(fab);
-    await userEvent.click(screen.getByRole('button', { name: 'Transferir turma' }));
+    await openTransferModal();
 
     expect(
       await screen.findByRole('dialog', { name: 'Transferir propriedade da turma' }),

@@ -31,11 +31,18 @@ describe('User repository (e2e)', () => {
     return total;
   };
 
+  const bootRepositoryModule = async () => {
+    const compiled = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    await compiled.init();
+    return {
+      moduleRef: compiled,
+      repository: compiled.get<UserRepository>(USER_REPOSITORY),
+      dataSource: compiled.get(DataSource),
+    };
+  };
+
   beforeAll(async () => {
-    moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    await moduleRef.init();
-    repository = moduleRef.get<UserRepository>(USER_REPOSITORY);
-    dataSource = moduleRef.get(DataSource);
+    ({ moduleRef, repository, dataSource } = await bootRepositoryModule());
   });
 
   afterAll(async () => {
@@ -47,10 +54,15 @@ describe('User repository (e2e)', () => {
   });
 
   describe('save, on a user without id', () => {
-    it('inserts the row and returns the generated id', async () => {
+    it('returns the generated id', async () => {
       const saved = await repository.save(buildUser());
 
       expect(saved.id).toHaveLength(36);
+    });
+
+    it('inserts exactly one row', async () => {
+      await repository.save(buildUser());
+
       expect(await countUsers()).toBe(1);
     });
 
@@ -62,7 +74,7 @@ describe('User repository (e2e)', () => {
       expect(saved.hasPhoto).toBe(false);
     });
 
-    it('returns a hydrated entity, not a raw row', async () => {
+    it('returns a hydrated entity instead of a raw row', async () => {
       const saved = await repository.save(buildUser());
 
       expect(saved).toBeInstanceOf(User);

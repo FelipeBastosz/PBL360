@@ -104,7 +104,7 @@ describe('ManageSessionsPage', () => {
     );
   };
 
-  it('renders session list with edit and delete buttons, and footer', async () => {
+  it('renders the editable session list above its footer', async () => {
     renderComponent();
 
     expect(await screen.findByText('Sessão 1')).toBeInTheDocument();
@@ -124,19 +124,23 @@ describe('ManageSessionsPage', () => {
     expect(screen.getByRole('heading', { name: 'Editar Sessão' })).toBeInTheDocument();
   });
 
-  it('opens deletion modal with impact data and deletes session on confirmation', async () => {
+  it('opens the deletion modal with the impact data', async () => {
     const user = userEvent.setup();
-    vi.mocked(sessionService.remove).mockResolvedValue(undefined);
-
     renderComponent();
 
-    const deleteBtn = await screen.findByRole('button', { name: 'Excluir Sessão 1' });
-    await user.click(deleteBtn);
+    await user.click(await screen.findByRole('button', { name: 'Excluir Sessão 1' }));
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Excluir sessão?' })).toBeInTheDocument();
     expect(screen.getByText(/2 papéis atribuídos/i)).toBeInTheDocument();
+  });
 
+  it('deletes the session after the confirmation', async () => {
+    const user = userEvent.setup();
+    vi.mocked(sessionService.remove).mockResolvedValue(undefined);
+    renderComponent();
+
+    await user.click(await screen.findByRole('button', { name: 'Excluir Sessão 1' }));
     await user.click(screen.getByRole('button', { name: 'Sim, excluir sessão' }));
 
     await waitFor(() => {
@@ -149,7 +153,7 @@ describe('ManageSessionsPage', () => {
     });
   });
 
-  it('displays contextual conflict message in toast and modal when session deletion returns 409 with detalhes', async () => {
+  it('explains the 409 deletion conflict using its detalhes', async () => {
     const user = userEvent.setup();
     vi.mocked(sessionService.remove).mockRejectedValue(
       new ApiError(409, ['Conflict'], {
@@ -193,22 +197,21 @@ describe('ManageSessionsPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Sim, excluir sessão' }));
 
-    await waitFor(() => {
-      expect(mockNotify).toHaveBeenCalledWith({
-        tone: 'error',
-        message: 'Erro interno ao excluir sessão',
-      });
-    });
+    await waitFor(() =>
+      expect(mockNotify.mock.calls).toEqual([
+        [{ tone: 'error', message: 'Erro interno ao excluir sessão' }],
+      ]),
+    );
   });
 
-  it('navigates back to sessions list when clicking Concluir edição or Cancelar', async () => {
-    const user = userEvent.setup();
-    renderComponent();
+  it.each(['Concluir edição', 'Cancelar'])(
+    'navigates back to the sessions list when clicking %s',
+    async (name) => {
+      const user = userEvent.setup();
+      renderComponent();
 
-    await user.click(screen.getByRole('button', { name: 'Concluir edição' }));
-    expect(mockNavigate).toHaveBeenCalledWith('/turmas/room-1/problemas/prob-1');
-
-    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
-    expect(mockNavigate).toHaveBeenCalledWith('/turmas/room-1/problemas/prob-1');
-  });
+      await user.click(screen.getByRole('button', { name }));
+      expect(mockNavigate.mock.calls).toEqual([['/turmas/room-1/problemas/prob-1']]);
+    },
+  );
 });

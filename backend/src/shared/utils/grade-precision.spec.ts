@@ -2,13 +2,15 @@ import { roundGrade, roundToDecimals } from './grade-precision';
 
 describe('grade-precision', () => {
   describe('roundGrade', () => {
-    it('rounds numbers to 1 decimal place', () => {
-      expect(roundGrade(8.55)).toBe(8.6);
-      expect(roundGrade(8.54)).toBe(8.5);
-      expect(roundGrade(7)).toBe(7);
-      expect(roundGrade(7.0)).toBe(7);
-      expect(roundGrade(7.04)).toBe(7.0);
-      expect(roundGrade(9.95)).toBe(10);
+    it.each([
+      [8.55, 8.6],
+      [8.54, 8.5],
+      [7, 7],
+      [7.0, 7],
+      [7.04, 7.0],
+      [9.95, 10],
+    ])('rounds %p to one decimal place as %p', (input, expected) => {
+      expect(roundGrade(input)).toBe(expected);
     });
 
     it('correctly handles classic JavaScript floating-point errors', () => {
@@ -19,40 +21,40 @@ describe('grade-precision', () => {
       expect(roundGrade(8.55)).toBe(8.6);
     });
 
-    it('correctly rounds periodic decimals and fractions', () => {
-      expect(roundGrade(10 / 3)).toBe(3.3);
-      expect(roundGrade(7 / 3)).toBe(2.3);
-      expect(roundGrade(2 / 3)).toBe(0.7);
-      expect(roundGrade(1 / 6)).toBe(0.2);
-      expect(roundGrade(5 / 6)).toBe(0.8);
-      expect(roundGrade(1 / 7)).toBe(0.1);
-      expect(roundGrade(22 / 7)).toBe(3.1);
+    it.each([
+      ['10 / 3', 10 / 3, 3.3],
+      ['7 / 3', 7 / 3, 2.3],
+      ['2 / 3', 2 / 3, 0.7],
+      ['1 / 6', 1 / 6, 0.2],
+      ['5 / 6', 5 / 6, 0.8],
+      ['1 / 7', 1 / 7, 0.1],
+      ['22 / 7', 22 / 7, 3.1],
+    ])('rounds the periodic fraction %s to %p', (_label, input, expected) => {
+      expect(roundGrade(input)).toBe(expected);
     });
 
-    it('safely handles non-finite, null, and undefined values', () => {
-      expect(roundGrade(null)).toBeNull();
-      expect(roundGrade(undefined)).toBeNull();
-      expect(roundGrade(Number.NaN)).toBeNull();
-      expect(roundGrade(Number.POSITIVE_INFINITY)).toBeNull();
-      expect(roundGrade(Number.NEGATIVE_INFINITY)).toBeNull();
-    });
+    it.each([null, undefined, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+      'returns null for the missing or non-finite value %p',
+      (input) => {
+        expect(roundGrade(input)).toBeNull();
+      },
+    );
 
-    it('handles zero and avoids returning -0', () => {
-      expect(roundGrade(0)).toBe(0);
-      expect(Object.is(roundGrade(0), 0)).toBe(true);
-      expect(Object.is(roundGrade(-0.01), 0)).toBe(true);
-      expect(Object.is(roundGrade(-0), 0)).toBe(true);
+    it.each([0, -0.01, -0])('returns positive zero for %p', (input) => {
+      expect(roundGrade(input)).toBe(0);
     });
   });
 
   describe('roundToDecimals', () => {
-    it('rounds to specified decimal places and resolves IEEE 754 precision issues', () => {
-      expect(roundToDecimals(1.005, 2)).toBe(1.01);
-      expect(roundToDecimals(8.555, 2)).toBe(8.56);
-      expect(roundToDecimals(8.554, 2)).toBe(8.55);
-      expect(roundToDecimals(10 / 3, 3)).toBe(3.333);
-      expect(roundToDecimals(7.89, 0)).toBe(8);
-      expect(roundToDecimals(7.12, 0)).toBe(7);
+    it.each([
+      [1.005, 2, 1.01],
+      [8.555, 2, 8.56],
+      [8.554, 2, 8.55],
+      [10 / 3, 3, 3.333],
+      [7.89, 0, 8],
+      [7.12, 0, 7],
+    ])('rounds %p to %p decimal places as %p', (input, decimals, expected) => {
+      expect(roundToDecimals(input, decimals)).toBe(expected);
     });
 
     it('defaults to 1 decimal place when decimals argument is omitted', () => {

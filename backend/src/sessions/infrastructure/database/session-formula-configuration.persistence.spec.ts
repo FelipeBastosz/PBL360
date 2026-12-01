@@ -1,3 +1,4 @@
+import { routedManager } from '@/shared/testing/sql-router';
 import type { DataSource, EntityManager } from 'typeorm';
 import { SessionFormulaComponentType } from '../../application/dtos/session-evaluation-configuration.dto';
 import {
@@ -26,12 +27,11 @@ function createDataSource(
   versions: Array<{ version: number }> = [{ version: 1 }],
   formulas: Array<{ id: string }> = [{ id: 'formula-1' }],
 ) {
-  const query = jest.fn((sql: string) => {
-    if (sql.includes('SELECT id, problem_id AS "problemId"')) return Promise.resolve(sessions);
-    if (sql.includes('COALESCE(MAX(version)')) return Promise.resolve(versions);
-    if (sql.includes('INSERT INTO formulas')) return Promise.resolve(formulas);
-    return Promise.resolve([]);
-  });
+  const { query } = routedManager([
+    ['SELECT id, problem_id AS "problemId"', sessions],
+    ['COALESCE(MAX(version)', versions],
+    ['INSERT INTO formulas', formulas],
+  ]);
   const manager = { query };
   const dataSource = {
     transaction: jest.fn((work: (manager: EntityManager) => Promise<unknown>) =>

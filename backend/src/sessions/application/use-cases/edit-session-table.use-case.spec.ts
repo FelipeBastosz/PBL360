@@ -11,6 +11,15 @@ import type {
 import { tableEditContext, tableEditInput } from '../../testing/session-table-editing.fixture';
 import { EditSessionTableUseCase } from './edit-session-table.use-case';
 
+type EditInput = ReturnType<typeof tableEditInput>;
+type Mutation = (input: EditInput) => void;
+
+const renameBeforeOccurrence: Mutation = (input) => {
+  input.name = 'Novo barema';
+  input.criteria[0]!.name = 'Autonomia';
+};
+const keepInput: Mutation = () => undefined;
+
 describe('EditSessionTableUseCase', () => {
   function setup(occurred = false) {
     const context = tableEditContext(occurred);
@@ -27,31 +36,27 @@ describe('EditSessionTableUseCase', () => {
     return { context, useCase: new EditSessionTableUseCase(repository), plan: () => plan! };
   }
 
-  it.each<[boolean, TableEditScope]>([
-    [false, 'SESSAO'],
-    [false, 'TODAS'],
-    [true, 'SESSAO'],
-    [true, 'TODAS'],
-  ])('applies the correct scope when occurred=%s and scope=%s', async (occurred, scope) => {
-    const { useCase, plan, context } = setup(occurred);
-    const input = tableEditInput(scope);
-    if (!occurred) {
-      input.name = 'Novo barema';
-      input.criteria[0]!.name = 'Autonomia';
-    }
-    await useCase.execute(input);
-    expect(plan().copy).toBe(scope === 'SESSAO');
-    expect(plan().sessions.map((session) => session.sessionId)).toEqual(
-      scope === 'SESSAO' ? ['session'] : ['session', 'other'],
-    );
-    expect(plan().table.criteria.map((criterion) => criterion.weight)).toEqual([8, 2]);
-    expect(plan().table.name).toBe(
-      `${occurred ? 'Barema' : 'Novo barema'}${scope === 'SESSAO' ? ' — P1S2' : ''}`,
-    );
-    expect(plan().table.roomId).toBe(scope === 'SESSAO' ? 'room' : null);
-    expect(context.table.criteria[0]!.weight).toBe(5);
-    expect(context.table.name).toBe('Barema');
-  });
+  it.each<[boolean, TableEditScope, Mutation, string, string[], string | null]>([
+    [false, 'SESSAO', renameBeforeOccurrence, 'Novo barema — P1S2', ['session'], 'room'],
+    [false, 'TODAS', renameBeforeOccurrence, 'Novo barema', ['session', 'other'], null],
+    [true, 'SESSAO', keepInput, 'Barema — P1S2', ['session'], 'room'],
+    [true, 'TODAS', keepInput, 'Barema', ['session', 'other'], null],
+  ])(
+    'applies the correct scope when occurred=%s and scope=%s',
+    async (occurred, scope, mutate, name, sessionIds, roomId) => {
+      const { useCase, plan, context } = setup(occurred);
+      const input = tableEditInput(scope);
+      mutate(input);
+      await useCase.execute(input);
+      expect(plan().copy).toBe(scope === 'SESSAO');
+      expect(plan().sessions.map((session) => session.sessionId)).toEqual(sessionIds);
+      expect(plan().table.criteria.map((criterion) => criterion.weight)).toEqual([8, 2]);
+      expect(plan().table.name).toBe(name);
+      expect(plan().table.roomId).toBe(roomId);
+      expect(context.table.criteria[0]!.weight).toBe(5);
+      expect(context.table.name).toBe('Barema');
+    },
+  );
 
   it('uses the state read inside the transaction even if the preceding permission query allowed full editing', async () => {
     const { useCase, context } = setup(false);
@@ -79,19 +84,43 @@ describe('EditSessionTableUseCase', () => {
     },
   );
 
-  it.each(['name', 'criterionName', 'add', 'remove', 'missingId'])(
-    'rejects a restricted %s change',
-    async (kind) => {
-      const { useCase } = setup(true);
-      const input = tableEditInput('SESSAO');
-      if (kind === 'name') input.name = 'Barema';
-      if (kind === 'criterionName') input.criteria[0]!.name = 'Novo';
-      if (kind === 'add') input.criteria.push({ name: 'Novo', weight: 0 });
-      if (kind === 'remove') input.criteria.pop();
-      if (kind === 'missingId') delete input.criteria[0]!.id;
-      await expect(useCase.execute(input)).rejects.toBeInstanceOf(ConflictError);
-    },
-  );
+  it.each<[string, Mutation]>([
+    [
+      'name',
+      (input) => {
+        input.name = 'Barema';
+      },
+    ],
+    [
+      'criterionName',
+      (input) => {
+        input.criteria[0]!.name = 'Novo';
+      },
+    ],
+    [
+      'add',
+      (input) => {
+        input.criteria.push({ name: 'Novo', weight: 0 });
+      },
+    ],
+    [
+      'remove',
+      (input) => {
+        input.criteria.pop();
+      },
+    ],
+    [
+      'missingId',
+      (input) => {
+        delete input.criteria[0]!.id;
+      },
+    ],
+  ])('rejects a restricted %s change', async (_kind, mutate) => {
+    const { useCase } = setup(true);
+    const input = tableEditInput('SESSAO');
+    mutate(input);
+    await expect(useCase.execute(input)).rejects.toBeInstanceOf(ConflictError);
+  });
 
   it('permits adding and removing criteria before any session has occurred', async () => {
     const { useCase, plan } = setup();
@@ -133,19 +162,43 @@ describe('EditSessionTableUseCase', () => {
     await expect(useCase.execute(input)).rejects.toBeInstanceOf(UnprocessableEntityError);
   });
 
-  it.each(['duplicate', 'foreign', 'empty', 'sum', 'missingName'])(
-    'rejects %s criteria',
-    async (kind) => {
-      const { useCase } = setup();
-      const input = tableEditInput();
-      if (kind === 'duplicate') input.criteria[1]!.id = input.criteria[0]!.id;
-      if (kind === 'foreign') input.criteria[1]!.id = 'foreign';
-      if (kind === 'empty') input.criteria = [];
-      if (kind === 'sum') input.criteria[0]!.weight = 7;
-      if (kind === 'missingName') delete input.criteria[0]!.name;
-      await expect(useCase.execute(input)).rejects.toBeInstanceOf(UnprocessableEntityError);
-    },
-  );
+  it.each<[string, Mutation]>([
+    [
+      'duplicate',
+      (input) => {
+        input.criteria[1]!.id = input.criteria[0]!.id;
+      },
+    ],
+    [
+      'foreign',
+      (input) => {
+        input.criteria[1]!.id = 'foreign';
+      },
+    ],
+    [
+      'empty',
+      (input) => {
+        input.criteria = [];
+      },
+    ],
+    [
+      'sum',
+      (input) => {
+        input.criteria[0]!.weight = 7;
+      },
+    ],
+    [
+      'missingName',
+      (input) => {
+        delete input.criteria[0]!.name;
+      },
+    ],
+  ])('rejects %s criteria', async (_kind, mutate) => {
+    const { useCase } = setup();
+    const input = tableEditInput();
+    mutate(input);
+    await expect(useCase.execute(input)).rejects.toBeInstanceOf(UnprocessableEntityError);
+  });
 
   it('requires access to every affected room for TODAS', async () => {
     const { useCase, context } = setup();

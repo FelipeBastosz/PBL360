@@ -1,3 +1,4 @@
+import { resolveRelationType } from '@/shared/testing/typeorm-metadata';
 import { getMetadataArgsStorage } from 'typeorm';
 import { InvalidPerformanceTableError } from '../errors/invalid-performance-table.error';
 import { PerformanceCriterion } from './performance-criterion.entity';
@@ -55,9 +56,7 @@ describe('PerformanceCriterion', () => {
     const relations = getMetadataArgsStorage().relations.filter(
       (relation) => relation.target === PerformanceCriterion,
     );
-    const targets = relations.map((relation) =>
-      typeof relation.type === 'function' ? (relation.type() as unknown) : relation.type,
-    );
+    const targets = relations.map(resolveRelationType);
     const tableRel = relations.find((relation) => relation.propertyName === 'performanceTable');
     const inverse = tableRel?.inverseSideProperty as
       ((table: { criteria: string[] }) => string[]) | undefined;

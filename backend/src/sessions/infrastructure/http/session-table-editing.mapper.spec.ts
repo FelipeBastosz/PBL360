@@ -4,15 +4,16 @@ import {
   toTableEditPermissionsResponse,
 } from './session-table-editing.mapper';
 
+import { stub } from '@/shared/testing/stub';
 describe('session table editing mappers', () => {
   it('maps edit input and result to the API contract', () => {
     expect(
       toSessionTableEditInput(
-        {
+        stub({
           escopo: 'SESSAO',
           nome: 'Tabela',
           criterios: [{ id: 'c1', nome: 'Participação', peso: 100 }],
-        } as never,
+        }),
         's1',
         't1',
       ),

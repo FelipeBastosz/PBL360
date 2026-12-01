@@ -2,8 +2,9 @@ import type { EntityManager } from 'typeorm';
 import { ConflictError } from '@/shared/errors/application.error';
 import { propagatePerformanceTableSessions } from './performance-table-session.persistence';
 
+import { stub } from '@/shared/testing/stub';
 describe('propagatePerformanceTableSessions', () => {
-  const table = { id: 'pt1', name: 'Nova tabela' } as never;
+  const table = stub({ id: 'pt1', name: 'Nova tabela' });
 
   it('refreshes session snapshots, criteria, drafts and calculated grades', async () => {
     const query = jest

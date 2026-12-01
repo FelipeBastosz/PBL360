@@ -34,35 +34,55 @@ describe('DeleteProblemModal', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('renders blocked modal with Entendi button when problem has linked sessions', async () => {
-    const user = userEvent.setup();
-    const onCancel = vi.fn();
+  describe('when the problem has linked sessions', () => {
+    const renderBlocked = (onCancel = vi.fn()) =>
+      render(
+        <DeleteProblemModal
+          problemTitle="Problema 1 - Diagnóstico"
+          impact={blockedImpact}
+          isOpen={true}
+          isLoading={false}
+          onConfirm={vi.fn()}
+          onCancel={onCancel}
+        />,
+      );
 
-    render(
-      <DeleteProblemModal
-        problemTitle="Problema 1 - Diagnóstico"
-        impact={blockedImpact}
-        isOpen={true}
-        isLoading={false}
-        onConfirm={vi.fn()}
-        onCancel={onCancel}
-      />,
-    );
+    it('renders the blocked heading for the problem', () => {
+      renderBlocked();
 
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: 'Não é possível excluir o problema' }),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Problema 1 - Diagnóstico')).toBeInTheDocument();
-    expect(screen.getByText(/3 sessões/i)).toBeInTheDocument();
-    expect(screen.getByText(/12 avaliações/i)).toBeInTheDocument();
-    expect(screen.getByText(/24 notas/i)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Sim, excluir problema' })).not.toBeInTheDocument();
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { name: 'Não é possível excluir o problema' }),
+      ).toBeInTheDocument();
+      expect(screen.getByText('Problema 1 - Diagnóstico')).toBeInTheDocument();
+    });
 
-    const entendiBtn = screen.getByRole('button', { name: 'Entendi' });
-    expect(entendiBtn).toBeInTheDocument();
-    await user.click(entendiBtn);
-    expect(onCancel).toHaveBeenCalledOnce();
+    it('lists the linked records blocking the deletion', () => {
+      renderBlocked();
+
+      expect(screen.getByText(/3 sessões/i)).toBeInTheDocument();
+      expect(screen.getByText(/12 avaliações/i)).toBeInTheDocument();
+      expect(screen.getByText(/24 notas/i)).toBeInTheDocument();
+    });
+
+    it('does not offer the delete confirmation', () => {
+      renderBlocked();
+
+      expect(
+        screen.queryByRole('button', { name: 'Sim, excluir problema' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('closes through the Entendi button', async () => {
+      const user = userEvent.setup();
+      const onCancel = vi.fn();
+      renderBlocked(onCancel);
+
+      const entendiBtn = screen.getByRole('button', { name: 'Entendi' });
+      expect(entendiBtn).toBeInTheDocument();
+      await user.click(entendiBtn);
+      expect(onCancel).toHaveBeenCalledOnce();
+    });
   });
 
   it('renders blocked modal when problem has general attachments even with zero sessions', async () => {
@@ -102,7 +122,7 @@ describe('DeleteProblemModal', () => {
     expect(onCancel).toHaveBeenCalledOnce();
   });
 
-  it('renders confirmation modal and allows deletion when problem has no sessions', async () => {
+  it('confirms the deletion of a problem without sessions', async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn();
 
@@ -144,7 +164,7 @@ describe('DeleteProblemModal', () => {
     expect(screen.getByText('Carregando impacto da exclusão...')).toBeInTheDocument();
   });
 
-  it('calls onCancel on cancel link or close icon click', async () => {
+  it('cancels from the cancel link as well as the close icon', async () => {
     const user = userEvent.setup();
     const onCancel = vi.fn();
 
@@ -160,10 +180,10 @@ describe('DeleteProblemModal', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
-    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onCancel.mock.calls).toHaveLength(1);
 
     await user.click(screen.getByRole('button', { name: 'Fechar confirmação' }));
-    expect(onCancel).toHaveBeenCalledTimes(2);
+    expect(onCancel.mock.calls).toHaveLength(2);
   });
 
   it('calls onCancel when Escape key is pressed', async () => {
@@ -182,10 +202,10 @@ describe('DeleteProblemModal', () => {
     );
 
     await user.keyboard('{Escape}');
-    expect(onCancel).toHaveBeenCalledOnce();
+    expect(onCancel.mock.calls).toHaveLength(1);
   });
 
-  it('renders contextual error alert and Entendi button when errorMessage is provided', async () => {
+  it('shows the contextual error alert when errorMessage is provided', async () => {
     const user = userEvent.setup();
     const onCancel = vi.fn();
 

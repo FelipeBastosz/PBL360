@@ -44,7 +44,7 @@ describe('DateField', () => {
     expect(onChange).toHaveBeenLastCalledWith('15/10/2026');
   });
 
-  it('fills the field from the calendar and closes it', async () => {
+  it('closes the calendar after filling the field with the picked day', async () => {
     const user = userEvent.setup();
     render(<ControlledDateField initial="15/10/2026" />);
 

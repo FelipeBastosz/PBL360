@@ -1,3 +1,11 @@
+import {
+  readRows,
+  rowStartingWith,
+  rowsContaining,
+  rowsStartingWithAny,
+  rowsWithCells,
+  valuesOf,
+} from './helpers/sheet-rows';
 import type { Server } from 'node:http';
 import { type INestApplication } from '@nestjs/common';
 import { type TestingModule } from '@nestjs/testing';
@@ -135,7 +143,6 @@ describe('Problem Report Export (e2e)', () => {
     );
     problem2Id = p2.id;
 
-    // Seed Problem 1 sessions
     const [p1s1] = await dataSource.query<[{ id: string }]>(
       `INSERT INTO sessions (problem_id, performance_table_id, title, date, order_index)
        VALUES ($1, '34200000-0000-4000-8000-000000000001', 'Abertura', '2026-10-01', 1) RETURNING id;`,
@@ -147,20 +154,16 @@ describe('Problem Report Export (e2e)', () => {
       [problem1Id],
     );
 
-    // Seed Problem 2 session
     const [p2s1] = await dataSource.query<[{ id: string }]>(
       `INSERT INTO sessions (problem_id, performance_table_id, title, date, order_index)
        VALUES ($1, '34200000-0000-4000-8000-000000000001', 'Discussão Inicial P2', '2026-10-15', 1) RETURNING id;`,
       [problem2Id],
     );
 
-    // Criteria for Problem 1
     const [criterion1] = await dataSource.query<[{ id: string }]>(
       `SELECT id FROM performance_criteria WHERE performance_table_id = '34200000-0000-4000-8000-000000000001' AND order_index = 1 LIMIT 1;`,
     );
 
-    // Evaluations for Problem 1
-    // Student 1: Evaluated in Session 1 and Session 2
     await dataSource.query(
       `INSERT INTO criterion_grades (session_id, student_id, criterion_id, score)
        VALUES ($1, $2, $3, 8.5);`,
@@ -173,7 +176,6 @@ describe('Problem Report Export (e2e)', () => {
       [p1s2.id, student1Id, criterion1.id],
     );
 
-    // Student 1: Self assessment with adjustment in grade_adjustments
     const [selfEval] = await dataSource.query<[{ id: string }]>(
       `INSERT INTO evaluations (evaluator_id, student_id, problem_id, session_id, performance_table_id, type, status, submitted_at, session_score, created_by)
        VALUES ($1, $1, $2, $3, '34200000-0000-4000-8000-000000000001', 'SELF_ASSESSMENT', 'SUBMITTED', now(), 7.0, $1) RETURNING id;`,
@@ -185,21 +187,18 @@ describe('Problem Report Export (e2e)', () => {
       [selfEval.id, tutorId],
     );
 
-    // Student 2: Evaluated in Session 2 only (Session 1 is pending/null!)
     await dataSource.query(
       `INSERT INTO criterion_grades (session_id, student_id, criterion_id, score)
        VALUES ($1, $2, $3, 6.0);`,
       [p1s2.id, student2Id, criterion1.id],
     );
 
-    // Problem 2 evaluations
     await dataSource.query(
       `INSERT INTO criterion_grades (session_id, student_id, criterion_id, score)
        VALUES ($1, $2, $3, 4.0);`,
       [p2s1.id, student1Id, criterion1.id],
     );
 
-    // Problem 1 Feedbacks
     await dataSource.query(
       `INSERT INTO feedback (autor_id, problema_id, escopo, texto)
        VALUES ($1, $2, 'PROBLEMA', 'Feedback geral do problema 1 - Excelente engajamento');`,
@@ -218,7 +217,6 @@ describe('Problem Report Export (e2e)', () => {
       [coTutorId, problem1Id, student1Id],
     );
 
-    // Problem 2 Feedbacks
     await dataSource.query(
       `INSERT INTO feedback (autor_id, problema_id, escopo, texto)
        VALUES ($1, $2, 'PROBLEMA', 'Feedback exclusivo do Problema 2 - Atenção aos prazos');`,
@@ -243,9 +241,7 @@ describe('Problem Report Export (e2e)', () => {
       expect(Buffer.isBuffer(res.body)).toBe(true);
 
       const pdfText = (res.body as Buffer).toString('latin1');
-      // Contains Problem 1 title and students
       expect(pdfText).toContain('%PDF-');
-      // Verify Problem 2 is NOT present
       expect(pdfText).not.toContain('Cefaleia aguda');
       expect(pdfText).not.toContain('Feedback exclusivo do Problema 2');
     });
@@ -269,7 +265,6 @@ describe('Problem Report Export (e2e)', () => {
       const workbook = new Workbook();
       await workbook.xlsx.load(res.body as Buffer);
 
-      // Verify Sheets
       const sheetNames = workbook.worksheets.map((w) => w.name);
       expect(sheetNames).toContain('Notas por sessão');
       expect(sheetNames).toContain('Feedback geral do problema');
@@ -277,104 +272,61 @@ describe('Problem Report Export (e2e)', () => {
       expect(sheetNames).toContain('Feedbacks individuais');
       expect(sheetNames).toContain('Informações do relatório');
 
-      // Verify Table Sheet
       const gradesSheet = workbook.getWorksheet('Notas por sessão');
       expect(gradesSheet).toBeDefined();
 
-      let headerRowValues: unknown[] = [];
-      let anaRowValues: unknown[] = [];
-      let brunoRowValues: unknown[] = [];
+      const gradeRows = readRows(gradesSheet);
+      const headerRowValues = valuesOf(rowStartingWith(gradeRows, 'Aluno'));
+      const anaRowValues = valuesOf(rowStartingWith(gradeRows, 'Ana Souza'));
+      const brunoRowValues = valuesOf(rowStartingWith(gradeRows, 'Bruno Lima'));
 
-      gradesSheet?.eachRow((row) => {
-        const firstCell = row.getCell(1).text;
-        if (firstCell === 'Aluno') {
-          headerRowValues = (row.values as unknown[]).slice(1);
-        } else if (firstCell === 'Ana Souza') {
-          anaRowValues = (row.values as unknown[]).slice(1);
-        } else if (firstCell === 'Bruno Lima') {
-          brunoRowValues = (row.values as unknown[]).slice(1);
-        }
-      });
-
-      // Headers contain Problem 1 sessions, NOT Problem 2
       expect(headerRowValues).toContain('Abertura');
       expect(headerRowValues).toContain('Fechamento');
       expect(headerRowValues).toContain('Nota final');
       expect(headerRowValues).not.toContain('Discussão Inicial P2');
 
-      // Ana Souza has numeric grades and matricula string
       expect(anaRowValues[0]).toBe('Ana Souza');
       expect(anaRowValues[1]).toBe('20260001');
       expect(typeof anaRowValues[2]).toBe('number'); // Session 1 score
       expect(typeof anaRowValues[3]).toBe('number'); // Session 2 score
       expect(typeof anaRowValues[4]).toBe('number'); // Final score
 
-      // Bruno Lima has pendencies (Session 1 null/empty, Session 2 evaluated)
       expect(brunoRowValues[0]).toBe('Bruno Lima');
-      expect(brunoRowValues[2] == null).toBe(true); // Pending session 1
-      expect(typeof brunoRowValues[3]).toBe('number'); // Session 2 score
+      expect([undefined, null]).toContain(brunoRowValues[2]);
+      expect(brunoRowValues[3]).toEqual(expect.any(Number));
       expect(typeof brunoRowValues[4]).toBe('number'); // Final score calculated from available session
 
-      // Verify Pendencies Sheet
       const pendenciesSheet = workbook.getWorksheet('Pendências de avaliação');
       expect(pendenciesSheet).toBeDefined();
-      let pendingBrunoFound = false;
-      pendenciesSheet?.eachRow((row) => {
-        const studentCell = row.getCell(1).text;
-        const sessionCell = row.getCell(3).text;
-        if (studentCell === 'Bruno Lima' && sessionCell === 'Abertura') {
-          pendingBrunoFound = true;
-        }
-      });
-      expect(pendingBrunoFound).toBe(true);
+      const pendingBruno = rowsWithCells(readRows(pendenciesSheet), [
+        [1, 'Bruno Lima'],
+        [3, 'Abertura'],
+      ]);
+      expect(pendingBruno).not.toEqual([]);
 
-      // Verify General Feedback Sheet
       const generalSheet = workbook.getWorksheet('Feedback geral do problema');
-      let generalFeedbackFound = false;
-      let problem2FeedbackFound = false;
-      generalSheet?.eachRow((row) => {
-        const text = row.getCell(2).text;
-        if (text.includes('Excelente engajamento')) generalFeedbackFound = true;
-        if (text.includes('Feedback exclusivo do Problema 2')) problem2FeedbackFound = true;
-      });
-      expect(generalFeedbackFound).toBe(true);
-      expect(problem2FeedbackFound).toBe(false);
+      const generalRows = readRows(generalSheet);
+      expect(rowsContaining(generalRows, [[2, 'Excelente engajamento']])).not.toEqual([]);
+      expect(rowsContaining(generalRows, [[2, 'Feedback exclusivo do Problema 2']])).toEqual([]);
 
-      // Verify Session Feedbacks Sheet
       const sessionFeedbacksSheet = workbook.getWorksheet('Feedbacks das sessões');
-      let sessionFeedbackFound = false;
-      sessionFeedbacksSheet?.eachRow((row) => {
-        const label = row.getCell(1).text;
-        const text = row.getCell(2).text;
-        if (
-          label.includes('Ana Souza') &&
-          label.includes('Carlos Professor') &&
-          text.includes('conduziu muito bem')
-        ) {
-          sessionFeedbackFound = true;
-        }
-      });
-      expect(sessionFeedbackFound).toBe(true);
+      const sessionFeedbackRows = rowsContaining(readRows(sessionFeedbacksSheet), [
+        [1, 'Ana Souza'],
+        [1, 'Carlos Professor'],
+        [2, 'conduziu muito bem'],
+      ]);
+      expect(sessionFeedbackRows).not.toEqual([]);
 
-      // Verify Individual Feedbacks Sheet
       const studentFeedbacksSheet = workbook.getWorksheet('Feedbacks individuais');
-      let studentFeedbackFound = false;
-      studentFeedbacksSheet?.eachRow((row) => {
-        const label = row.getCell(1).text;
-        const text = row.getCell(2).text;
-        if (
-          label.includes('Ana Souza') &&
-          label.includes('Maria Co-tutora') &&
-          text.includes('Desempenho exemplar')
-        ) {
-          studentFeedbackFound = true;
-        }
-      });
-      expect(studentFeedbackFound).toBe(true);
+      const studentFeedbackRows = rowsContaining(readRows(studentFeedbacksSheet), [
+        [1, 'Ana Souza'],
+        [1, 'Maria Co-tutora'],
+        [2, 'Desempenho exemplar'],
+      ]);
+      expect(studentFeedbackRows).not.toEqual([]);
     });
 
     it('does not include students with justified absence in pendencies of evaluation', async () => {
-      // Mark Bruno Lima as EXCUSED in Session 1
       const [p1s1] = await dataSource.query<[{ id: string }]>(
         `SELECT id FROM sessions WHERE problem_id = $1 AND order_index = 1;`,
         [problem1Id],
@@ -398,15 +350,10 @@ describe('Problem Report Export (e2e)', () => {
       expect(sheetNames).not.toContain('Pendências de avaliação');
 
       const gradesSheet = workbook.getWorksheet('Notas por sessão');
-      let brunoRowValues: unknown[] = [];
-      gradesSheet?.eachRow((row) => {
-        if (row.getCell(1).text === 'Bruno Lima') {
-          brunoRowValues = (row.values as unknown[]).slice(1);
-        }
-      });
+      const brunoRowValues = valuesOf(rowStartingWith(readRows(gradesSheet), 'Bruno Lima'));
       expect(brunoRowValues[0]).toBe('Bruno Lima');
-      expect(brunoRowValues[2] == null).toBe(true);
-      expect(typeof brunoRowValues[3]).toBe('number');
+      expect([undefined, null]).toContain(brunoRowValues[2]);
+      expect(brunoRowValues[3]).toEqual(expect.any(Number));
       expect(typeof brunoRowValues[4]).toBe('number');
     });
 
@@ -503,17 +450,9 @@ describe('Problem Report Export (e2e)', () => {
       const gradesSheet = workbook.getWorksheet('Notas por sessão');
       expect(gradesSheet).toBeDefined();
 
-      let headerValues: unknown[] = [];
-      const rowValues: unknown[][] = [];
-
-      gradesSheet?.eachRow((row) => {
-        const firstCell = row.getCell(1).text;
-        if (firstCell === 'Matrícula') {
-          headerValues = (row.values as unknown[]).slice(1);
-        } else if (firstCell === '20260001' || firstCell === '') {
-          rowValues.push((row.values as unknown[]).slice(1));
-        }
-      });
+      const gradeRows = readRows(gradesSheet);
+      const headerValues = valuesOf(rowStartingWith(gradeRows, 'Matrícula'));
+      const rowValues = rowsStartingWithAny(gradeRows, ['20260001', '']).map((row) => row.values);
 
       expect(headerValues).not.toContain('Aluno');
       expect(headerValues[0]).toBe('Matrícula');
@@ -524,12 +463,7 @@ describe('Problem Report Export (e2e)', () => {
 
       const pendenciesSheet = workbook.getWorksheet('Pendências de avaliação');
       expect(pendenciesSheet).toBeDefined();
-      let pendencyHeader: unknown[] = [];
-      pendenciesSheet?.eachRow((row) => {
-        if (row.getCell(1).text === 'Matrícula') {
-          pendencyHeader = (row.values as unknown[]).slice(1);
-        }
-      });
+      const pendencyHeader = valuesOf(rowStartingWith(readRows(pendenciesSheet), 'Matrícula'));
       expect(pendencyHeader).toEqual(['Matrícula', 'Sessão pendente']);
     });
 
@@ -564,7 +498,6 @@ describe('Problem Report Export (e2e)', () => {
     });
 
     it('returns 404 when problem belongs to another room', async () => {
-      // problem1Id belongs to roomId, request with otherRoomId
       await server()
         .get(exportPath(otherRoomId, problem1Id, 'PDF'))
         .set('Authorization', `Bearer ${otherTutorToken}`)

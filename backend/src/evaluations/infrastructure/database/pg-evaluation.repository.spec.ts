@@ -1,16 +1,10 @@
-import {
-  getPeerEvaluation,
-  isStudentParticipating,
-  listSessionPeers,
-} from './peer-evaluation.reads';
-import { recordPeerEvaluation } from './peer-evaluation.persistence';
-import { readEvaluationSummaries } from './evaluation-summary.reads';
-import { readProblemConfig, readFormula } from './session-evaluation-config.persistence';
-import { readEvaluationDetail } from './evaluation.reads';
-import { recordEvaluation } from './evaluation.persistence';
-import { getStudentEvaluationSummary, readSelfAssessmentDetail } from './self-assessment.reads';
-import { recordSelfAssessment } from './self-assessment.persistence';
+import type { DataSource } from 'typeorm';
 import { PgEvaluationRepository } from './pg-evaluation.repository';
+import type {
+  EvaluationWrite,
+  PeerEvaluationWrite,
+  SelfAssessmentWrite,
+} from '../../domain/repositories/evaluation.repository';
 
 jest.mock('./peer-evaluation.reads', () => ({
   getPeerEvaluation: jest.fn(),
@@ -31,92 +25,251 @@ jest.mock('./self-assessment.reads', () => ({
 }));
 jest.mock('./self-assessment.persistence', () => ({ recordSelfAssessment: jest.fn() }));
 
+const peerReads =
+  jest.requireMock<
+    Record<'getPeerEvaluation' | 'isStudentParticipating' | 'listSessionPeers', jest.Mock>
+  >('./peer-evaluation.reads');
+const peerPersistence = jest.requireMock<Record<'recordPeerEvaluation', jest.Mock>>(
+  './peer-evaluation.persistence',
+);
+const summaryReads = jest.requireMock<Record<'readEvaluationSummaries', jest.Mock>>(
+  './evaluation-summary.reads',
+);
+const configPersistence = jest.requireMock<Record<'readProblemConfig' | 'readFormula', jest.Mock>>(
+  './session-evaluation-config.persistence',
+);
+const evaluationReads =
+  jest.requireMock<Record<'readEvaluationDetail', jest.Mock>>('./evaluation.reads');
+const evaluationPersistence = jest.requireMock<Record<'recordEvaluation', jest.Mock>>(
+  './evaluation.persistence',
+);
+const selfReads =
+  jest.requireMock<Record<'getStudentEvaluationSummary' | 'readSelfAssessmentDetail', jest.Mock>>(
+    './self-assessment.reads',
+  );
+const selfPersistence = jest.requireMock<Record<'recordSelfAssessment', jest.Mock>>(
+  './self-assessment.persistence',
+);
+
+const context = { roomId: 'room-1', problemId: 'problem-1', sessionId: 'session-1' };
+const evaluationInput: EvaluationWrite = {
+  context,
+  authorId: 'teacher-1',
+  studentId: 'student-1',
+  items: [],
+  submit: false,
+};
+const peerInput: PeerEvaluationWrite = {
+  sessionId: 'session-1',
+  problemId: 'problem-1',
+  evaluatorId: 'teacher-1',
+  peerId: 'student-1',
+  items: [],
+  submit: false,
+};
+const selfInput: SelfAssessmentWrite = {
+  context,
+  studentId: 'student-1',
+  items: [],
+  submit: false,
+};
+
+const manager = { query: jest.fn() };
+const transaction = jest.fn((...args: unknown[]) => {
+  const callback = args.at(-1) as (value: typeof manager) => unknown;
+  return callback(manager);
+});
+const query: jest.MockedFunction<DataSource['query']> = jest.fn();
+const repository = new PgEvaluationRepository({
+  transaction,
+  query,
+  manager,
+} as unknown as DataSource);
+
+interface DelegationCase {
+  method: string;
+  helper: jest.Mock;
+  call: () => Promise<unknown>;
+  args: unknown[];
+  transactions: unknown[][];
+}
+
+const delegationCases: DelegationCase[] = [
+  {
+    method: 'getProblemCriteria',
+    helper: configPersistence.readProblemConfig,
+    call: () => repository.getProblemCriteria('problem-1'),
+    args: ['problem-1'],
+    transactions: [['REPEATABLE READ', expect.any(Function)]],
+  },
+  {
+    method: 'list',
+    helper: summaryReads.readEvaluationSummaries,
+    call: () => repository.list(context),
+    args: [context],
+    transactions: [['REPEATABLE READ', expect.any(Function)]],
+  },
+  {
+    method: 'get',
+    helper: evaluationReads.readEvaluationDetail,
+    call: () => repository.get(context, 'student-1'),
+    args: [context, 'student-1'],
+    transactions: [['REPEATABLE READ', expect.any(Function)]],
+  },
+  {
+    method: 'recordEvaluation',
+    helper: evaluationPersistence.recordEvaluation,
+    call: () => repository.recordEvaluation(evaluationInput),
+    args: [evaluationInput],
+    transactions: [[expect.any(Function)]],
+  },
+  {
+    method: 'isStudentParticipating',
+    helper: peerReads.isStudentParticipating,
+    call: () => repository.isStudentParticipating('session-1', 'student-1'),
+    args: ['session-1', 'student-1'],
+    transactions: [],
+  },
+  {
+    method: 'getSessionFormula',
+    helper: configPersistence.readFormula,
+    call: () => repository.getSessionFormula('session-1'),
+    args: ['session-1'],
+    transactions: [],
+  },
+  {
+    method: 'listSessionPeers',
+    helper: peerReads.listSessionPeers,
+    call: () => repository.listSessionPeers('session-1', 'teacher-1'),
+    args: ['session-1', 'teacher-1'],
+    transactions: [],
+  },
+  {
+    method: 'getPeerEvaluation',
+    helper: peerReads.getPeerEvaluation,
+    call: () => repository.getPeerEvaluation(context, 'teacher-1', 'student-1'),
+    args: [context, 'teacher-1', 'student-1'],
+    transactions: [['REPEATABLE READ', expect.any(Function)]],
+  },
+  {
+    method: 'recordPeerEvaluation',
+    helper: peerPersistence.recordPeerEvaluation,
+    call: () => repository.recordPeerEvaluation(peerInput),
+    args: [peerInput],
+    transactions: [],
+  },
+  {
+    method: 'getSelfAssessment',
+    helper: selfReads.readSelfAssessmentDetail,
+    call: () => repository.getSelfAssessment(context, 'student-1'),
+    args: [context, 'student-1'],
+    transactions: [['REPEATABLE READ', expect.any(Function)]],
+  },
+  {
+    method: 'getStudentEvaluationSummary',
+    helper: selfReads.getStudentEvaluationSummary,
+    call: () => repository.getStudentEvaluationSummary(context, 'student-1'),
+    args: ['session-1', 'student-1'],
+    transactions: [],
+  },
+  {
+    method: 'recordSelfAssessment',
+    helper: selfPersistence.recordSelfAssessment,
+    call: () => repository.recordSelfAssessment(selfInput),
+    args: [selfInput],
+    transactions: [],
+  },
+];
+
 describe('PgEvaluationRepository', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it('delegates reads and writes to query helpers with the correct manager', async () => {
-    const manager = { query: jest.fn() };
-    const transaction = jest.fn((...args: unknown[]) => {
-      const callback = args.at(-1) as (value: typeof manager) => unknown;
-      return callback(manager);
+  describe('delegation to query helpers', () => {
+    it.each(delegationCases)('$method returns the helper result', async ({ helper, call }) => {
+      const sentinel = { from: 'helper' };
+      helper.mockResolvedValue(sentinel);
+
+      await expect(call()).resolves.toBe(sentinel);
     });
-    const query = jest
-      .fn()
-      .mockResolvedValueOnce([{ exists: true }])
-      .mockResolvedValueOnce([]);
-    const dataSource = { transaction, query, manager };
-    const repository = new PgEvaluationRepository(dataSource as never);
-    const context = { roomId: 'room-1', problemId: 'problem-1', sessionId: 'session-1' };
-    const input = { context, authorId: 'teacher-1', studentId: 'student-1' };
 
-    jest.mocked(readProblemConfig).mockResolvedValue({} as never);
-    jest.mocked(readEvaluationSummaries).mockResolvedValue([]);
-    jest.mocked(readEvaluationDetail).mockResolvedValue({} as never);
-    jest.mocked(recordEvaluation).mockResolvedValue({} as never);
-    jest.mocked(isStudentParticipating).mockResolvedValue(true);
-    jest.mocked(readFormula).mockResolvedValue({ criteriaWeight: 70, roleWeight: 30 });
-    jest.mocked(listSessionPeers).mockResolvedValue([]);
-    jest.mocked(getPeerEvaluation).mockResolvedValue({} as never);
-    jest.mocked(recordPeerEvaluation).mockResolvedValue({} as never);
-    jest.mocked(readSelfAssessmentDetail).mockResolvedValue({} as never);
-    jest.mocked(getStudentEvaluationSummary).mockResolvedValue({} as never);
-    jest.mocked(recordSelfAssessment).mockResolvedValue({} as never);
+    it.each(delegationCases)(
+      '$method passes the manager with its arguments to the helper',
+      async ({ helper, call, args }) => {
+        helper.mockResolvedValue(null);
 
-    await repository.getProblemCriteria('problem-1');
-    await expect(repository.isEnrolled('room-1', 'student-1')).resolves.toBe(true);
-    await expect(repository.hasActivePoker('session-1')).resolves.toBe(false);
-    await repository.list(context);
-    await repository.get(context, 'student-1');
-    await repository.recordEvaluation(input as never);
-    await repository.isStudentParticipating('session-1', 'student-1');
-    await repository.getSessionFormula('session-1');
-    await repository.listSessionPeers('session-1', 'teacher-1');
-    await repository.getPeerEvaluation(context, 'teacher-1', 'student-1');
-    await repository.recordPeerEvaluation(input as never);
-    await repository.getSelfAssessment(context, 'student-1');
-    await repository.getStudentEvaluationSummary(context, 'student-1');
-    await repository.recordSelfAssessment(input as never);
+        await call();
 
-    expect(readProblemConfig).toHaveBeenCalledWith(manager, 'problem-1');
-    expect(readEvaluationSummaries).toHaveBeenCalledWith(manager, context);
-    expect(readEvaluationDetail).toHaveBeenCalledWith(manager, context, 'student-1');
-    expect(recordEvaluation).toHaveBeenCalledWith(manager, input);
-    expect(isStudentParticipating).toHaveBeenCalledWith(manager, 'session-1', 'student-1');
-    expect(readFormula).toHaveBeenCalledWith(manager, 'session-1');
-    expect(listSessionPeers).toHaveBeenCalledWith(manager, 'session-1', 'teacher-1');
-    expect(getPeerEvaluation).toHaveBeenCalledWith(manager, context, 'teacher-1', 'student-1');
-    expect(recordPeerEvaluation).toHaveBeenCalledWith(manager, input);
-    expect(readSelfAssessmentDetail).toHaveBeenCalledWith(manager, context, 'student-1');
-    expect(getStudentEvaluationSummary).toHaveBeenCalledWith(manager, 'session-1', 'student-1');
-    expect(recordSelfAssessment).toHaveBeenCalledWith(manager, input);
-    expect(transaction).toHaveBeenCalledTimes(6);
+        expect(helper.mock.calls).toEqual([[manager, ...args]]);
+      },
+    );
+
+    it.each(delegationCases)(
+      '$method opens the expected transactions',
+      async ({ helper, call, transactions }) => {
+        helper.mockResolvedValue(null);
+
+        await call();
+
+        expect(transaction.mock.calls).toEqual(transactions);
+      },
+    );
   });
 
-  it('returns false when enrollment query has no row', async () => {
-    const dataSource = {
-      query: jest.fn().mockResolvedValue([]),
-      transaction: jest.fn(),
-      manager: { query: jest.fn() },
-    };
-    const repository = new PgEvaluationRepository(dataSource as never);
+  describe('isEnrolled', () => {
+    it.each([
+      { rows: [{ exists: true }], expected: true },
+      { rows: [], expected: false },
+    ])('resolves $expected when enrollment rows are $rows', async ({ rows, expected }) => {
+      query.mockResolvedValueOnce(rows);
 
-    await expect(repository.isEnrolled('room-1', 'student-1')).resolves.toBe(false);
-    await expect(repository.hasActivePoker('session-1')).resolves.toBe(false);
+      await expect(repository.isEnrolled('room-1', 'student-1')).resolves.toBe(expected);
+    });
+
+    it('queries enrollment by room id plus student id', async () => {
+      query.mockResolvedValueOnce([]);
+
+      await repository.isEnrolled('room-1', 'student-1');
+
+      expect(query.mock.calls.map(([, params]) => params)).toEqual([['room-1', 'student-1']]);
+    });
   });
 
-  it('returns whether the session has a recorded roll call', async () => {
-    const query = jest.fn().mockResolvedValue([{ recorded: true }]);
-    const repository = new PgEvaluationRepository({ query } as never);
+  describe('hasActivePoker', () => {
+    it.each([
+      { rows: [{ exists: true }], expected: true },
+      { rows: [{ exists: false }], expected: false },
+      { rows: [], expected: false },
+    ])('resolves $expected when poker rows are $rows', async ({ rows, expected }) => {
+      query.mockResolvedValueOnce(rows);
 
-    await expect(repository.isRollCallRecorded('session-1')).resolves.toBe(true);
-    expect(query).toHaveBeenCalledTimes(1);
+      await expect(repository.hasActivePoker('session-1')).resolves.toBe(expected);
+    });
+
+    it('queries open poker by session id', async () => {
+      query.mockResolvedValueOnce([]);
+
+      await repository.hasActivePoker('session-1');
+
+      expect(query.mock.calls.map(([, params]) => params)).toEqual([['session-1']]);
+    });
   });
 
-  it('returns false when the roll-call query has no row', async () => {
-    const repository = new PgEvaluationRepository({
-      query: jest.fn().mockResolvedValue([]),
-    } as never);
+  describe('isRollCallRecorded', () => {
+    it.each([
+      { rows: [{ recorded: true }], expected: true },
+      { rows: [], expected: false },
+    ])('resolves $expected when roll-call rows are $rows', async ({ rows, expected }) => {
+      query.mockResolvedValueOnce(rows);
 
-    await expect(repository.isRollCallRecorded('session-1')).resolves.toBe(false);
+      await expect(repository.isRollCallRecorded('session-1')).resolves.toBe(expected);
+    });
+
+    it('runs a single roll-call query by session id', async () => {
+      query.mockResolvedValueOnce([{ recorded: true }]);
+
+      await repository.isRollCallRecorded('session-1');
+
+      expect(query.mock.calls.map(([, params]) => params)).toEqual([['session-1']]);
+    });
   });
 });

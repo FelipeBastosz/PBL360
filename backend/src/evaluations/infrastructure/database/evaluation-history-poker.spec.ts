@@ -1,3 +1,4 @@
+import { routedManager } from '@/shared/testing/sql-router';
 import type { DataSource, EntityManager } from 'typeorm';
 import {
   EvaluationAdjustmentSituation,
@@ -34,26 +35,24 @@ const students = [
 ];
 
 function mockManager(pokerRounds: PokerRoundHistoryRow[], extra: Record<string, unknown[]> = {}) {
-  return jest.fn((sql: string) => {
-    if (sql.includes('FROM poker_rounds pr')) return Promise.resolve(pokerRounds);
-    for (const [marker, rows] of Object.entries(extra)) {
-      if (sql.includes(marker)) return Promise.resolve(rows);
-    }
-    if (sql.includes('SELECT u.id AS "alunoId"')) {
-      return Promise.resolve(sql.includes('a.student_id = $2') ? [students[0]] : students);
-    }
-    if (sql.includes('FROM formulas f')) {
-      return Promise.resolve([
+  return routedManager([
+    ['FROM poker_rounds pr', pokerRounds],
+    ...Object.entries(extra),
+    [
+      (sql) => sql.includes('SELECT u.id AS "alunoId"') && sql.includes('a.student_id = $2'),
+      [students[0]],
+    ],
+    ['SELECT u.id AS "alunoId"', students],
+    [
+      'FROM formulas f',
+      [
         { type: 'CRITERIOS', weight: 70 },
         { type: 'PAPEL', weight: 30 },
-      ]);
-    }
-    if (sql.includes('JOIN performance_tables pt')) return Promise.resolve([{ id: 'table-1' }]);
-    if (sql.includes('FROM performance_criteria')) {
-      return Promise.resolve([{ id: 'crit-1', name: 'Critério', weight: 1, orderIndex: 1 }]);
-    }
-    return Promise.resolve([]);
-  });
+      ],
+    ],
+    ['JOIN performance_tables pt', [{ id: 'table-1' }]],
+    ['FROM performance_criteria', [{ id: 'crit-1', name: 'Critério', weight: 1, orderIndex: 1 }]],
+  ]).query;
 }
 
 function buildRepository(query: jest.Mock) {

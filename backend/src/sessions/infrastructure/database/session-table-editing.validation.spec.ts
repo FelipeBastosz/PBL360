@@ -2,11 +2,12 @@ import type { EntityManager } from 'typeorm';
 import { ConflictError } from '@/shared/errors/application.error';
 import { assertTutorItemsRemainValid } from './session-table-editing.validation';
 
+import { stub } from '@/shared/testing/stub';
 describe('assertTutorItemsRemainValid', () => {
-  const plan = {
+  const plan = stub({
     table: { criteria: [{ id: 'c1' }, { id: undefined }, { id: 'c2' }] },
     sessions: [{ sessionId: 's1' }, { sessionId: 's2' }],
-  } as never;
+  });
 
   it('passes when submitted evaluations remain compatible', async () => {
     const query = jest.fn().mockResolvedValue([{ incompatible: false }]);

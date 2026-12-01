@@ -2,15 +2,18 @@ import { AttendanceStatus } from '../../domain/enums/attendance-status.enum';
 import { RollCallOrigin } from '../../domain/roll-call/roll-call';
 import { toAttendanceEntries, toRollCallResponse } from './roll-call.mapper';
 
+import { stub } from '@/shared/testing/stub';
 describe('roll call mapper', () => {
   it('maps attendance payloads and optional values to the domain model', () => {
     expect(
-      toAttendanceEntries({
-        registros: [
-          { alunoId: 's1', status: 'PRESENTE', lugar: 2 },
-          { alunoId: 's2', status: 'JUSTIFICADO', justificativa: 'Atestado' },
-        ],
-      } as never),
+      toAttendanceEntries(
+        stub({
+          registros: [
+            { alunoId: 's1', status: 'PRESENTE', lugar: 2 },
+            { alunoId: 's2', status: 'JUSTIFICADO', justificativa: 'Atestado' },
+          ],
+        }),
+      ),
     ).toEqual([
       { studentId: 's1', status: AttendanceStatus.PRESENT, seatNumber: 2, justification: null },
       {

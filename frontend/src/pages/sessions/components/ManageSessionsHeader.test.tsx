@@ -23,7 +23,7 @@ const mockProblem: Problem = {
 };
 
 describe('ManageSessionsHeader', () => {
-  it('renders problem title, user initials and back link', () => {
+  it('renders the header of the problem being managed', () => {
     render(
       <MemoryRouter>
         <ManageSessionsHeader

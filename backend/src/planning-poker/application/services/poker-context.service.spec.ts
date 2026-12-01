@@ -65,12 +65,14 @@ describe('PokerContextService', () => {
     await expect(service.forTutor('session-1', 'tutor-1')).rejects.toBeInstanceOf(NotFoundError);
   });
 
-  it('loads a tutor round context and rejects a missing round', async () => {
+  it('loads a tutor round context from the open poker', async () => {
     await expect(
       service.roundForTutor({ sessionId: 'session-1', tutorId: 'tutor-1', roundId: 'round-1' }),
     ).resolves.toEqual({ poker, round });
     expect(rounds.findById).toHaveBeenCalledWith(poker.id, 'round-1');
+  });
 
+  it('rejects a tutor round context for a missing round', async () => {
     rounds.findById.mockResolvedValue(null);
     await expect(
       service.roundForTutor({ sessionId: 'session-1', tutorId: 'tutor-1', roundId: 'missing' }),

@@ -1,6 +1,6 @@
 import { Workbook } from 'exceljs';
 import { EvaluationStatus } from '@/evaluations/domain/enums/evaluation-status.enum';
-import { ReportFileFormat } from '@/report-files/domain/report-document';
+import { ReportFileFormat, type ReportFile } from '@/report-files/domain/report-document';
 import { ReportFileService } from '@/report-files/application/services/report-file.service';
 import { PdfmakeReportRenderer } from '@/report-files/infrastructure/pdf/pdfmake-report-renderer';
 import { ExceljsReportRenderer } from '@/report-files/infrastructure/xlsx/exceljs-report-renderer';
@@ -62,9 +62,11 @@ const officialGrades: ProblemGradesWithSessionGrades = {
 };
 
 describe('ExportSessionReportUseCase - File Acceptance & Content Comparison', () => {
-  let useCase: ExportSessionReportUseCase;
   let sessionAccess: jest.Mocked<SessionAccessService>;
   let reportRepository: jest.Mocked<SessionReportRepository>;
+  let pdfReport: ReportFile;
+  let xlsxReport: ReportFile;
+  let workbook: Workbook;
 
   const fullSessionData: SessionReportData = {
     room: {
@@ -143,13 +145,13 @@ describe('ExportSessionReportUseCase - File Acceptance & Content Comparison', ()
         studentId: 'stud-5',
         name: 'Eduardo Ramos',
         matricula: null,
-        attendanceStatus: null, // missing attendance
+        attendanceStatus: null,
         role: null,
         roleScore: null,
         tags: [],
-        evaluationStatus: null, // missing evaluation
+        evaluationStatus: null,
         appliedBonus: null,
-        feedback: null, // missing feedback
+        feedback: null,
       },
     ],
     generalFeedback: {
@@ -158,173 +160,218 @@ describe('ExportSessionReportUseCase - File Acceptance & Content Comparison', ()
     },
   };
 
-  beforeEach(() => {
+  beforeAll(async () => {
     sessionAccess = {
       assertTutorCanAccessSessionById: jest.fn().mockResolvedValue({
         session: { id: 'sess-301', problemId: 'prob-201' },
         roomId: 'room-101',
       }),
     } as unknown as jest.Mocked<SessionAccessService>;
-
     reportRepository = {
       getSessionReportData: jest.fn().mockResolvedValue(fullSessionData),
     };
-
-    const pdfRenderer = new PdfmakeReportRenderer();
-    const xlsxRenderer = new ExceljsReportRenderer();
-    const reportGenerator = new ReportFileService(pdfRenderer, xlsxRenderer);
-
+    const reportGenerator = new ReportFileService(
+      new PdfmakeReportRenderer(),
+      new ExceljsReportRenderer(),
+    );
     const getProblemGrades = {
       executeWithSessionGrades: jest.fn().mockResolvedValue(officialGrades),
     };
-
-    useCase = new ExportSessionReportUseCase(
+    const useCase = new ExportSessionReportUseCase(
       sessionAccess,
       reportRepository,
       reportGenerator,
       getProblemGrades as unknown as GetProblemGradesUseCase,
     );
-  });
-
-  it('generates valid PDF and Excel files and verifies their contents match', async () => {
-    // 1. Generate PDF
-    const pdfReport = await useCase.execute({
+    pdfReport = await useCase.execute({
       sessionId: 'sess-301',
       format: ReportFileFormat.PDF,
       tutorId: 'tutor-1',
     });
-
-    expect(pdfReport.contentType).toBe('application/pdf');
-    expect(pdfReport.fileName).toBe('relatorio-sessao-p2-s3.pdf');
-    expect(pdfReport.content.subarray(0, 5).toString('utf8')).toBe('%PDF-');
-    expect(pdfReport.content.length).toBeGreaterThan(1000);
-
-    // 2. Generate Excel
-    const xlsxReport = await useCase.execute({
+    xlsxReport = await useCase.execute({
       sessionId: 'sess-301',
       format: ReportFileFormat.XLSX,
       tutorId: 'tutor-1',
     });
-
-    expect(xlsxReport.contentType).toBe(
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    );
-    expect(xlsxReport.fileName).toBe('relatorio-sessao-p2-s3.xlsx');
-    expect(xlsxReport.content.subarray(0, 2).toString('utf8')).toBe('PK');
-    expect(xlsxReport.content.length).toBeGreaterThan(1000);
-
-    // 3. Open Excel file and inspect worksheets & cells
-    const workbook = new Workbook();
+    workbook = new Workbook();
     await workbook.xlsx.load(
       xlsxReport.content as unknown as Parameters<typeof workbook.xlsx.load>[0],
     );
-
-    expect(workbook.worksheets.map((ws) => ws.name)).toEqual([
-      'Dados da sessão',
-      'Feedbacks da sessão',
-    ]);
-
-    // Inspect Sheet 1: Dados da sessão
-    const sheet1 = workbook.getWorksheet('Dados da sessão')!;
-    expect(sheet1).toBeDefined();
-
-    // Verify preamble identification
-    expect(sheet1.getCell('A1').value).toContain(
-      'Relatório da sessão — Discussão clínica e fechamento',
-    );
-    expect(sheet1.getCell('A2').value).toBe('Dados da sessão');
-    expect(sheet1.getCell('A3').value).toBe('Turma');
-    expect(sheet1.getCell('B3').value).toBe('Turma A — Medicina 2026.2');
-
-    // Row 8 contains table headers
-    const headerRow = sheet1.getRow(8);
-    const headers = [1, 2, 3, 4, 5, 6, 7].map((col) => headerRow.getCell(col).value);
-    expect(headers).toEqual([
-      'Aluno',
-      'Matrícula',
-      'Chamada',
-      'Papel',
-      'Marcações',
-      'Situação da nota',
-      'Nota',
-    ]);
-    expect(headerRow.cellCount).toBe(7);
-
-    // Verify Row 9 (Ana Souza - Complete with submitted grade)
-    const anaRow = sheet1.getRow(9);
-    expect(anaRow.getCell(1).value).toBe('Ana Souza');
-    expect(anaRow.getCell(2).value).toBe('2026001');
-    expect(anaRow.getCell(3).value).toBe('Presente');
-    expect(anaRow.getCell(4).value).toBe('Coordenador');
-    expect(anaRow.getCell(5).value).toBe('Participativo, Liderança');
-    expect(anaRow.getCell(6).value).toBe('Nota enviada');
-    expect(typeof anaRow.getCell(7).value).toBe('number');
-    expect(anaRow.getCell(7).value).toBe(9);
-
-    // Verify Row 10 (Bruno Lima - Draft evaluation)
-    const brunoRow = sheet1.getRow(10);
-    expect(brunoRow.getCell(1).value).toBe('Bruno Lima');
-    expect(brunoRow.getCell(3).value).toBe('Atrasado');
-    expect(brunoRow.getCell(4).value).toBe('Secretário do quadro');
-    expect(brunoRow.getCell(5).value).toBe('Atraso justificado');
-    expect(brunoRow.getCell(6).value).toBe('Rascunho');
-    expect(brunoRow.getCell(7).value).toBeNull(); // Draft has null score
-
-    // Verify Row 11 (Carlos Dias - Excused)
-    const carlosRow = sheet1.getRow(11);
-    expect(carlosRow.getCell(1).value).toBe('Carlos Dias');
-    expect(carlosRow.getCell(3).value).toBe('Justificado');
-    expect(carlosRow.getCell(4).value).toBe('Secretário da mesa');
-    expect(carlosRow.getCell(6).value).toBe('Falta justificada');
-    expect(carlosRow.getCell(7).value).toBeNull();
-
-    // Verify Row 12 (Daniela Castro - Absent students get zero even with a submitted evaluation)
-    const danielaRow = sheet1.getRow(12);
-    expect(danielaRow.getCell(1).value).toBe('Daniela Castro');
-    expect(danielaRow.getCell(3).value).toBe('Ausente');
-    expect(danielaRow.getCell(6).value).toBe('Ausente');
-    expect(danielaRow.getCell(7).value).toBe(0);
-
-    // Verify Row 13 (Eduardo Ramos - All missing data)
-    const eduardoRow = sheet1.getRow(13);
-    expect(eduardoRow.getCell(1).value).toBe('Eduardo Ramos');
-    expect(eduardoRow.getCell(2).value).toBeNull();
-    expect(eduardoRow.getCell(3).value).toBe('Não registrada');
-    expect(eduardoRow.getCell(4).value).toBeNull();
-    expect(eduardoRow.getCell(5).value).toBeNull();
-    expect(eduardoRow.getCell(6).value).toBe('Não registrada');
-    expect(eduardoRow.getCell(7).value).toBeNull();
-
-    // Inspect Sheet 2: Feedbacks da sessão
-    const sheet2 = workbook.getWorksheet('Feedbacks da sessão')!;
-    expect(sheet2).toBeDefined();
-
-    const sheet2Header = sheet2.getRow(8);
-    expect(sheet2Header.getCell(1).value).toBe('Item');
-    expect(sheet2Header.getCell(2).value).toBe('Texto');
-
-    // General feedback
-    const genFbRow = sheet2.getRow(9);
-    expect(genFbRow.getCell(1).value).toBe('Geral (Autor: Prof. Carlos)');
-    expect(genFbRow.getCell(2).value).toBe(
-      'O grupo demonstrou excelente maturidade na formulação dos diagnósticos diferenciais.',
-    );
-
-    // Ana Souza feedback
-    const anaFbRow = sheet2.getRow(10);
-    expect(anaFbRow.getCell(1).value).toBe('Ana Souza (Autor: Prof. Carlos)');
-    expect(anaFbRow.getCell(2).value).toBe(
-      'Excelente condução do grupo e clareza na formulação das hipóteses.',
-    );
-
-    // Bruno Lima feedback
-    const brunoFbRow = sheet2.getRow(11);
-    expect(brunoFbRow.getCell(1).value).toBe('Bruno Lima (Autor: Prof. Carlos)');
-    expect(brunoFbRow.getCell(2).value).toBe('Boa síntese no quadro, atentar para pontualidade.');
-
-    // Carlos Dias (no feedback)
-    const carlosFbRow = sheet2.getRow(12);
-    expect(carlosFbRow.getCell(1).value).toBe('Carlos Dias');
-    expect(carlosFbRow.getCell(2).value).toBe('Não informado.');
   }, 30000);
+
+  const sheetRow = (sheetName: string, rowNumber: number, columns: number) => {
+    const row = workbook.getWorksheet(sheetName)!.getRow(rowNumber);
+    return Array.from({ length: columns }, (_, index) => row.getCell(index + 1).value);
+  };
+
+  describe('access and data loading', () => {
+    it('authorizes the tutor for the requested session on every export', () => {
+      expect(sessionAccess.assertTutorCanAccessSessionById.mock.calls).toEqual([
+        ['sess-301', 'tutor-1'],
+        ['sess-301', 'tutor-1'],
+      ]);
+    });
+
+    it('loads the session data from the room of the authorized session', () => {
+      expect(reportRepository.getSessionReportData.mock.calls).toEqual([
+        ['sess-301', 'room-101'],
+        ['sess-301', 'room-101'],
+      ]);
+    });
+  });
+
+  describe('PDF file', () => {
+    it('is served as a PDF file named by problem order plus session order', () => {
+      expect({ contentType: pdfReport.contentType, fileName: pdfReport.fileName }).toEqual({
+        contentType: 'application/pdf',
+        fileName: 'relatorio-sessao-p2-s3.pdf',
+      });
+    });
+
+    it('starts with the PDF file signature', () => {
+      expect(pdfReport.content.subarray(0, 5).toString('utf8')).toBe('%PDF-');
+    });
+
+    it('has the size of a rendered PDF document', () => {
+      expect(pdfReport.content.length).toBeGreaterThan(1000);
+    });
+  });
+
+  describe('Excel file', () => {
+    it('is served as a spreadsheet named by problem order plus session order', () => {
+      expect({ contentType: xlsxReport.contentType, fileName: xlsxReport.fileName }).toEqual({
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        fileName: 'relatorio-sessao-p2-s3.xlsx',
+      });
+    });
+
+    it('starts with the zip file signature', () => {
+      expect(xlsxReport.content.subarray(0, 2).toString('utf8')).toBe('PK');
+    });
+
+    it('has the size of a rendered workbook', () => {
+      expect(xlsxReport.content.length).toBeGreaterThan(1000);
+    });
+
+    it('contains one worksheet per report section', () => {
+      expect(workbook.worksheets.map((ws) => ws.name)).toEqual([
+        'Dados da sessão',
+        'Feedbacks da sessão',
+      ]);
+    });
+  });
+
+  describe('session data worksheet', () => {
+    it('is found by its section title', () => {
+      expect(workbook.getWorksheet('Dados da sessão')).toBeDefined();
+    });
+
+    it('opens with the report title naming the session', () => {
+      expect(workbook.getWorksheet('Dados da sessão')!.getCell('A1').value).toContain(
+        'Relatório da sessão — Discussão clínica e fechamento',
+      );
+    });
+
+    it('writes the section heading followed by the room identification', () => {
+      const sheet = workbook.getWorksheet('Dados da sessão')!;
+      expect([
+        sheet.getCell('A2').value,
+        sheet.getCell('A3').value,
+        sheet.getCell('B3').value,
+      ]).toEqual(['Dados da sessão', 'Turma', 'Turma A — Medicina 2026.2']);
+    });
+
+    it('writes the seven table headers on row 8', () => {
+      expect(sheetRow('Dados da sessão', 8, 7)).toEqual([
+        'Aluno',
+        'Matrícula',
+        'Chamada',
+        'Papel',
+        'Marcações',
+        'Situação da nota',
+        'Nota',
+      ]);
+    });
+
+    it('fills no cell beyond the seven header columns', () => {
+      expect(workbook.getWorksheet('Dados da sessão')!.getRow(8).cellCount).toBe(7);
+    });
+
+    it.each([
+      [
+        'Ana Souza',
+        9,
+        [
+          'Ana Souza',
+          '2026001',
+          'Presente',
+          'Coordenador',
+          'Participativo, Liderança',
+          'Nota enviada',
+          9,
+        ],
+      ],
+      [
+        'Bruno Lima',
+        10,
+        [
+          'Bruno Lima',
+          '2026002',
+          'Atrasado',
+          'Secretário do quadro',
+          'Atraso justificado',
+          'Rascunho',
+          null,
+        ],
+      ],
+      [
+        'Carlos Dias',
+        11,
+        [
+          'Carlos Dias',
+          '2026003',
+          'Justificado',
+          'Secretário da mesa',
+          null,
+          'Falta justificada',
+          null,
+        ],
+      ],
+      ['Daniela Castro', 12, ['Daniela Castro', null, 'Ausente', null, 'Falta', 'Ausente', 0]],
+      [
+        'Eduardo Ramos',
+        13,
+        ['Eduardo Ramos', null, 'Não registrada', null, null, 'Não registrada', null],
+      ],
+    ])('writes the session data of %s on row %i', (_name, rowNumber, values) => {
+      expect(sheetRow('Dados da sessão', rowNumber, 7)).toEqual(values);
+    });
+  });
+
+  describe('feedback worksheet', () => {
+    it('is found by its feedback section title', () => {
+      expect(workbook.getWorksheet('Feedbacks da sessão')).toBeDefined();
+    });
+
+    it('writes the feedback table headers on row 8', () => {
+      expect(sheetRow('Feedbacks da sessão', 8, 2)).toEqual(['Item', 'Texto']);
+    });
+
+    it.each([
+      [
+        9,
+        'Geral (Autor: Prof. Carlos)',
+        'O grupo demonstrou excelente maturidade na formulação dos diagnósticos diferenciais.',
+      ],
+      [
+        10,
+        'Ana Souza (Autor: Prof. Carlos)',
+        'Excelente condução do grupo e clareza na formulação das hipóteses.',
+      ],
+      [11, 'Bruno Lima (Autor: Prof. Carlos)', 'Boa síntese no quadro, atentar para pontualidade.'],
+      [12, 'Carlos Dias', 'Não informado.'],
+    ])('writes on row %i the feedback labeled %s', (rowNumber, label, text) => {
+      expect(sheetRow('Feedbacks da sessão', rowNumber, 2)).toEqual([label, text]);
+    });
+  });
 });

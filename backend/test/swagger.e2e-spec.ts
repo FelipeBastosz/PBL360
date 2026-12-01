@@ -28,8 +28,8 @@ describe('Swagger (e2e)', () => {
     await app.close();
   });
 
-  it('serves the documentation page', () => {
-    return request(app.getHttpServer() as Server)
+  it('serves the documentation page', async () => {
+    await request(app.getHttpServer() as Server)
       .get('/api/docs')
       .expect(200);
   });

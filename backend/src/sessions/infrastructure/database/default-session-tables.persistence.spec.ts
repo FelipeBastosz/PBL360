@@ -51,11 +51,11 @@ describe('reapplyDefaultSessionTables', () => {
     expect(query).toHaveBeenCalledTimes(6);
     expect(query).toHaveBeenNthCalledWith(3, expect.stringContaining('UPDATE sessions'), [
       's1',
-      expect.any(String),
+      expect.stringMatching(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/),
     ]);
     expect(query).toHaveBeenNthCalledWith(5, expect.stringContaining('UPDATE sessions'), [
       's2',
-      expect.any(String),
+      expect.stringMatching(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/),
     ]);
   });
 

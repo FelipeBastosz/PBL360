@@ -1,5 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RoomHeading } from '@/services/memberRoom.service';
 import { roomService } from '@/services/room.service';
 import type { Room } from '@/types/room';
 import { useRoomProblemsModals } from './useRoomProblemsModals';
@@ -32,7 +34,7 @@ describe('useRoomProblemsModals', () => {
     vi.clearAllMocks();
   });
 
-  it('opens transfer modal and filters out current owner from eligible tutors', async () => {
+  it('opens the transfer modal listing only tutors other than the owner', async () => {
     vi.mocked(roomService.listTutors).mockResolvedValue([
       { id: 'owner-1', nome: 'Prof. Titular', email: 'owner@test.com', responsavel: true },
       { id: 'tutor-2', nome: 'Profa. Santos', email: 'santos@test.com', responsavel: false },
@@ -96,25 +98,22 @@ describe('useRoomProblemsModals', () => {
   });
 
   it('updates room state when handleTransferred is called', () => {
-    let currentRoom: Room | null = mockRoom;
-    const setRoom = vi.fn((updater) => {
-      currentRoom = typeof updater === 'function' ? updater(currentRoom) : updater;
-    });
     const setProblems = vi.fn();
 
-    const { result } = renderHook(() =>
-      useRoomProblemsModals('room-1', 'owner-1', setRoom, setProblems),
-    );
-
-    act(() => {
-      result.current.handleTransferred('tutor-2');
+    const { result } = renderHook(() => {
+      const [room, setRoom] = useState<Room | RoomHeading | null>(mockRoom);
+      const modals = useRoomProblemsModals('room-1', 'owner-1', setRoom, setProblems);
+      return { room, modals };
     });
 
-    expect(setRoom).toHaveBeenCalled();
-    expect(currentRoom).toEqual({ ...mockRoom, professorResponsavelId: 'tutor-2' });
+    act(() => {
+      result.current.modals.handleTransferred('tutor-2');
+    });
+
+    expect(result.current.room).toEqual({ ...mockRoom, professorResponsavelId: 'tutor-2' });
   });
 
-  it('notifies error and keeps modal closed when loading eligible tutors fails on open', async () => {
+  it('keeps the transfer modal closed with an error notice when loading tutors fails on open', async () => {
     vi.mocked(roomService.listTutors).mockRejectedValue(new Error('Network error'));
 
     const setRoom = vi.fn();
@@ -134,7 +133,7 @@ describe('useRoomProblemsModals', () => {
     });
   });
 
-  it('notifies error and keeps modal closed when reloading tutors fails on resume', async () => {
+  it('keeps the transfer modal closed with an error notice when reloading tutors fails on resume', async () => {
     vi.mocked(roomService.listTutors).mockRejectedValue(new Error('Network error'));
 
     const setRoom = vi.fn();

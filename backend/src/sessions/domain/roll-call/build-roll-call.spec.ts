@@ -35,10 +35,13 @@ describe('buildRollCall', () => {
       seats: 2,
       totals: { present: 0, late: 0, excused: 0, absent: 0, unrecorded: 2 },
     });
-    expect(rollCall.students.every((s) => s.seatNumber === null && s.status === null)).toBe(true);
+    expect(rollCall.students.map((s) => [s.seatNumber, s.status])).toEqual([
+      [null, null],
+      [null, null],
+    ]);
   });
 
-  it('seats again whoever sat at the table in the previous session, suggested as present', () => {
+  it('suggests as present whoever sat at the table in the previous session', () => {
     const rollCall = buildRollCall({
       sessionId: 'session-1',
       enrolled: [ana, bruno],
@@ -65,7 +68,7 @@ describe('buildRollCall', () => {
     ]);
   });
 
-  it('leaves outside the table, with no status, whoever was not seated before', () => {
+  it('leaves off the table without status whoever was not seated before', () => {
     const rollCall = buildRollCall({
       sessionId: 'session-1',
       enrolled: [ana, bruno],
@@ -201,7 +204,7 @@ describe('buildRollCall', () => {
 });
 
 describe('initialsOf', () => {
-  it('uses the first and last names', () => {
+  it('builds initials from the outermost names', () => {
     expect(initialsOf('maria da silva santos')).toBe('MS');
   });
 

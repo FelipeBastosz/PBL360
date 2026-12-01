@@ -1,6 +1,7 @@
 import { FormulaScope } from '../../domain/entities/formula.entity';
 import { TeacherFormulasController } from './teacher-formulas.controller';
 
+import { stub } from '@/shared/testing/stub';
 describe('TeacherFormulasController', () => {
   it('returns the current teacher formula', async () => {
     const formula = {
@@ -14,7 +15,7 @@ describe('TeacherFormulasController', () => {
       ],
     };
     const get = { execute: jest.fn().mockResolvedValue(formula) };
-    const controller = new TeacherFormulasController(get as never, {} as never);
+    const controller = new TeacherFormulasController(stub(get), stub({}));
 
     await expect(controller.get('t1')).resolves.toEqual({
       id: 'f1',
@@ -37,7 +38,7 @@ describe('TeacherFormulasController', () => {
       components: [{ type: 'CRITERIOS', weight: 65 }],
     };
     const update = { execute: jest.fn().mockResolvedValue(formula) };
-    const controller = new TeacherFormulasController({} as never, update as never);
+    const controller = new TeacherFormulasController(stub({}), stub(update));
 
     await expect(
       controller.update('t2', { componentes: [{ tipo: 'CRITERIOS', peso: 65 }] }),

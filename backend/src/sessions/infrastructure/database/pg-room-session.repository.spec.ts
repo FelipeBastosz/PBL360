@@ -1,5 +1,6 @@
 import { PgRoomSessionRepository } from './pg-room-session.repository';
 
+import { stub } from '@/shared/testing/stub';
 describe('PgRoomSessionRepository', () => {
   it('lists room sessions together with their problem context', async () => {
     const sessions = [
@@ -14,7 +15,7 @@ describe('PgRoomSessionRepository', () => {
       },
     ];
     const query = jest.fn().mockResolvedValue(sessions);
-    const repository = new PgRoomSessionRepository({ query } as never);
+    const repository = new PgRoomSessionRepository(stub({ query }));
 
     await expect(repository.findByRoom('r1')).resolves.toBe(sessions);
     expect(query).toHaveBeenCalledWith(expect.stringContaining('JOIN problems p'), ['r1']);

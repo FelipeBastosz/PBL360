@@ -42,7 +42,11 @@ describe('readTableEditContext', () => {
       sessions: [{ sessionId: 'session-1' }],
     });
     expect(manager.query).toHaveBeenCalledTimes(3);
-    expect(query).toHaveBeenNthCalledWith(3, expect.any(String), ['table-1', 'tutor-1', null]);
+    expect(query).toHaveBeenNthCalledWith(
+      3,
+      expect.stringMatching(/\b(SELECT|INSERT|UPDATE|DELETE|WITH)\b/i),
+      ['table-1', 'tutor-1', null],
+    );
   });
 
   it('limits a default table to the current session', async () => {
@@ -62,11 +66,11 @@ describe('readTableEditContext', () => {
     const manager = { query } as unknown as EntityManager;
 
     await readTableEditContext(manager, 'session-1', 'tutor-1');
-    expect(query).toHaveBeenNthCalledWith(3, expect.any(String), [
-      'table-1',
-      'tutor-1',
-      'session-1',
-    ]);
+    expect(query).toHaveBeenNthCalledWith(
+      3,
+      expect.stringMatching(/\b(SELECT|INSERT|UPDATE|DELETE|WITH)\b/i),
+      ['table-1', 'tutor-1', 'session-1'],
+    );
   });
 
   it.each([

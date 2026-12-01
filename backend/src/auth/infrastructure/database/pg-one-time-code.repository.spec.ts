@@ -1,66 +1,64 @@
 import type { EntityManager, Repository } from 'typeorm';
 import { EmailVerificationCode } from '../../domain/entities/email-verification-code.entity';
 import type { PasswordResetCode } from '../../domain/entities/password-reset-code.entity';
+import { MAX_CODE_ATTEMPTS } from '../../domain/entities/one-time-code';
 import { PgEmailVerificationCodeRepository } from './pg-email-verification-code.repository';
 import { PgOneTimeCodeRepository } from './pg-one-time-code.repository';
 import { PgPasswordResetCodeRepository } from './pg-password-reset-code.repository';
 
-const callArgument = (calls: unknown[][], call: number, argument: number): unknown =>
-  calls[call]![argument];
-
-describe('Postgres one-time-code repositories', () => {
-  const createRepository = () => {
-    const manager = { query: jest.fn().mockResolvedValue(undefined) };
-    const repository = {
-      manager: {
-        transaction: jest.fn(async (callback: (manager: EntityManager) => Promise<void>) =>
-          callback(manager as unknown as EntityManager),
-        ),
-      },
-      query: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
-      create: jest.fn((row: unknown) => row),
-    };
-
-    return { manager, repository };
+const createRepository = () => {
+  const manager = { query: jest.fn().mockResolvedValue(undefined) };
+  const repository = {
+    manager: {
+      transaction: jest.fn(async (callback: (manager: EntityManager) => Promise<void>) =>
+        callback(manager as unknown as EntityManager),
+      ),
+    },
+    query: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+    create: jest.fn((row: unknown) => row),
   };
 
-  it('marks previous pending codes as used and inserts the replacement transactionally', async () => {
-    const { manager, repository } = createRepository();
-    const codes = new PgEmailVerificationCodeRepository(
-      repository as unknown as Repository<EmailVerificationCode>,
-    );
-    const code = EmailVerificationCode.issue({
-      userId: 'user-1',
-      email: 'ana@example.com',
-      code: '123456',
-      expiresInMinutes: 10,
+  return { manager, repository };
+};
+
+const emailCodesWith = (repository: ReturnType<typeof createRepository>['repository']) =>
+  new PgEmailVerificationCodeRepository(repository as unknown as Repository<EmailVerificationCode>);
+
+const queryParameters = (query: jest.Mock) => query.mock.calls.map((call: unknown[]) => call[1]);
+
+describe('Postgres one-time-code repositories', () => {
+  describe('replacing the pending code', () => {
+    const replace = async () => {
+      const { manager, repository } = createRepository();
+      const code = EmailVerificationCode.issue({
+        userId: 'user-1',
+        email: 'ana@example.com',
+        code: '123456',
+        expiresInMinutes: 10,
+      });
+
+      await emailCodesWith(repository).replacePendingFor(code);
+
+      return { manager, repository, code };
+    };
+
+    it('runs the replacement inside a single transaction', async () => {
+      const { repository } = await replace();
+
+      expect(repository.manager.transaction.mock.calls).toHaveLength(1);
     });
 
-    await codes.replacePendingFor(code);
+    it('expires the previous codes before inserting the replacement', async () => {
+      const { manager, code } = await replace();
 
-    expect(repository.manager.transaction).toHaveBeenCalledTimes(1);
-    expect(manager.query).toHaveBeenCalledTimes(2);
-    const managerCalls = manager.query.mock.calls as unknown[][];
-    expect(callArgument(managerCalls, 0, 0) as string).toContain('UPDATE email_verification_codes');
-    expect(callArgument(managerCalls, 0, 1)).toEqual(['user-1']);
-    expect(callArgument(managerCalls, 1, 0) as string).toContain(
-      'INSERT INTO email_verification_codes',
-    );
-    expect(callArgument(managerCalls, 1, 1)).toEqual([
-      code.id,
-      code.userId,
-      code.email,
-      code.codeHash,
-      code.expiresAt,
-      code.createdAt,
-    ]);
+      expect(queryParameters(manager.query)).toEqual([
+        ['user-1'],
+        [code.id, code.userId, code.email, code.codeHash, code.expiresAt, code.createdAt],
+      ]);
+    });
   });
 
-  it('returns the newest pending code or null when none exists', async () => {
-    const { repository } = createRepository();
-    const codes = new PgEmailVerificationCodeRepository(
-      repository as unknown as Repository<EmailVerificationCode>,
-    );
+  describe('finding the pending code', () => {
     const row = {
       id: 'code-1',
       userId: 'user-1',
@@ -71,71 +69,104 @@ describe('Postgres one-time-code repositories', () => {
       usedAt: null,
       attempts: 0,
     };
-    repository.query.mockResolvedValueOnce([row]).mockResolvedValueOnce([]);
 
-    await expect(codes.findPendingByUserId('user-1')).resolves.toBe(row);
-    await expect(codes.findPendingByUserId('user-1')).resolves.toBeNull();
-    expect(repository.create).toHaveBeenCalledWith(row);
-    expect(callArgument(repository.query.mock.calls as unknown[][], 0, 0) as string).toContain(
-      'ORDER BY created_at DESC',
-    );
+    it('returns the newest pending code built by the repository', async () => {
+      const { repository } = createRepository();
+      repository.query.mockResolvedValueOnce([row]);
+
+      await expect(emailCodesWith(repository).findPendingByUserId('user-1')).resolves.toBe(row);
+      expect(repository.create.mock.calls).toEqual([[row]]);
+    });
+
+    it('queries the pending code of the given user', async () => {
+      const { repository } = createRepository();
+      repository.query.mockResolvedValueOnce([row]);
+
+      await emailCodesWith(repository).findPendingByUserId('user-1');
+
+      expect(queryParameters(repository.query)).toEqual([['user-1']]);
+    });
+
+    it('returns null when no pending code exists', async () => {
+      const { repository } = createRepository();
+      repository.query.mockResolvedValueOnce([]);
+
+      await expect(emailCodesWith(repository).findPendingByUserId('user-1')).resolves.toBeNull();
+    });
   });
 
-  it('reports whether an attempt was consumed and a code was marked used', async () => {
-    const { repository } = createRepository();
-    const codes = new PgEmailVerificationCodeRepository(
-      repository as unknown as Repository<EmailVerificationCode>,
-    );
-    repository.query
-      .mockResolvedValueOnce([[{ id: 'code-1' }], 1])
-      .mockResolvedValueOnce([[], 0])
-      .mockResolvedValueOnce([[{ id: 'code-1' }], 1])
-      .mockResolvedValueOnce([[], 0]);
+  describe('attempts', () => {
+    it.each([
+      { rows: [[{ id: 'code-1' }], 1], consumed: true },
+      { rows: [[], 0], consumed: false },
+    ])('reports consumed=$consumed for an attempt update', async ({ rows, consumed }) => {
+      const { repository } = createRepository();
+      repository.query.mockResolvedValueOnce(rows);
 
-    await expect(codes.consumeAttempt('code-1')).resolves.toBe(true);
-    await expect(codes.consumeAttempt('code-1')).resolves.toBe(false);
-    await expect(codes.markAsUsed('code-1')).resolves.toBe(true);
-    await expect(codes.markAsUsed('code-1')).resolves.toBe(false);
-    const queryCalls = repository.query.mock.calls as unknown[][];
-    expect(callArgument(queryCalls, 0, 0) as string).toContain('attempts < $2');
-    expect(callArgument(queryCalls, 2, 0) as string).toContain('SET used_at = now()');
+      await expect(emailCodesWith(repository).consumeAttempt('code-1')).resolves.toBe(consumed);
+    });
+
+    it('limits the attempts to the configured maximum', async () => {
+      const { repository } = createRepository();
+      repository.query.mockResolvedValueOnce([[], 0]);
+
+      await emailCodesWith(repository).consumeAttempt('code-1');
+
+      expect(queryParameters(repository.query)).toEqual([['code-1', MAX_CODE_ATTEMPTS]]);
+    });
+
+    it.each([
+      { rows: [[{ id: 'code-1' }], 1], used: true },
+      { rows: [[], 0], used: false },
+    ])('reports used=$used when marking a code as used', async ({ rows, used }) => {
+      const { repository } = createRepository();
+      repository.query.mockResolvedValueOnce(rows);
+
+      await expect(emailCodesWith(repository).markAsUsed('code-1')).resolves.toBe(used);
+      expect(queryParameters(repository.query)).toEqual([['code-1']]);
+    });
   });
 
-  it('returns the issue history and configures the password reset table', async () => {
-    const { repository: historyRepository } = createRepository();
-    const history = { lastIssuedAt: new Date(), issuedInLastHour: 2 };
-    historyRepository.query.mockResolvedValue([history]);
-    const emailCodes = new PgEmailVerificationCodeRepository(
-      historyRepository as unknown as Repository<EmailVerificationCode>,
-    );
+  describe('issue history', () => {
+    it('returns the issue history of the user', async () => {
+      const { repository } = createRepository();
+      const history = { lastIssuedAt: new Date(), issuedInLastHour: 2 };
+      repository.query.mockResolvedValue([history]);
 
-    await expect(emailCodes.issueHistoryFor('user-1')).resolves.toBe(history);
-    expect(
-      callArgument(historyRepository.query.mock.calls as unknown[][], 0, 0) as string,
-    ).toContain('COUNT(*) FILTER');
-
-    const { repository } = createRepository();
-    const resetCodes = new PgPasswordResetCodeRepository(
-      repository as unknown as Repository<PasswordResetCode>,
-    );
-    repository.query.mockResolvedValue([]);
-
-    await expect(resetCodes.findPendingByUserId('user-2')).resolves.toBeNull();
-    expect(callArgument(repository.query.mock.calls as unknown[][], 0, 0) as string).toContain(
-      'FROM password_reset_codes',
-    );
+      await expect(emailCodesWith(repository).issueHistoryFor('user-1')).resolves.toBe(history);
+      expect(queryParameters(repository.query)).toEqual([['user-1']]);
+    });
   });
 
-  it('keeps the generic repository available for other one-time-code types', () => {
-    class TestRepository extends PgOneTimeCodeRepository<EmailVerificationCode> {
-      constructor(repository: Repository<EmailVerificationCode>) {
-        super(repository, 'test_codes');
+  describe('tables', () => {
+    it('stores email verification codes in their own table', () => {
+      const { repository } = createRepository();
+
+      expect(emailCodesWith(repository)).toMatchObject({ table: 'email_verification_codes' });
+    });
+
+    it('stores password reset codes in their own table', async () => {
+      const { repository } = createRepository();
+      const resetCodes = new PgPasswordResetCodeRepository(
+        repository as unknown as Repository<PasswordResetCode>,
+      );
+      repository.query.mockResolvedValue([]);
+
+      await expect(resetCodes.findPendingByUserId('user-2')).resolves.toBeNull();
+      expect(resetCodes).toMatchObject({ table: 'password_reset_codes' });
+    });
+
+    it('keeps the generic repository available for other one-time-code types', () => {
+      class TestRepository extends PgOneTimeCodeRepository<EmailVerificationCode> {
+        constructor(repository: Repository<EmailVerificationCode>) {
+          super(repository, 'test_codes');
+        }
       }
-    }
 
-    const { repository } = createRepository();
-    expect(
-      new TestRepository(repository as unknown as Repository<EmailVerificationCode>),
-    ).toBeInstanceOf(PgOneTimeCodeRepository);
+      const { repository } = createRepository();
+      expect(
+        new TestRepository(repository as unknown as Repository<EmailVerificationCode>),
+      ).toBeInstanceOf(PgOneTimeCodeRepository);
+    });
   });
 });

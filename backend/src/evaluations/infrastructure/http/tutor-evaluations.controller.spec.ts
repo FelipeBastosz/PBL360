@@ -1,6 +1,7 @@
 import { EvaluationStatus } from '../../domain/enums/evaluation-status.enum';
 import { TutorEvaluationsController } from './tutor-evaluations.controller';
 
+import { stub } from '@/shared/testing/stub';
 describe('TutorEvaluationsController', () => {
   const config = {
     tableId: 'pt1',
@@ -21,7 +22,7 @@ describe('TutorEvaluationsController', () => {
         },
       ]),
     };
-    const controller = new TutorEvaluationsController(list as never, {} as never, {} as never);
+    const controller = new TutorEvaluationsController(stub(list), stub({}), stub({}));
 
     await expect(controller.list('sess1', 't1')).resolves.toMatchObject([
       { alunoId: 's1', nome: 'Ana Souza', iniciais: 'AS', notaSessao: 8 },
@@ -45,7 +46,7 @@ describe('TutorEvaluationsController', () => {
     };
     const get = { execute: jest.fn().mockResolvedValue(detail) };
     const save = { execute: jest.fn().mockResolvedValue(detail) };
-    const controller = new TutorEvaluationsController({} as never, get as never, save as never);
+    const controller = new TutorEvaluationsController(stub({}), stub(get), stub(save));
 
     await expect(controller.get('sess1', 's1', 't1')).resolves.toMatchObject({
       status: 'RASCUNHO',

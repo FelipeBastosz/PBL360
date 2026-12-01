@@ -14,7 +14,7 @@ const mockSession: Session = {
 };
 
 describe('SessionCard', () => {
-  it('renders formatted title with date DD-MM-AAAA and description', () => {
+  it('renders the session card linking to the session from a DD-MM-AAAA date', () => {
     render(
       <MemoryRouter>
         <SessionCard session={mockSession} roomId="room-1" problemId="prob-1" />

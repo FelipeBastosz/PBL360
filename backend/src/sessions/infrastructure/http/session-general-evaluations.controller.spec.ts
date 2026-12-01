@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import { UserType } from '@/users/domain/enums/user-type.enum';
 import { SessionGeneralEvaluationsController } from './session-general-evaluations.controller';
 
+import { stub } from '@/shared/testing/stub';
 describe('SessionGeneralEvaluationsController', () => {
   const member = { id: 't1', type: UserType.TUTOR };
   const record = {
@@ -21,7 +22,7 @@ describe('SessionGeneralEvaluationsController', () => {
 
   it('maps all general evaluations for a session', async () => {
     const get = { execute: jest.fn().mockResolvedValue([record]) };
-    const controller = new SessionGeneralEvaluationsController(get as never, {} as never);
+    const controller = new SessionGeneralEvaluationsController(stub(get), stub({}));
 
     await expect(controller.get('sess1', member)).resolves.toEqual([
       {
@@ -37,7 +38,7 @@ describe('SessionGeneralEvaluationsController', () => {
 
   it('saves text using the authenticated member identity and type', async () => {
     const save = { execute: jest.fn().mockResolvedValue(record) };
-    const controller = new SessionGeneralEvaluationsController({} as never, save as never);
+    const controller = new SessionGeneralEvaluationsController(stub({}), stub(save));
     const { response, status, json } = createResponse();
 
     await controller.save('sess1', { texto: 'Orientação geral' }, member, response);
@@ -55,7 +56,7 @@ describe('SessionGeneralEvaluationsController', () => {
 
   it('sends JSON null when saving empty text removes the evaluation', async () => {
     const save = { execute: jest.fn().mockResolvedValue(null) };
-    const controller = new SessionGeneralEvaluationsController({} as never, save as never);
+    const controller = new SessionGeneralEvaluationsController(stub({}), stub(save));
     const { response, status, json } = createResponse();
 
     await controller.save('sess1', { texto: '' }, member, response);

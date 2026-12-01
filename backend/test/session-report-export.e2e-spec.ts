@@ -1,3 +1,4 @@
+import { lastValuesWithValue, readRows, rowsWhoseJsonIncludes } from './helpers/sheet-rows';
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import type request from 'supertest';
@@ -247,14 +248,9 @@ describe('Session report export (e2e)', () => {
     expect(sheet).toBeDefined();
 
     // Find row for Ana Souza
-    let anaRowValues: unknown[] | null = null;
-    let joaoRowValues: unknown[] | null = null;
-
-    sheet!.eachRow((row) => {
-      const values = row.values as unknown[];
-      if (values.includes('Ana Souza')) anaRowValues = values;
-      if (values.includes('João Silva')) joaoRowValues = values;
-    });
+    const sheetRows = readRows(sheet);
+    const anaRowValues = lastValuesWithValue(sheetRows, 'Ana Souza');
+    const joaoRowValues = lastValuesWithValue(sheetRows, 'João Silva');
 
     expect(anaRowValues).toBeDefined();
     expect(anaRowValues).toContain('Ana Souza');
@@ -277,16 +273,10 @@ describe('Session report export (e2e)', () => {
     const fbSheet = workbook.getWorksheet('Feedbacks da sessão');
     expect(fbSheet).toBeDefined();
 
-    let foundRevisionAuthor = false;
-    let foundGeneralFeedback = false;
-    fbSheet!.eachRow((row) => {
-      const text = JSON.stringify(row.values);
-      if (text.includes('Prof. Co-Tutor')) foundRevisionAuthor = true;
-      if (text.includes('Feedback geral produtivo.')) foundGeneralFeedback = true;
-    });
+    const feedbackRows = readRows(fbSheet);
 
-    expect(foundRevisionAuthor).toBe(true);
-    expect(foundGeneralFeedback).toBe(true);
+    expect(rowsWhoseJsonIncludes(feedbackRows, 'Prof. Co-Tutor')).not.toEqual([]);
+    expect(rowsWhoseJsonIncludes(feedbackRows, 'Feedback geral produtivo.')).not.toEqual([]);
   });
 
   it('hides student names and excludes feedback when requested', async () => {
@@ -332,13 +322,9 @@ describe('Session report export (e2e)', () => {
     const workbook = await loadWorkbook(res.body);
     const sheet = workbook.getWorksheet('Dados da sessão')!;
 
-    let anaRow: unknown[] | null = null;
-    let joaoRow: unknown[] | null = null;
-    sheet.eachRow((row) => {
-      const values = row.values as unknown[];
-      if (values.includes('Ana Souza')) anaRow = values;
-      if (values.includes('João Silva')) joaoRow = values;
-    });
+    const sheetRows = readRows(sheet);
+    const anaRow = lastValuesWithValue(sheetRows, 'Ana Souza');
+    const joaoRow = lastValuesWithValue(sheetRows, 'João Silva');
 
     expect(anaRow).not.toContain(5);
     expect(anaRow).not.toContain(10);
@@ -378,11 +364,8 @@ describe('Session report export (e2e)', () => {
     const workbook = await loadWorkbook(res.body);
     const sheet = workbook.getWorksheet('Dados da sessão')!;
 
-    let anaRow: unknown[] | null = null;
-    sheet.eachRow((row) => {
-      const values = row.values as unknown[];
-      if (values.includes('Ana Souza')) anaRow = values;
-    });
+    const sheetRows = readRows(sheet);
+    const anaRow = lastValuesWithValue(sheetRows, 'Ana Souza');
 
     expect(anaRow).toContain(7.7);
   });
@@ -427,13 +410,9 @@ describe('Session report export (e2e)', () => {
     const workbook = await loadWorkbook(exportRes.body);
     const sheet = workbook.getWorksheet('Dados da sessão')!;
 
-    let anaRow: unknown[] | null = null;
-    let joaoRow: unknown[] | null = null;
-    sheet.eachRow((row) => {
-      const values = row.values as unknown[];
-      if (values.includes('Ana Souza')) anaRow = values;
-      if (values.includes('João Silva')) joaoRow = values;
-    });
+    const sheetRows = readRows(sheet);
+    const anaRow = lastValuesWithValue(sheetRows, 'Ana Souza');
+    const joaoRow = lastValuesWithValue(sheetRows, 'João Silva');
 
     expect(anaRow).toContain(10.0);
     expect(joaoRow).toContain(8.0);
@@ -526,11 +505,8 @@ describe('Session report export (e2e)', () => {
       .parse(binaryParser)
       .expect(200);
     const sheet = (await loadWorkbook(res.body)).getWorksheet('Dados da sessão')!;
-    let anaRow: unknown[] = [];
-    sheet.eachRow((row) => {
-      const values = row.values as unknown[];
-      if (values.includes('Ana Souza')) anaRow = values;
-    });
+    const sheetRows = readRows(sheet);
+    const anaRow = lastValuesWithValue(sheetRows, 'Ana Souza');
 
     expect(anaRow).toContain('Nota enviada');
     expect(anaRow).toContain(9);

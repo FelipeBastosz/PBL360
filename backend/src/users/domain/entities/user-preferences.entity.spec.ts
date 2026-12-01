@@ -1,3 +1,4 @@
+import { resolveRelationType } from '@/shared/testing/typeorm-metadata';
 import { getMetadataArgsStorage } from 'typeorm';
 import {
   DEFAULT_SYSTEM_COLOR,
@@ -82,9 +83,7 @@ describe('UserPreferences', () => {
   it('maps the one-to-one user relationship', () => {
     const targets = getMetadataArgsStorage()
       .relations.filter((relation) => relation.target === UserPreferences)
-      .map((relation) =>
-        typeof relation.type === 'function' ? (relation.type() as unknown) : relation.type,
-      );
+      .map(resolveRelationType);
 
     expect(targets).toEqual([User]);
   });
