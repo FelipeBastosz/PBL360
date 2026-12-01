@@ -1,9 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { applySession, signInViaApi } from './api';
 
 const TEACHER_EMAIL = 'carlos@uefs.br';
 const CO_TUTOR_EMAIL = 'maria@uefs.br';
 const STUDENT_EMAIL = '20240001@discente.uefs.br';
-const PASSWORD = 'senha-secreta';
 const ROOM_NAME = 'Engenharia de Software - Turma A';
 const PROBLEM_NAME = 'Problema 1 - Prontuário Eletrônico';
 
@@ -22,44 +22,10 @@ export async function skipIfBackendUnavailable() {
 }
 
 async function login(page: Page, email: string) {
-  await page.goto('/entrar');
-  await page.getByLabel('Email Institucional').fill(email);
-  await page.getByPlaceholder('Informe sua senha').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page).toHaveURL(/\/turmas/, { timeout: 10_000 });
-  await acceptCurrentTerms(page);
+  const session = await signInViaApi(email);
+  await applySession(page, session);
   await page.goto('/turmas');
-}
-
-async function acceptCurrentTerms(page: Page) {
-  const result = await page.evaluate(async () => {
-    const storedSession = localStorage.getItem('pbl360.session');
-    if (!storedSession) throw new Error('A sessão autenticada não foi persistida no navegador.');
-    const token = (JSON.parse(storedSession) as { token?: string }).token;
-    if (!token) throw new Error('A sessão autenticada não contém um token.');
-
-    const headers = { Authorization: `Bearer ${token}` };
-    const statusResponse = await fetch('/api/usuarios/meu-aceite-termo', { headers });
-    if (!statusResponse.ok) {
-      throw new Error(`Falha ao consultar o aceite do termo: HTTP ${statusResponse.status}.`);
-    }
-    const status = (await statusResponse.json()) as {
-      aceito: boolean;
-      versaoVigente: string;
-    };
-    if (status.aceito) return status;
-
-    const acceptResponse = await fetch('/api/usuarios/meu-aceite-termo', {
-      method: 'POST',
-      headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ versao: status.versaoVigente }),
-    });
-    if (!acceptResponse.ok) {
-      throw new Error(`Falha ao aceitar o termo vigente: HTTP ${acceptResponse.status}.`);
-    }
-    return (await acceptResponse.json()) as typeof status;
-  });
-  expect(result.aceito).toBe(true);
+  await expect(page).toHaveURL(/\/turmas/, { timeout: 10_000 });
 }
 
 export async function loginAsTeacher(page: Page) {

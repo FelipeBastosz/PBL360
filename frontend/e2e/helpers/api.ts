@@ -1,11 +1,13 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type Page } from '@playwright/test';
 
-export const API_URL = 'http://localhost:3000/api';
+export const API_URL = process.env.E2E_API_URL ?? 'http://localhost:3000/api';
 const DEFAULT_PASSWORD = 'senha-secreta';
-const CACHE_FILE = join(tmpdir(), 'pbl360-e2e-session-cache.json');
+const CACHE_DIR = join(tmpdir(), 'pbl360-e2e-sessions');
+const MIN_VALIDITY_MS = 5 * 60 * 1000;
 
 export interface AuthSession {
   token: string;
@@ -23,27 +25,52 @@ export interface AuthSession {
 
 const sessionCache = new Map<string, AuthSession>();
 
-function readDiskCache(): Record<string, AuthSession> {
+function hashKey(email: string, password: string): string {
+  return createHash('sha256').update(`${API_URL}|${email}|${password}`).digest('hex');
+}
+
+function cachePathFor(keyHash: string): string {
+  return join(CACHE_DIR, `${keyHash}.json`);
+}
+
+function isNotExpiringSoon(session: AuthSession): boolean {
+  return new Date(session.expiraEm).getTime() - Date.now() >= MIN_VALIDITY_MS;
+}
+
+function readDiskSession(keyHash: string): AuthSession | null {
   try {
-    if (!existsSync(CACHE_FILE)) return {};
-    return JSON.parse(readFileSync(CACHE_FILE, 'utf8')) as Record<string, AuthSession>;
+    const file = cachePathFor(keyHash);
+    if (!existsSync(file)) return null;
+    return JSON.parse(readFileSync(file, 'utf8')) as AuthSession;
   } catch {
-    return {};
+    return null;
   }
 }
 
-function writeDiskCache(key: string, session: AuthSession) {
+function writeDiskSession(keyHash: string, session: AuthSession) {
   try {
-    const current = readDiskCache();
-    current[key] = session;
-    writeFileSync(CACHE_FILE, JSON.stringify(current), 'utf8');
+    mkdirSync(CACHE_DIR, { recursive: true });
+    const target = cachePathFor(keyHash);
+    const tmp = `${target}.tmp.${process.pid}.${Date.now()}`;
+    writeFileSync(tmp, JSON.stringify(session), 'utf8');
+    renameSync(tmp, target);
   } catch {
     // ignore cache write issues
   }
 }
 
+export function invalidateSessionCache(email: string, password = DEFAULT_PASSWORD) {
+  const keyHash = hashKey(email, password);
+  sessionCache.delete(keyHash);
+  try {
+    rmSync(cachePathFor(keyHash), { force: true });
+  } catch {
+    // ignore cache cleanup issues
+  }
+}
+
 async function isSessionValid(session: AuthSession): Promise<boolean> {
-  if (new Date(session.expiraEm).getTime() - Date.now() < 5 * 60 * 1000) return false;
+  if (!isNotExpiringSoon(session)) return false;
   try {
     const res = await fetch(`${API_URL}/usuarios/meu-aceite-termo`, {
       headers: { Authorization: `Bearer ${session.token}` },
@@ -54,16 +81,25 @@ async function isSessionValid(session: AuthSession): Promise<boolean> {
   }
 }
 
+function parseRetryAfterMs(res: Response, fallbackMs: number): number {
+  const header = res.headers.get('retry-after');
+  if (!header) return fallbackMs;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
+  const dateMs = Date.parse(header) - Date.now();
+  return Number.isFinite(dateMs) && dateMs > 0 ? dateMs : fallbackMs;
+}
+
 export async function skipIfBackendUnavailable() {
   try {
     const response = await fetch(`${API_URL}/health`);
     if (!response.ok && response.status !== 401 && response.status !== 404) {
-      test.skip(true, 'Backend não respondeu com sucesso em http://localhost:3000');
+      test.skip(true, `Backend não respondeu com sucesso em ${API_URL}`);
     }
   } catch {
     test.skip(
       true,
-      'Backend NestJS não está rodando em http://localhost:3000. Inicie com "npm run dev:backend".',
+      `Backend NestJS não está rodando em ${API_URL}. Inicie com "npm run dev:backend".`,
     );
   }
 }
@@ -71,52 +107,59 @@ export async function skipIfBackendUnavailable() {
 export async function signInViaApi(
   email: string,
   password = DEFAULT_PASSWORD,
-  options: { forceFresh?: boolean } = {},
+  options: { forceFresh?: boolean; autoAcceptTerms?: boolean } = {},
 ): Promise<AuthSession> {
-  const cacheKey = `${email}:${password}`;
-  if (!options.forceFresh) {
-    const inMemory = sessionCache.get(cacheKey);
-    if (inMemory) return inMemory;
+  const { forceFresh = false, autoAcceptTerms = true } = options;
+  const keyHash = hashKey(email, password);
 
-    const fromDisk = readDiskCache()[cacheKey];
+  if (!forceFresh) {
+    const inMemory = sessionCache.get(keyHash);
+    if (inMemory && isNotExpiringSoon(inMemory)) return inMemory;
+
+    const fromDisk = readDiskSession(keyHash);
     if (fromDisk && (await isSessionValid(fromDisk))) {
-      sessionCache.set(cacheKey, fromDisk);
+      sessionCache.set(keyHash, fromDisk);
       return fromDisk;
     }
   }
 
   let res: Response | undefined;
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     res = await fetch(`${API_URL}/autenticacao/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, senha: password }),
     });
     if (res.status !== 429) break;
-    await new Promise((resolve) => setTimeout(resolve, 16_000));
+    const waitMs = parseRetryAfterMs(res, 10_000);
+    if (waitMs > 15_000) break;
+    await new Promise((resolve) => setTimeout(resolve, waitMs + 250));
   }
   if (!res || !res.ok) {
     throw new Error(`Falha ao autenticar ${email}: HTTP ${res?.status ?? 'unknown'}`);
   }
   const session = (await res.json()) as AuthSession;
 
-  const headers = {
-    Authorization: `Bearer ${session.token}`,
-    'Content-Type': 'application/json',
-  };
-  const statusRes = await fetch(`${API_URL}/usuarios/meu-aceite-termo`, { headers });
-  if (statusRes.ok) {
-    const status = (await statusRes.json()) as { aceito: boolean; versaoVigente: string };
-    if (!status.aceito) {
-      await fetch(`${API_URL}/usuarios/meu-aceite-termo`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ versao: status.versaoVigente }),
-      });
+  if (autoAcceptTerms) {
+    const headers = {
+      Authorization: `Bearer ${session.token}`,
+      'Content-Type': 'application/json',
+    };
+    const statusRes = await fetch(`${API_URL}/usuarios/meu-aceite-termo`, { headers });
+    if (statusRes.ok) {
+      const status = (await statusRes.json()) as { aceito: boolean; versaoVigente: string };
+      if (!status.aceito) {
+        await fetch(`${API_URL}/usuarios/meu-aceite-termo`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ versao: status.versaoVigente }),
+        });
+      }
     }
   }
-  sessionCache.set(cacheKey, session);
-  writeDiskCache(cacheKey, session);
+
+  sessionCache.set(keyHash, session);
+  writeDiskSession(keyHash, session);
   return session;
 }
 
@@ -136,10 +179,18 @@ export async function apiRequest<T = unknown>(
   if (init.body && !headers.has('Content-Type') && !(init.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
-  const res = await fetch(`${API_URL}${path}`, { ...init, headers });
-  if (!res.ok) {
+
+  let res: Response | undefined;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    res = await fetch(`${API_URL}${path}`, { ...init, headers });
+    if (res.status !== 429) break;
+    const waitMs = parseRetryAfterMs(res, 15_000);
+    if (waitMs > 65_000) break;
+    await new Promise((resolve) => setTimeout(resolve, waitMs + 250));
+  }
+  if (!res || !res.ok) {
     throw new Error(
-      `${init.method ?? 'GET'} ${path} falhou: HTTP ${res.status} ${await res.text()}`,
+      `${init.method ?? 'GET'} ${path} falhou: HTTP ${res?.status ?? 'unknown'} ${res ? await res.text() : ''}`,
     );
   }
   if (res.status === 204) return undefined as T;
