@@ -37,6 +37,7 @@ vi.mock('@/services/evaluation.service', () => ({
   evaluationService: {
     getMyEvaluationsSummary: vi.fn(),
     listSessionPeers: vi.fn(),
+    getSelfAssessment: vi.fn(),
   },
 }));
 
@@ -93,6 +94,7 @@ function openAs(user = studentUser, found: boolean = true) {
     new ApiError(404, ['sem avaliações']),
   );
   vi.mocked(evaluationService.listSessionPeers).mockRejectedValue(new ApiError(404, ['sem pares']));
+  vi.mocked(evaluationService.getSelfAssessment).mockResolvedValue({ papel: null } as never);
   sessionStore.save(sessionFor(user));
   return renderApp('/sessoes/s1');
 }
