@@ -1,8 +1,12 @@
 import type {
   ReceivedFeedback,
+  ReceivedGradeChange,
   ReceivedProblemFeedbacks,
 } from '../../domain/repositories/received-feedback.repository';
-import type { ReceivedFeedbackResponseDto } from '../../application/dtos/received-feedback-response.dto';
+import type {
+  ReceivedFeedbackResponseDto,
+  ReceivedGradeChangeDto,
+} from '../../application/dtos/received-feedback-response.dto';
 import type {
   AssociatedFeedbackResponseDto,
   ReceivedProblemFeedbacksResponseDto,
@@ -20,6 +24,9 @@ export function toReceivedFeedbackResponse(
     editadoEm: feedback.editedAt,
     novo: feedback.isNew,
     nota: feedback.score,
+    ...(feedback.gradeChange !== undefined
+      ? { alteracaoNota: toGradeChangeResponse(feedback.gradeChange) }
+      : {}),
     ...(feedback.components ? { avaliacoes: feedback.components } : {}),
   };
 }
@@ -56,6 +63,13 @@ function toSessionResponse(session: ReceivedProblemFeedbacks['sessions'][number]
     rotulo: session.label,
     data: toBrazilianDate(session.date)!,
     feedback: session.feedback ? toReceivedFeedbackResponse(session.feedback) : null,
+    alteracaoNota: toGradeChangeResponse(session.gradeChange),
     ...(session.components ? { nota: session.score ?? null, avaliacoes: session.components } : {}),
   };
+}
+
+function toGradeChangeResponse(
+  change: ReceivedGradeChange | null | undefined,
+): ReceivedGradeChangeDto | null {
+  return change ? { justificativa: change.justification, alteradaEm: change.changedAt } : null;
 }

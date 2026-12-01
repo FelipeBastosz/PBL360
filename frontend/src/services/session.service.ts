@@ -7,6 +7,7 @@ import type {
   ProblemTableReport,
   RoomSession,
   SessionAttachment,
+  SessionAttachmentCategory,
   RollCall,
   Session,
   SessionDeletionImpact,
@@ -82,9 +83,14 @@ export const sessionService = {
       .get<ProblemTableReport[]>(`/salas/${roomId}/problemas/${problemId}/relatorios-mesa`)
       .then((r) => r.data),
 
-  uploadAttachment: (sessionId: string, file: File) => {
+  uploadAttachment: (
+    sessionId: string,
+    file: File,
+    categoria: SessionAttachmentCategory = 'ANEXO_SESSAO',
+  ) => {
     const form = new FormData();
     form.append('arquivo', file);
+    form.append('categoria', categoria);
     return api
       .post<SessionAttachment>(`${BASE}/${sessionId}/anexos`, form, {
         headers: { 'Content-Type': 'multipart/form-data' },
