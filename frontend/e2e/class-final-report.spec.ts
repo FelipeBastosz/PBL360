@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  createIsolatedRoom,
-  loginAsStudent,
-  loginAsTeacher,
-  openSeedRoom,
+  apiRequest,
+  applySession,
+  signInViaApi,
   skipIfBackendUnavailable,
-} from './helpers/fullstack';
+  type AuthSession,
+} from './helpers/api';
+import { openSeedRoom } from './helpers/fullstack';
 
 async function downloadClassReport(
   page: Page,
@@ -26,27 +27,20 @@ async function downloadClassReport(
   expect(await download.failure()).toBeNull();
 }
 
-async function deleteRoomByApi(page: Page, roomId: string) {
-  await page.evaluate(async (id) => {
-    const stored = localStorage.getItem('pbl360.session');
-    const token = stored ? (JSON.parse(stored) as { token?: string }).token : undefined;
-    if (!token) return;
-    await fetch(`/api/salas/${id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-  }, roomId);
-}
-
 test.describe('E2E Full-Stack: relatório final da turma', () => {
-  test.beforeEach(async () => {
+  let carlos: AuthSession;
+  let student: AuthSession;
+
+  test.beforeAll(async () => {
     await skipIfBackendUnavailable();
+    carlos = await signInViaApi('carlos@uefs.br');
+    student = await signInViaApi('20240001@discente.uefs.br');
   });
 
   test('exibe notas consolidadas, alterna anonimização e baixa PDF e XLSX reais', async ({
     page,
   }) => {
-    await loginAsTeacher(page);
+    await applySession(page, carlos);
     await openSeedRoom(page);
 
     const roomMatch = new URL(page.url()).pathname.match(/^\/turmas\/([^/]+)\/problemas$/);
@@ -86,40 +80,40 @@ test.describe('E2E Full-Stack: relatório final da turma', () => {
   });
 
   test('exibe estados vazios para turma sem problemas e turma sem alunos', async ({ page }) => {
-    await loginAsTeacher(page);
-    const room = await createIsolatedRoom(page, `Turma Relatório Vazio ${Date.now()}`);
+    const room = await apiRequest<{ id: string }>(carlos.token, '/salas', {
+      method: 'POST',
+      body: JSON.stringify({
+        nome: `Turma Relatório Vazio ${Date.now()}`,
+        codigoDisciplina: 'EXA801',
+        semestre: '2026.2',
+      }),
+    });
 
     try {
+      await applySession(page, carlos);
       await page.goto(`/turmas/${room.id}/relatorio-final`);
       await expect(page.getByText('Nenhum problema registrado nesta turma.')).toBeVisible({
         timeout: 10_000,
       });
 
-      await page.evaluate(async (roomId) => {
-        const stored = localStorage.getItem('pbl360.session');
-        const token = (JSON.parse(stored!) as { token: string }).token;
-        const res = await fetch(`/api/salas/${roomId}/problemas`, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ titulo: 'Problema Sem Alunos' }),
-        });
-        if (!res.ok) throw new Error(`Falha ao criar problema: HTTP ${res.status}`);
-      }, room.id);
+      await apiRequest(carlos.token, `/salas/${room.id}/problemas`, {
+        method: 'POST',
+        body: JSON.stringify({ titulo: 'Problema Sem Alunos' }),
+      });
 
       await page.reload();
       await expect(page.getByText('Não há alunos vinculados a esta turma.')).toBeVisible({
         timeout: 10_000,
       });
     } finally {
-      await deleteRoomByApi(page, room.id);
+      await apiRequest(carlos.token, `/salas/${room.id}`, { method: 'DELETE' }).catch(
+        () => undefined,
+      );
     }
   });
 
   test('bloqueia acesso de aluno com 403 real do backend', async ({ page }) => {
-    await loginAsStudent(page);
+    await applySession(page, student);
     await openSeedRoom(page);
     const roomMatch = new URL(page.url()).pathname.match(/^\/turmas\/([^/]+)\/problemas$/);
     expect(roomMatch).not.toBeNull();

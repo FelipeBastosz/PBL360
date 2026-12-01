@@ -1,31 +1,25 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import {
-  createIsolatedRoom,
-  loginAsCoTutor,
-  loginAsTeacher,
-  openSeedRoom,
+  apiRequest,
+  applySession,
+  signInViaApi,
   skipIfBackendUnavailable,
-} from './helpers/fullstack';
-
-async function deleteRoom(page: Page, roomId: string) {
-  await page.evaluate(async (id) => {
-    const stored = localStorage.getItem('pbl360.session');
-    const token = stored ? (JSON.parse(stored) as { token?: string }).token : undefined;
-    if (!token) return;
-    await fetch(`/api/salas/${id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-  }, roomId);
-}
+  type AuthSession,
+} from './helpers/api';
+import { openSeedRoom } from './helpers/fullstack';
 
 test.describe('E2E Full-Stack: participantes e co-tutores da turma', () => {
-  test.beforeEach(async () => {
+  let carlos: AuthSession;
+  let maria: AuthSession;
+
+  test.beforeAll(async () => {
     await skipIfBackendUnavailable();
+    carlos = await signInViaApi('carlos@uefs.br');
+    maria = await signInViaApi('maria@uefs.br');
   });
 
   test('lista alunos e professores reais, filtra por nome e abre detalhes', async ({ page }) => {
-    await loginAsTeacher(page);
+    await applySession(page, carlos);
     await openSeedRoom(page);
 
     const roomMatch = new URL(page.url()).pathname.match(/^\/turmas\/([^/]+)\/problemas$/);
@@ -66,12 +60,17 @@ test.describe('E2E Full-Stack: participantes e co-tutores da turma', () => {
   test('responsável visualiza convite, adiciona e remove co-tutor com persistência no banco', async ({
     page,
   }) => {
-    await loginAsTeacher(page);
-    const room = await createIsolatedRoom(page, `Turma CoTutor E2E ${Date.now()}`, {
-      addCoTutor: false,
+    const room = await apiRequest<{ id: string }>(carlos.token, '/salas', {
+      method: 'POST',
+      body: JSON.stringify({
+        nome: `Turma CoTutor E2E ${Date.now()}`,
+        codigoDisciplina: 'EXA801',
+        semestre: '2026.2',
+      }),
     });
 
     try {
+      await applySession(page, carlos);
       await page.goto(`/turmas/${room.id}/problemas`);
       await page.getByRole('button', { name: /Convidar/ }).click();
 
@@ -103,19 +102,28 @@ test.describe('E2E Full-Stack: participantes e co-tutores da turma', () => {
         timeout: 10_000,
       });
     } finally {
-      await deleteRoom(page, room.id);
+      await apiRequest(carlos.token, `/salas/${room.id}`, { method: 'DELETE' }).catch(
+        () => undefined,
+      );
     }
   });
 
   test('co-tutor visualiza professores mas não pode convidar nem remover', async ({ page }) => {
-    await loginAsTeacher(page);
-    const room = await createIsolatedRoom(page, `Turma Restrição CoTutor ${Date.now()}`, {
-      addCoTutor: true,
+    const room = await apiRequest<{ id: string }>(carlos.token, '/salas', {
+      method: 'POST',
+      body: JSON.stringify({
+        nome: `Turma Restrição CoTutor ${Date.now()}`,
+        codigoDisciplina: 'EXA801',
+        semestre: '2026.2',
+      }),
+    });
+    await apiRequest(carlos.token, `/salas/${room.id}/professores`, {
+      method: 'POST',
+      body: JSON.stringify({ professorId: maria.usuario.id }),
     });
 
     try {
-      await page.evaluate(() => localStorage.removeItem('pbl360.session'));
-      await loginAsCoTutor(page);
+      await applySession(page, maria);
       await page.goto(`/turmas/${room.id}/problemas`);
       await page.getByRole('button', { name: /Convidar/ }).click();
 
@@ -130,9 +138,9 @@ test.describe('E2E Full-Stack: participantes e co-tutores da turma', () => {
       await expect(dialog.getByLabel('Buscar professor por nome ou e-mail')).toHaveCount(0);
       await expect(dialog.getByRole('button', { name: /Remover / })).toHaveCount(0);
     } finally {
-      await page.evaluate(() => localStorage.removeItem('pbl360.session'));
-      await loginAsTeacher(page);
-      await deleteRoom(page, room.id);
+      await apiRequest(carlos.token, `/salas/${room.id}`, { method: 'DELETE' }).catch(
+        () => undefined,
+      );
     }
   });
 });

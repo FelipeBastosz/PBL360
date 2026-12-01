@@ -1,69 +1,64 @@
-import { expect, test, type Page } from '@playwright/test';
-import { createIsolatedRoom, loginAsTeacher, skipIfBackendUnavailable } from './helpers/fullstack';
-
-async function apiPost<T>(page: Page, path: string, body: Record<string, unknown>): Promise<T> {
-  return page.evaluate(
-    async ({ targetPath, payload }) => {
-      const stored = localStorage.getItem('pbl360.session');
-      const token = (JSON.parse(stored!) as { token: string }).token;
-      const res = await fetch(targetPath, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error(`POST ${targetPath} falhou: HTTP ${res.status}`);
-      return (await res.json()) as T;
-    },
-    { targetPath: path, payload: body },
-  );
-}
-
-async function deleteRoom(page: Page, roomId: string) {
-  await page.evaluate(async (id) => {
-    const stored = localStorage.getItem('pbl360.session');
-    const token = stored ? (JSON.parse(stored) as { token?: string }).token : undefined;
-    if (!token) return;
-    await fetch(`/api/salas/${id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-  }, roomId);
-}
+import { expect, test } from '@playwright/test';
+import {
+  apiRequest,
+  applySession,
+  signInViaApi,
+  skipIfBackendUnavailable,
+  type AuthSession,
+} from './helpers/api';
 
 test.describe('E2E Full-Stack: fórmula da nota final do problema', () => {
-  test.beforeEach(async () => {
+  let carlos: AuthSession;
+
+  test.beforeAll(async () => {
     await skipIfBackendUnavailable();
+    carlos = await signInViaApi('carlos@uefs.br');
   });
 
   test('exibe estado vazio sem sessões, persiste pesos ponderados e restaura média simples', async ({
     page,
   }) => {
-    await loginAsTeacher(page);
-    const room = await createIsolatedRoom(page, `Turma Fórmula Final ${Date.now()}`);
+    const room = await apiRequest<{ id: string }>(carlos.token, '/salas', {
+      method: 'POST',
+      body: JSON.stringify({
+        nome: `Turma Fórmula Final ${Date.now()}`,
+        codigoDisciplina: 'EXA801',
+        semestre: '2026.2',
+      }),
+    });
 
     try {
-      const problem = await apiPost<{ id: string }>(page, `/api/salas/${room.id}/problemas`, {
-        titulo: 'Problema Fórmula E2E',
-      });
+      const problem = await apiRequest<{ id: string }>(
+        carlos.token,
+        `/salas/${room.id}/problemas`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ titulo: 'Problema Fórmula E2E' }),
+        },
+      );
 
+      await applySession(page, carlos);
       const formulaUrl = `/turmas/${room.id}/problemas/${problem.id}/formula`;
       await page.goto(formulaUrl);
       await expect(page.getByText('Nenhuma sessão cadastrada para este problema.')).toBeVisible({
         timeout: 10_000,
       });
 
-      await apiPost(page, `/api/salas/${room.id}/problemas/${problem.id}/sessoes`, {
-        titulo: 'Sessão 1 — Abertura',
-        descricao: null,
-        data: '10-12-2026',
+      await apiRequest(carlos.token, `/salas/${room.id}/problemas/${problem.id}/sessoes`, {
+        method: 'POST',
+        body: JSON.stringify({
+          titulo: 'Sessão 1 — Abertura',
+          descricao: null,
+          data: '10-12-2026',
+        }),
       });
-      await apiPost(page, `/api/salas/${room.id}/problemas/${problem.id}/sessoes`, {
-        titulo: 'Sessão 2 — Fechamento',
-        descricao: null,
-        data: '17-12-2026',
+      await apiRequest(carlos.token, `/salas/${room.id}/problemas/${problem.id}/sessoes`, {
+        method: 'POST',
+        body: JSON.stringify({
+          titulo: 'Sessão 2 — Fechamento',
+          descricao: null,
+          data: '17-12-2026',
+        }),
       });
 
       await page.reload();
@@ -102,7 +97,9 @@ test.describe('E2E Full-Stack: fórmula da nota final do problema', () => {
       });
       await expect(page.getByText('50,0% da nota')).toHaveCount(2);
     } finally {
-      await deleteRoom(page, room.id);
+      await apiRequest(carlos.token, `/salas/${room.id}`, { method: 'DELETE' }).catch(
+        () => undefined,
+      );
     }
   });
 });
