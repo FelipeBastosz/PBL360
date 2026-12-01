@@ -120,6 +120,6 @@ describe('StudentObservationTagsPage', () => {
     expect(
       await screen.findByText('Só quem registrou a observação pode desfazê-la.'),
     ).toBeInTheDocument();
-    expect(screen.getByText('1 marcações')).toBeInTheDocument();
+    expect(screen.getByText('1 marcação')).toBeInTheDocument();
   });
 });

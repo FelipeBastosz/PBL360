@@ -186,6 +186,46 @@ describe('Observations (e2e)', () => {
 
       expect(response.body).toEqual({ observacoes: [], contagem: {} });
     });
+
+    it('preserves historical observation tag id and name after deactivating, recreating and renaming the new tag', async () => {
+      const original = (
+        await api(app, tutor).post('/marcacoes', { nome: 'Boa argumentação' }).expect(201)
+      ).body as { id: string; nome: string };
+      const observation = await register({ marcacaoIds: [original.id] });
+
+      await api(app, tutor).delete(`/marcacoes/${original.id}`).expect(204);
+      const recreated = (
+        await api(app, tutor).post('/marcacoes', { nome: 'Boa argumentação' }).expect(201)
+      ).body as { id: string; nome: string };
+      expect(recreated.id).not.toBe(original.id);
+
+      await api(app, tutor)
+        .put(`/marcacoes/${recreated.id}`, { nome: 'Argumentação avançada' })
+        .expect(200);
+
+      const response = await api(app, tutor).get(path()).expect(200);
+      expect(response.body).toEqual({
+        observacoes: [
+          {
+            id: observation.id,
+            marcacoes: [{ id: original.id, nome: 'Boa argumentação' }],
+            texto: null,
+            criadaEm: observation.criadaEm,
+          },
+        ],
+        contagem: { [original.id]: 1 },
+      });
+
+      const reportTags = await database.query<{ tags: string[] }[]>(
+        `SELECT COALESCE(json_agg(DISTINCT t.name) FILTER (WHERE t.name IS NOT NULL), '[]'::json) AS tags
+           FROM observations o
+           LEFT JOIN observation_tags ot ON ot.observation_id = o.id
+           LEFT JOIN behavior_tags t ON t.id = ot.tag_id
+          WHERE o.session_id = $1 AND o.student_id = $2;`,
+        [sessionId, student.id],
+      );
+      expect(reportTags).toEqual([{ tags: ['Boa argumentação'] }]);
+    });
   });
 
   describe('PATCH /observacoes/:id', () => {

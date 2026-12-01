@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { ChevronDownIcon, ChevronRightIcon, ChevronUpIcon } from '@heroicons/react/24/outline';
 import { Alert } from '@/components/ui/Alert';
 import { Spinner } from '@/components/ui/Spinner';
@@ -6,7 +6,6 @@ import type {
   StudentObservationEntry,
   useStudentObservations,
 } from '@/hooks/useStudentObservations';
-import { cn } from '@/utils/cn';
 
 type StudentObservationsState = ReturnType<typeof useStudentObservations>;
 
@@ -44,7 +43,7 @@ function ObservationEntryRow({
         >
           −
         </button>
-        <span className="flex size-7 items-center justify-center rounded-full bg-brand-primary text-xs font-bold text-white tabular-nums">
+        <span className="flex size-7 items-center justify-center rounded-full border border-border bg-brand-primary text-xs font-bold text-brand-on-primary tabular-nums">
           {entry.count}
         </span>
         <button
@@ -109,6 +108,7 @@ function ObservationsCardBody({ state }: { state: StudentObservationsState }) {
 
 export function StudentObservationsTab({ state, onOpenMoreTags }: StudentObservationsTabProps) {
   const [isExpanded, setIsExpanded] = useState(true);
+  const panelId = useId();
 
   return (
     <div className="flex flex-col gap-3">
@@ -118,6 +118,7 @@ export function StudentObservationsTab({ state, onOpenMoreTags }: StudentObserva
         <button
           type="button"
           aria-expanded={isExpanded}
+          aria-controls={panelId}
           onClick={() => setIsExpanded((open) => !open)}
           className="flex w-full items-center justify-between gap-2 text-left focus-visible:outline-2 focus-visible:outline-brand-accent"
         >
@@ -135,7 +136,7 @@ export function StudentObservationsTab({ state, onOpenMoreTags }: StudentObserva
         </button>
 
         {isExpanded && (
-          <div className={cn('mt-3')}>
+          <div id={panelId} className="mt-3">
             <ObservationsCardBody state={state} />
           </div>
         )}

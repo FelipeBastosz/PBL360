@@ -50,8 +50,8 @@ function TagRowActions({
       >
         −
       </button>
-      <span className="rounded-full bg-brand-primary px-3 py-1 text-xs font-bold text-white shadow-xs tabular-nums">
-        {tag.count} marcações
+      <span className="rounded-full border border-border bg-brand-primary px-3 py-1 text-xs font-bold text-brand-on-primary shadow-xs tabular-nums">
+        {tag.count === 1 ? '1 marcação' : `${tag.count} marcações`}
       </span>
       {tag.canIncrement && (
         <button
@@ -124,7 +124,7 @@ function CreateTagForm({
       <button
         type="submit"
         disabled={isCreating || !nome.trim()}
-        className="rounded-xl bg-brand-primary px-4 text-xs font-bold text-white hover:bg-brand-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+        className="rounded-xl border border-brand-primary-border bg-brand-primary px-4 text-xs font-bold text-brand-on-primary hover:bg-brand-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
       >
         Salvar
       </button>
