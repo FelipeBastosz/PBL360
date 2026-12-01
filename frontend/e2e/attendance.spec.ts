@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { apiRequest, applySession, signInViaApi, skipIfBackendUnavailable } from './helpers/api';
 
 const TEACHER_CREDENTIALS = {
   email: 'carlos@uefs.br',
@@ -11,100 +12,40 @@ const SEEDED_STUDENTS = [
   { email: '20240003@discente.uefs.br', password: 'senha-secreta', name: 'Beatriz Oliveira' },
 ] as const;
 
-async function setupIsolatedRoomWithStudents(page: Page, roomName: string) {
-  await page.evaluate(
-    async ({ targetRoomName, students }) => {
-      const storedSession = localStorage.getItem('pbl360.session');
-      if (!storedSession) {
-        throw new Error('A sessão autenticada do professor não foi persistida no navegador.');
-      }
-
-      const tutorToken = (JSON.parse(storedSession) as { token?: string }).token;
-      if (!tutorToken) {
-        throw new Error('A sessão autenticada do professor não contém token.');
-      }
-
-      const acceptTermsIfPending = async (token: string) => {
-        const headers = { Authorization: `Bearer ${token}` };
-        const statusRes = await fetch('/api/usuarios/meu-aceite-termo', { headers });
-        if (!statusRes.ok) {
-          throw new Error(`Falha ao verificar termo de compromisso: HTTP ${statusRes.status}.`);
-        }
-        const status = (await statusRes.json()) as {
-          aceito: boolean;
-          versaoVigente: string;
-        };
-        if (status.aceito) return;
-
-        const acceptRes = await fetch('/api/usuarios/meu-aceite-termo', {
-          method: 'POST',
-          headers: { ...headers, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ versao: status.versaoVigente }),
-        });
-        if (!acceptRes.ok) {
-          throw new Error(`Falha ao aceitar termo de compromisso: HTTP ${acceptRes.status}.`);
-        }
-      };
-
-      await acceptTermsIfPending(tutorToken);
-
-      const roomRes = await fetch('/api/salas', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${tutorToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          nome: targetRoomName,
-          codigoDisciplina: 'EXA123',
-          semestre: '2026.2',
-        }),
-      });
-      if (!roomRes.ok) {
-        throw new Error(`Falha ao criar turma isolada: HTTP ${roomRes.status}.`);
-      }
-
-      const room = (await roomRes.json()) as { codigoSala?: string };
-      if (!room.codigoSala) {
-        throw new Error('A resposta de criação da turma não retornou codigoSala.');
-      }
-
-      for (const student of students) {
-        const loginRes = await fetch('/api/autenticacao/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: student.email, senha: student.password }),
-        });
-        if (!loginRes.ok) {
-          throw new Error(
-            `Falha ao autenticar discente ${student.email}: HTTP ${loginRes.status}.`,
-          );
-        }
-
-        const { token: studentToken } = (await loginRes.json()) as { token?: string };
-        if (!studentToken) {
-          throw new Error(`Token ausente na autenticação do discente ${student.email}.`);
-        }
-
-        await acceptTermsIfPending(studentToken);
-
-        const joinRes = await fetch('/api/salas/ingressar/codigo', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${studentToken}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ codigoSala: room.codigoSala }),
-        });
-        if (!joinRes.ok) {
-          throw new Error(
-            `Falha ao ingressar discente ${student.email} na turma: HTTP ${joinRes.status}.`,
-          );
-        }
-      }
-    },
-    { targetRoomName: roomName, students: SEEDED_STUDENTS },
+async function setupIsolatedRoomWithStudents(roomName: string) {
+  const teacherSession = await signInViaApi(
+    TEACHER_CREDENTIALS.email,
+    TEACHER_CREDENTIALS.password,
   );
+
+  const room = await apiRequest<{ codigoSala?: string }>(teacherSession.token, '/salas', {
+    method: 'POST',
+    body: JSON.stringify({
+      nome: roomName,
+      codigoDisciplina: 'EXA123',
+      semestre: '2026.2',
+    }),
+  });
+  if (!room.codigoSala) {
+    throw new Error('A resposta de criação da turma não retornou codigoSala.');
+  }
+
+  for (const student of SEEDED_STUDENTS) {
+    const studentSession = await signInViaApi(student.email, student.password);
+    await apiRequest(studentSession.token, '/salas/ingressar/codigo', {
+      method: 'POST',
+      body: JSON.stringify({ codigoSala: room.codigoSala }),
+    });
+  }
+
+  return teacherSession;
+}
+
+async function authenticateTeacherWithIsolatedRoom(page: Page, roomName: string) {
+  const teacherSession = await setupIsolatedRoomWithStudents(roomName);
+  await applySession(page, teacherSession);
+  await page.goto('/turmas');
+  await expect(page).toHaveURL(/\/turmas/, { timeout: 10000 });
 }
 
 async function openPresenceSheetByLongPress(page: Page, studentName: string, chipLabel: string) {
@@ -123,17 +64,7 @@ async function openPresenceSheetByLongPress(page: Page, studentName: string, chi
 
 test.describe('E2E Full-Stack: Registro de Chamada e Assentos', () => {
   test.beforeEach(async () => {
-    try {
-      const response = await fetch('http://localhost:3000/api/health', { method: 'GET' });
-      if (!response.ok && response.status !== 401 && response.status !== 404) {
-        test.skip(true, 'Backend não respondeu com sucesso em http://localhost:3000');
-      }
-    } catch {
-      test.skip(
-        true,
-        'Backend NestJS não está rodando em http://localhost:3000. Inicie com "npm run dev:backend".',
-      );
-    }
+    await skipIfBackendUnavailable();
   });
 
   test('deve registrar assentos, ausências, justificativa e persistir chamada no PostgreSQL', async ({
@@ -148,21 +79,7 @@ test.describe('E2E Full-Stack: Registro de Chamada e Assentos', () => {
     const justificationText = `Participação em atividade acadêmica externa (${runId})`;
 
     await test.step('Acesso e Estado Inicial', async () => {
-      await page.goto('/entrar');
-
-      const emailInput = page.getByLabel('Email Institucional');
-      const senhaInput = page.getByPlaceholder('Informe sua senha');
-      const submitBtn = page.getByRole('button', { name: 'Entrar' });
-
-      await expect(emailInput).toBeVisible();
-      await emailInput.fill(TEACHER_CREDENTIALS.email);
-      await senhaInput.fill(TEACHER_CREDENTIALS.password);
-      await submitBtn.click();
-
-      await expect(page).toHaveURL(/\/turmas/, { timeout: 10000 });
-
-      await setupIsolatedRoomWithStudents(page, roomName);
-      await page.reload();
+      await authenticateTeacherWithIsolatedRoom(page, roomName);
 
       await page.getByPlaceholder('Pesquisar turma').fill(roomName);
       const roomHeading = page.getByRole('heading', { level: 3, name: roomName });
@@ -398,14 +315,7 @@ test.describe('E2E Full-Stack: Registro de Chamada e Assentos', () => {
     const problemTitle = `Problema Chamada Completa ${runId}`;
     const sessionTitle = `Sessão Chamada Completa ${runId}`;
 
-    await page.goto('/entrar');
-    await page.getByLabel('Email Institucional').fill(TEACHER_CREDENTIALS.email);
-    await page.getByPlaceholder('Informe sua senha').fill(TEACHER_CREDENTIALS.password);
-    await page.getByRole('button', { name: 'Entrar' }).click();
-    await expect(page).toHaveURL(/\/turmas/, { timeout: 10000 });
-
-    await setupIsolatedRoomWithStudents(page, roomName);
-    await page.reload();
+    await authenticateTeacherWithIsolatedRoom(page, roomName);
 
     await page.getByPlaceholder('Pesquisar turma').fill(roomName);
     await page.getByRole('heading', { level: 3, name: roomName }).click();
@@ -493,14 +403,7 @@ test.describe('E2E Full-Stack: Registro de Chamada e Assentos', () => {
     const firstSessionTitle = `Sessão 1 Prefill ${runId}`;
     const secondSessionTitle = `Sessão 2 Prefill ${runId}`;
 
-    await page.goto('/entrar');
-    await page.getByLabel('Email Institucional').fill(TEACHER_CREDENTIALS.email);
-    await page.getByPlaceholder('Informe sua senha').fill(TEACHER_CREDENTIALS.password);
-    await page.getByRole('button', { name: 'Entrar' }).click();
-    await expect(page).toHaveURL(/\/turmas/, { timeout: 10000 });
-
-    await setupIsolatedRoomWithStudents(page, roomName);
-    await page.reload();
+    await authenticateTeacherWithIsolatedRoom(page, roomName);
 
     await page.getByPlaceholder('Pesquisar turma').fill(roomName);
     await page.getByRole('heading', { level: 3, name: roomName }).click();
