@@ -224,6 +224,7 @@ describe('RoomMembersPage', () => {
 
     it('opens a classmate details popup', async () => {
       const user = userEvent.setup();
+      vi.mocked(userService.getPhoto).mockResolvedValue(new Blob(['photo'], { type: 'image/png' }));
       renderPage(classmate);
 
       await user.click(
@@ -232,6 +233,10 @@ describe('RoomMembersPage', () => {
 
       const dialog = screen.getByRole('dialog', { name: 'Detalhes do Aluno' });
       expect(within(dialog).getByText('20231002')).toBeInTheDocument();
+      await waitFor(() =>
+        expect(dialog.querySelector('img')?.src).toContain('data:image/png;base64,'),
+      );
+      expect(userService.getPhoto).toHaveBeenCalledWith('s1');
       expect(
         within(dialog).queryByRole('link', { name: 'Ver evolução nas sessões' }),
       ).not.toBeInTheDocument();

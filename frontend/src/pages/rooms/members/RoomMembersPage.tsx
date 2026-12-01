@@ -32,17 +32,15 @@ function StudentsSection({ members, query, onSelect }: MembersListProps) {
       count={students.length}
       emptyMessage={notFoundMessage(query) ?? 'Nenhum aluno entrou nesta turma ainda.'}
     >
-      {students.map((student) => {
-        return (
-          <MemberCard
-            key={student.id}
-            name={student.nome}
-            photoUserId={student.id}
-            showDetailsHint
-            onSelect={() => onSelect({ kind: 'student', student, photoUserId: student.id })}
-          />
-        );
-      })}
+      {students.map((student) => (
+        <MemberCard
+          key={student.id}
+          name={student.nome}
+          photoUserId={student.id}
+          showDetailsHint
+          onSelect={() => onSelect({ kind: 'student', student })}
+        />
+      ))}
     </MemberSection>
   );
 }
