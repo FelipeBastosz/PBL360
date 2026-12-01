@@ -16,12 +16,12 @@ async function ensureReviewBehaviorTags(
   for (const name of tagNames) {
     await ds.query(
       `INSERT INTO behavior_tags (tutor_id, name, active)
-       VALUES ($1, $2, true) ON CONFLICT (tutor_id, name) DO NOTHING;`,
+       VALUES ($1, $2, true) ON CONFLICT (tutor_id, name) WHERE active = true DO NOTHING;`,
       [tutorId, name],
     );
   }
   const tags = await ds.query<Array<{ id: string; name: string }>>(
-    `SELECT id, name FROM behavior_tags WHERE tutor_id = $1 AND name = ANY($2);`,
+    `SELECT id, name FROM behavior_tags WHERE tutor_id = $1 AND active = true AND name = ANY($2);`,
     [tutorId, tagNames],
   );
   return new Map(tags.map((t) => [t.name, t.id]));

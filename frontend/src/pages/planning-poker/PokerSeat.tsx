@@ -40,7 +40,7 @@ function SeatDisc({ seat }: { seat: SeatView }) {
       {content}
       {hasCheck && (
         <span className="absolute -right-[5px] -bottom-[5px] flex size-5 items-center justify-center rounded-full bg-success ring-2 ring-surface">
-          <CheckIcon className="size-3 text-white" strokeWidth={3} aria-hidden />
+          <CheckIcon className="size-3 text-white dark:text-surface" strokeWidth={3} aria-hidden />
         </span>
       )}
     </>

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { formatDayShortMonth, formatDate } from '@/utils/date';
 import type { FeedbackAuthor } from '@/types/feedback';
@@ -15,6 +16,7 @@ export type FeedbackCardProps = {
   nota?: number | null;
   subtitle?: string;
   avaliacoes?: ReceivedSessionComponents;
+  children?: ReactNode;
   emptyTextMessage?: string;
 };
 
@@ -63,6 +65,7 @@ export function FeedbackCard({
   nota,
   subtitle,
   avaliacoes,
+  children,
   emptyTextMessage,
 }: FeedbackCardProps) {
   const hasText = Boolean(texto?.trim());
@@ -76,6 +79,8 @@ export function FeedbackCard({
         nota={nota}
         novo={novo}
       />
+
+      {children}
 
       <EvaluationComponentGrades avaliacoes={avaliacoes} />
 

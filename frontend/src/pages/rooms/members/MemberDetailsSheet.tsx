@@ -6,8 +6,7 @@ import { formatDate } from '@/utils/date';
 import { MemberAvatar } from './MemberAvatar';
 
 export type SelectedMember =
-  | { kind: 'student'; student: RoomStudent; photoUserId?: string }
-  | { kind: 'tutor'; tutor: RoomTutor };
+  { kind: 'student'; student: RoomStudent } | { kind: 'tutor'; tutor: RoomTutor };
 
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
@@ -60,7 +59,7 @@ const memberName = (member: SelectedMember) =>
 
 // Tutors carry no photo flag, so their photo is always attempted (as in the invite sheet).
 const memberPhotoId = (member: SelectedMember) =>
-  member.kind === 'tutor' ? member.tutor.id : member.photoUserId;
+  member.kind === 'tutor' ? member.tutor.id : member.student.id;
 
 type MemberDetailsSheetProps = {
   member: SelectedMember | null;

@@ -14,7 +14,7 @@ function SuccessInfoCard({ roomCode }: { roomCode: string }) {
   const displayUrl = inviteUrl.replace(/^https?:\/\//, '');
 
   return (
-    <div className="mt-8 flex flex-col gap-4 rounded-[10px] bg-subtle p-5 text-left">
+    <div className="flex flex-col gap-3 rounded-[10px] bg-subtle p-4 text-left">
       <CopyValue label="Código" value={roomCode} isCode />
       <CopyValue label="Link" value={inviteUrl} displayValue={displayUrl} />
     </div>
@@ -28,7 +28,7 @@ function SuccessActions({ roomId, roomName, roomCode }: SuccessActionsProps) {
   const shareInvite = useShareInvite();
 
   return (
-    <div className="mt-8 flex w-full flex-col gap-4">
+    <div className="mt-5 flex w-full flex-col gap-3">
       <Button onClick={() => navigate(`/turmas/${roomId}/problemas`)}>Ir para a turma</Button>
       <Button variant="outline" onClick={() => shareInvite({ roomName, roomCode })}>
         Compartilhar link
@@ -53,6 +53,7 @@ export default function CreateRoomSuccessPage() {
     <FlowShell
       title="Turma criada"
       backTo={ROUTES.rooms}
+      size="medium"
       trailing={<UserMenuButton user={user} className="ring-2 ring-brand-on-primary/20" />}
     >
       <SuccessState

@@ -417,4 +417,74 @@ describe('Problem deliveries (e2e)', () => {
       await api(app, ownerTutor).get(deliveriesPath()).expect(404);
     });
   });
+
+  describe('individual delivery rules', () => {
+    const postDelivery = async (student: TestUser, url: string) =>
+      (await api(app, student).post(deliveriesPath(), { url }).expect(201)).body as DeliveryBody;
+
+    it('does not expose an endpoint to join a classmate delivery', async () => {
+      const deliveryA = await postDelivery(studentA, 'https://drive.google.com/drive/folders/a');
+
+      await api(app, studentB).put(`${deliveriesPath()}/${deliveryA.id}/participacao`).expect(404);
+
+      const responseB = (await api(app, studentB).get(deliveriesPath()).expect(200))
+        .body as DeliveriesListBody;
+      expect(responseB).toEqual({ minhaEntregaId: null, entregas: [] });
+    });
+
+    it('keeps a student without delivery pending while a classmate delivers', async () => {
+      const deliveryA = await postDelivery(studentA, 'https://drive.google.com/drive/folders/a');
+
+      const tutorView = (await api(app, ownerTutor).get(deliveriesPath()).expect(200))
+        .body as DeliveriesListBody;
+      expect(tutorView.entregas.map((delivery) => delivery.enviadoPor.id)).toEqual([studentA.id]);
+      expect(tutorView.entregas).toEqual([deliveryA]);
+
+      const stored = await dataSource.query<[{ count: number }]>(
+        'SELECT COUNT(*)::int AS count FROM problem_deliveries WHERE submitted_by = $1;',
+        [studentB.id],
+      );
+      expect(stored[0].count).toBe(0);
+    });
+
+    it('does not show a delivery in another problem of the same room', async () => {
+      const secondProblem = await api(app, ownerTutor)
+        .post(`/salas/${roomId}/problemas`, { titulo: 'Segundo problema' })
+        .expect(201);
+      const secondProblemId = (secondProblem.body as { id: string }).id;
+      await postDelivery(studentA, 'https://drive.google.com/drive/folders/a');
+
+      for (const member of [studentA, ownerTutor]) {
+        const response = (
+          await api(app, member).get(deliveriesPath(roomId, secondProblemId)).expect(200)
+        ).body as DeliveriesListBody;
+        expect(response).toEqual({ minhaEntregaId: null, entregas: [] });
+      }
+    });
+
+    it('does not change attendance or grades when a student delivers', async () => {
+      const session = await api(app, ownerTutor)
+        .post(`/salas/${roomId}/problemas/${problemId}/sessoes`, {
+          titulo: 'Abertura',
+          descricao: null,
+          data: '01-10-2026',
+        })
+        .expect(201);
+      const sessionId = (session.body as { id: string }).id;
+      await dataSource.query(
+        "INSERT INTO attendances (session_id, student_id, status, recorded_by) VALUES ($1, $2, 'ABSENT', $3);",
+        [sessionId, studentA.id, ownerTutor.id],
+      );
+
+      await postDelivery(studentA, 'https://drive.google.com/drive/folders/a');
+
+      const attendances = await dataSource.query<Array<{ student_id: string; status: string }>>(
+        'SELECT student_id, status FROM attendances WHERE session_id = $1;',
+        [sessionId],
+      );
+      expect(attendances).toEqual([{ student_id: studentA.id, status: 'ABSENT' }]);
+      expect(await dataSource.query('SELECT * FROM problem_grades;')).toEqual([]);
+      expect(await dataSource.query('SELECT * FROM session_grades;')).toEqual([]);
+    });
+  });
 });

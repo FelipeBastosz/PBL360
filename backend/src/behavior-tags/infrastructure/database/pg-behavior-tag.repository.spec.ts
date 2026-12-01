@@ -1,6 +1,14 @@
-import { IsNull, Not, type Repository } from 'typeorm';
+import { IsNull, Not, QueryFailedError, type Repository } from 'typeorm';
+import { ConflictError } from '@/shared/errors/application.error';
 import { BehaviorTag } from '../../domain/entities/behavior-tag.entity';
 import { PgBehaviorTagRepository } from './pg-behavior-tag.repository';
+
+const queryError = (driverError: { code?: string; constraint?: string }): QueryFailedError =>
+  new QueryFailedError(
+    'INSERT INTO behavior_tags ...',
+    [],
+    Object.assign(new Error('db'), driverError),
+  );
 
 describe('PgBehaviorTagRepository', () => {
   const setup = () => {
@@ -30,7 +38,7 @@ describe('PgBehaviorTagRepository', () => {
     });
   });
 
-  it('looks up tags, checks name ownership with and without an excluded id, and saves', async () => {
+  it('checks only active tags for name ownership with and without an excluded id', async () => {
     const { repository, subject } = setup();
     const tag = BehaviorTag.create({ tutorId: 't1', name: 'Comunicação' });
     repository.findOneBy.mockResolvedValue(tag);
@@ -38,14 +46,40 @@ describe('PgBehaviorTagRepository', () => {
     expect(repository.findOneBy).toHaveBeenCalledWith({ id: 'tag1' });
     repository.existsBy.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     await expect(subject.existsForTutorWithName('t1', 'X')).resolves.toBe(false);
-    expect(repository.existsBy).toHaveBeenLastCalledWith({ tutorId: 't1', name: 'X' });
+    expect(repository.existsBy).toHaveBeenLastCalledWith({
+      tutorId: 't1',
+      name: 'X',
+      active: true,
+    });
     await expect(subject.existsForTutorWithName('t1', 'X', 'tag1')).resolves.toBe(true);
     expect(repository.existsBy).toHaveBeenLastCalledWith({
       tutorId: 't1',
       name: 'X',
+      active: true,
       id: Not('tag1'),
     });
     repository.save.mockResolvedValue(tag);
     await expect(subject.save(tag)).resolves.toBe(tag);
+  });
+
+  it('translates active tag unique violations (23505) into ConflictError', async () => {
+    const { repository, subject } = setup();
+    const tag = BehaviorTag.create({ tutorId: 't1', name: 'Comunicação' });
+    repository.save.mockRejectedValueOnce(
+      queryError({ code: '23505', constraint: 'uq_behavior_tags_tutor_name_active' }),
+    );
+
+    await expect(subject.save(tag)).rejects.toThrow(
+      new ConflictError('Você já tem uma marcação com esse nome.'),
+    );
+  });
+
+  it('rethrows unrelated database errors on save', async () => {
+    const { repository, subject } = setup();
+    const tag = BehaviorTag.create({ tutorId: 't1', name: 'Comunicação' });
+    const otherError = queryError({ code: '23503', constraint: 'fk_behavior_tags_tutor' });
+    repository.save.mockRejectedValueOnce(otherError);
+
+    await expect(subject.save(tag)).rejects.toBe(otherError);
   });
 });

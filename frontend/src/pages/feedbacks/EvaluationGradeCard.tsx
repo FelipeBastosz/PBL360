@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { PencilSquareIcon, RectangleStackIcon, UserGroupIcon } from '@heroicons/react/24/outline';
 import type { ReceivedFeedbackResponse, ReceivedSessionComponents } from '@/types/feedback';
 import { formatDate } from '@/utils/date';
@@ -17,6 +18,7 @@ type EvaluationGradeCardProps = {
   nota?: number | null;
   subtitle?: string;
   feedback?: ReceivedFeedbackResponse | null;
+  children?: ReactNode;
 };
 
 // Card for sessions graded by self or peer assessment: the evaluation type replaces the author.
@@ -25,6 +27,7 @@ export function EvaluationGradeCard({
   nota,
   subtitle,
   feedback,
+  children,
 }: EvaluationGradeCardProps) {
   const { label, tone, componentGrade } = resolveEvaluationType(avaliacoes);
   const Icon = TONE_ICONS[tone];
@@ -52,6 +55,8 @@ export function EvaluationGradeCard({
           <GradeTile nota={nota ?? componentGrade} tone={tone} />
         </div>
       </header>
+
+      {children}
 
       {text && feedback && (
         <>

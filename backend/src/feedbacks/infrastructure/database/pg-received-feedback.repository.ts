@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 import { readReceivedFeedbackGrades } from './received-feedback-grades.reads';
+import { readReceivedGradeChanges } from './received-grade-changes.reads';
 import type {
   ReceivedFeedbackRepository,
   ReceivedProblemFeedbacks,
@@ -21,6 +22,7 @@ import {
   toGradeOnlySessionFeedback,
   toReceivedFeedback,
   toReceivedProblem,
+  visibleGradeChange,
 } from './received-feedback-row.mapper';
 
 @Injectable()
@@ -36,9 +38,11 @@ export class PgReceivedFeedbackRepository implements ReceivedFeedbackRepository 
       if (!row) return this.readGradeOnlySession(manager, sessionId, studentId);
       const { roomId, problemId } = row;
       const grades = await readReceivedFeedbackGrades(manager, roomId, problemId, studentId);
+      const changes = await readReceivedGradeChanges(manager, problemId, studentId);
       const newlyRead = await this.recordViews(manager, [row.id], studentId);
       const score = grades.sessions.get(sessionId) ?? null;
-      return toReceivedFeedback(row, newlyRead, score, grades.components?.get(sessionId));
+      const feedback = toReceivedFeedback(row, newlyRead, score, grades.components?.get(sessionId));
+      return { ...feedback, gradeChange: visibleGradeChange(changes, sessionId, score) };
     });
   }
 
@@ -56,7 +60,8 @@ export class PgReceivedFeedbackRepository implements ReceivedFeedbackRepository 
         [problemId, studentId],
       );
       const grades = await readReceivedFeedbackGrades(manager, roomId, problemId, studentId);
-      const result = toReceivedProblem(rows, sessions, new Set(), grades, evaluations);
+      const changes = await readReceivedGradeChanges(manager, problemId, studentId);
+      const result = toReceivedProblem(rows, sessions, new Set(), grades, evaluations, changes);
       return this.recordProblemViews(manager, result, studentId);
     });
   }
@@ -66,16 +71,26 @@ export class PgReceivedFeedbackRepository implements ReceivedFeedbackRepository 
       READ_SUBMITTED_SESSION_EVALUATION,
       [sessionId, studentId],
     );
-    if (!evaluation) return null;
-    const grades = await readReceivedFeedbackGrades(
-      manager,
-      evaluation.roomId,
-      evaluation.problemId,
-      studentId,
-    );
+    return evaluation ? this.toGradeOnlySession(manager, evaluation, studentId) : null;
+  }
+
+  // A tutor evaluation without text still shows its grade and the latest change to it.
+  private async toGradeOnlySession(
+    manager: EntityManager,
+    evaluation: SubmittedSessionEvaluationRow,
+    studentId: string,
+  ) {
+    const { roomId, problemId, sessionId } = evaluation;
+    const grades = await readReceivedFeedbackGrades(manager, roomId, problemId, studentId);
     const score = grades.sessions.get(sessionId) ?? null;
     if (score === null) return null;
-    return toGradeOnlySessionFeedback(evaluation, score, grades.components?.get(sessionId));
+    const changes = await readReceivedGradeChanges(manager, problemId, studentId);
+    const feedback = toGradeOnlySessionFeedback(
+      evaluation,
+      score,
+      grades.components?.get(sessionId),
+    );
+    return { ...feedback, gradeChange: visibleGradeChange(changes, sessionId, score) };
   }
 
   private async recordProblemViews(

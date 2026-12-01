@@ -1,21 +1,19 @@
 import { useState, useEffect, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { DocumentDuplicateIcon, CheckIcon } from '@heroicons/react/24/outline';
 import { FlowShell } from '@/components/layout/FlowShell';
-import { Button } from '@/components/ui/Button';
-import { TextField } from '@/components/ui/TextField';
-import { Alert } from '@/components/ui/Alert';
-import { Spinner } from '@/components/ui/Spinner';
 import { UserMenuButton } from '@/components/layout/UserMenu';
+import { Alert } from '@/components/ui/Alert';
+import { Button } from '@/components/ui/Button';
+import { Spinner } from '@/components/ui/Spinner';
+import { useAsyncAction } from '@/hooks/useAsyncAction';
 import { useAuth } from '@/hooks/useAuth';
 import { useForm } from '@/hooks/useForm';
-import { useAsyncAction } from '@/hooks/useAsyncAction';
-import { roomService } from '@/services/room.service';
-import { validateEditRoomForm, type EditRoomFormValues } from '@/utils/editRoomForm';
-import { buildRoomInviteUrl } from '@/utils/urlBuilder';
-import { ROUTES } from '@/routes/paths';
-import type { Room } from '@/types/room';
 import { useToast } from '@/hooks/useToast';
+import { ROUTES } from '@/routes/paths';
+import { roomService } from '@/services/room.service';
+import type { Room } from '@/types/room';
+import { validateEditRoomForm } from '@/utils/editRoomForm';
+import { EditRoomFields } from './EditRoomFields';
 
 function parseRoomName(fullName: string) {
   const parts = fullName.split(' - ');
@@ -24,93 +22,6 @@ function parseRoomName(fullName: string) {
     return { disciplina: parts.join(' - '), turma };
   }
   return { disciplina: fullName, turma: '' };
-}
-
-function CopyField({
-  label,
-  value,
-  displayValue,
-}: {
-  label: string;
-  value: string;
-  displayValue?: string;
-}) {
-  const [copied, setCopied] = useState(false);
-
-  function handleCopy() {
-    navigator.clipboard.writeText(value);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
-
-  return (
-    <TextField
-      label={label}
-      value={displayValue ?? value}
-      onChange={() => {}}
-      disabled
-      endAdornment={
-        <button
-          type="button"
-          onClick={handleCopy}
-          aria-label={`Copiar ${label}`}
-          className="rounded-md p-1.5 text-brand-accent hover:bg-subtle"
-        >
-          {copied ? (
-            <CheckIcon className="size-5 text-success" />
-          ) : (
-            <DocumentDuplicateIcon className="size-5" />
-          )}
-        </button>
-      }
-    />
-  );
-}
-
-function EditRoomFields({
-  room,
-  disciplina,
-  form,
-}: {
-  room: Room;
-  disciplina: string;
-  form: ReturnType<typeof useForm<EditRoomFormValues>>;
-}) {
-  const inviteUrl = buildRoomInviteUrl(room.codigoSala);
-  const displayUrl = inviteUrl.replace(/^https?:\/\//, '');
-
-  return (
-    <div className="flex flex-col gap-5">
-      <TextField
-        label="Código da Disciplina"
-        value={room.codigoDisciplina}
-        disabled
-        onChange={() => {}}
-      />
-      <TextField label="Nome da Disciplina" value={disciplina} disabled onChange={() => {}} />
-
-      <TextField
-        label="Turma"
-        placeholder="ex.: TP01"
-        value={form.values.turma}
-        onChange={(v) => form.setValue('turma', v)}
-        error={form.errors.turma}
-      />
-      <TextField
-        label="Semestre"
-        placeholder="ex.: 2026.2"
-        value={form.values.semestre}
-        onChange={(v) => form.setValue('semestre', v)}
-        error={form.errors.semestre}
-      />
-
-      <div className="my-2 h-px w-full bg-subtle" />
-
-      <CopyField label="Código de Acesso" value={room.codigoSala} />
-
-      <CopyField label="Link de Convite" value={inviteUrl} displayValue={displayUrl} />
-    </div>
-  );
 }
 
 function EditRoomForm({ room }: { room: Room }) {
@@ -145,7 +56,7 @@ function EditRoomForm({ room }: { room: Room }) {
 
       <EditRoomFields room={room} disciplina={disciplina} form={form} />
 
-      <div className="mt-8 flex flex-col gap-4">
+      <div className="mt-4 flex w-full flex-col gap-3 sm:mx-auto sm:max-w-sm">
         <Button type="submit" isLoading={isLoading}>
           Salvar alterações
         </Button>
@@ -176,6 +87,7 @@ export default function EditRoomPage() {
       title="Editar turma"
       subtitle="Dados da disciplina"
       backTo={ROUTES.manageRooms}
+      size="wide"
       trailing={<UserMenuButton user={user} className="ring-2 ring-brand-on-primary/20" />}
     >
       {isLoading ? (

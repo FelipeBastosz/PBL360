@@ -12,7 +12,7 @@ export default function ResetPasswordSuccessPage() {
 
   return (
     <FlowShell title="Recuperar Senha" backTo={ROUTES.login} backLabel="Voltar para o login">
-      <div className="pt-16 lg:pt-4">
+      <div className="pt-10 sm:pt-0">
         <SuccessState
           title="Senha alterada com sucesso!"
           action={

@@ -30,8 +30,8 @@ export function ProblemGradesTableToggle({
         >
           <span
             className={cn(
-              'pointer-events-none inline-block size-5 rounded-full bg-white shadow-md transform transition duration-200 ease-in-out',
-              hideNames ? 'translate-x-5' : 'translate-x-0',
+              'pointer-events-none inline-block size-5 rounded-full shadow-md transform transition duration-200 ease-in-out',
+              hideNames ? 'translate-x-5 bg-white dark:bg-surface' : 'translate-x-0 bg-white',
             )}
           />
         </button>
