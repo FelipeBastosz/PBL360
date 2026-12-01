@@ -30,10 +30,12 @@ function sentToken(error: unknown): boolean {
 
 function isInvalidCurrentPassword(error: unknown, apiError: ApiError): boolean {
   if (!axios.isAxiosError(error)) return false;
+  const method = error.config?.method?.toLowerCase();
   const url = error.config?.url ?? '';
   return (
-    url.includes('/usuarios/minha-senha') &&
-    apiError.messages.some((message) => /senha atual/i.test(message))
+    method === 'patch' &&
+    /\/usuarios\/minha-senha(?:\?.*)?$/.test(url) &&
+    apiError.messages.some((message) => typeof message === 'string' && /senha atual/i.test(message))
   );
 }
 

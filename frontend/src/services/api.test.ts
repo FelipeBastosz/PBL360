@@ -114,4 +114,43 @@ describe('api client', () => {
     expect(onUnauthorized).not.toHaveBeenCalled();
     unsubscribe();
   });
+
+  it('logs out when PATCH /usuarios/minha-senha fails with 401 due to expired or invalid JWT', async () => {
+    saveSession();
+    const onUnauthorized = vi.fn();
+    const unsubscribe = setUnauthorizedHandler(onUnauthorized);
+    api.defaults.adapter = respondWith(401, { statusCode: 401, message: 'Token expirado.' });
+
+    await expect(api.patch('/usuarios/minha-senha', {})).rejects.toBeInstanceOf(ApiError);
+
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+    unsubscribe();
+  });
+
+  it('logs out when PATCH /usuarios/minha-senha returns 401 with null or empty payload', async () => {
+    saveSession();
+    const onUnauthorized = vi.fn();
+    const unsubscribe = setUnauthorizedHandler(onUnauthorized);
+    api.defaults.adapter = respondWith(401, null);
+
+    await expect(api.patch('/usuarios/minha-senha', {})).rejects.toBeInstanceOf(ApiError);
+
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+    unsubscribe();
+  });
+
+  it('logs out when another authenticated route returns 401 mentioning senha atual', async () => {
+    saveSession();
+    const onUnauthorized = vi.fn();
+    const unsubscribe = setUnauthorizedHandler(onUnauthorized);
+    api.defaults.adapter = respondWith(401, {
+      statusCode: 401,
+      message: 'A senha atual não autoriza acesso a esta rota.',
+    });
+
+    await expect(api.patch('/salas/sala-1', {})).rejects.toBeInstanceOf(ApiError);
+
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+    unsubscribe();
+  });
 });
