@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
+import { skipIfBackendUnavailable } from './helpers/api';
 
-test.describe('Login Page', () => {
+test.describe('Login Page (Full-Stack E2E)', () => {
   test.beforeEach(async ({ page }) => {
+    await skipIfBackendUnavailable();
     await page.goto('/entrar');
   });
 
@@ -32,17 +34,6 @@ test.describe('Login Page', () => {
   });
 
   test('should show error alert when submitting invalid credentials', async ({ page }) => {
-    await page.route('**/api/autenticacao/login', async (route) => {
-      await route.fulfill({
-        status: 401,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          statusCode: 401,
-          message: 'E-mail ou senha inválidos.',
-        }),
-      });
-    });
-
     await page.getByLabel('Email Institucional').fill('carlos@uefs.br');
     await page.getByPlaceholder('Informe sua senha').fill('senhaErrada');
     await page.getByRole('button', { name: 'Entrar' }).click();
@@ -54,32 +45,11 @@ test.describe('Login Page', () => {
   test('should login successfully with valid credentials and redirect to /turmas', async ({
     page,
   }) => {
-    await page.route('**/api/autenticacao/login', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          token: 'mock-jwt-token',
-          expiraEm: new Date(Date.now() + 3600 * 1000).toISOString(),
-          usuario: {
-            id: 'user-tutor-1',
-            nome: 'Carlos Silva',
-            email: 'carlos@uefs.br',
-            tipo: 'PROFESSOR',
-            ativo: true,
-          },
-        }),
-      });
-    });
-
-    await page.route('**/api/salas', async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
-    });
-
     await page.getByLabel('Email Institucional').fill('carlos@uefs.br');
-    await page.getByPlaceholder('Informe sua senha').fill('senhaSegura123');
+    await page.getByPlaceholder('Informe sua senha').fill('senha-secreta');
     await page.getByRole('button', { name: 'Entrar' }).click();
 
-    await expect(page).toHaveURL(/\/turmas/);
+    await expect(page).toHaveURL(/\/turmas/, { timeout: 10_000 });
+    await expect(page.getByRole('heading', { level: 2, name: /Minhas turmas/i })).toBeVisible();
   });
 });

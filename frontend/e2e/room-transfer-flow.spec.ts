@@ -48,6 +48,7 @@ test.describe('E2E Full-Stack: transferência de propriedade da turma', () => {
 
     await fabButton.click();
     await expect(page.getByRole('button', { name: 'Transferir turma' })).not.toBeVisible();
+    await fabButton.click();
 
     await logout(page);
     await loginAsCoTutor(page);

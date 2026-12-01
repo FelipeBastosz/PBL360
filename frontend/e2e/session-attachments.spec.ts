@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { applySession, signInViaApi } from './helpers/api';
 import {
   createIsolatedRoom,
   loginAsStudent,
@@ -39,44 +40,20 @@ async function sendApi<T>(
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-async function loginViaApi(request: APIRequestContext, email: string) {
-  const res = await request.post('/api/autenticacao/login', {
-    data: { email, senha: 'senha-secreta' },
-  });
-  if (!res.ok()) {
-    throw new Error(`Falha ao autenticar ${email}: HTTP ${res.status()} - ${await res.text()}`);
-  }
-  const body = (await res.json()) as { token: string; usuario: { id: string; nome: string } };
+async function loginViaApi(_request: APIRequestContext, email: string) {
+  const session = await signInViaApi(email);
   return {
-    token: body.token,
-    userId: body.usuario.id,
-    firstName: body.usuario.nome.trim().split(/\s+/)[0] ?? '',
+    token: session.token,
+    userId: session.usuario.id,
+    firstName: session.usuario.nome.trim().split(/\s+/)[0] ?? '',
   };
 }
 
 async function loginAsSecondStudent(page: Page) {
-  await page.goto('/entrar');
-  await page.getByLabel('Email Institucional').fill('20240002@discente.uefs.br');
-  await page.getByPlaceholder('Informe sua senha').fill('senha-secreta');
-  await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page).toHaveURL(/\/turmas/, { timeout: 10_000 });
-  await page.evaluate(async () => {
-    const stored = localStorage.getItem('pbl360.session');
-    const token = stored ? (JSON.parse(stored) as { token?: string }).token : undefined;
-    if (!token) return;
-    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
-    const statusRes = await fetch('/api/usuarios/meu-aceite-termo', { headers });
-    if (!statusRes.ok) return;
-    const status = (await statusRes.json()) as { aceito: boolean; versaoVigente: string };
-    if (!status.aceito) {
-      await fetch('/api/usuarios/meu-aceite-termo', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ versao: status.versaoVigente }),
-      });
-    }
-  });
+  const session = await signInViaApi('20240002@discente.uefs.br');
+  await applySession(page, session);
   await page.goto('/turmas');
+  await expect(page).toHaveURL(/\/turmas/, { timeout: 10_000 });
 }
 
 async function getRoomCode(request: APIRequestContext, token: string, roomId: string) {

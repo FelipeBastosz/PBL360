@@ -1,5 +1,5 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios';
-import { toApiError } from './apiError';
+import { type ApiError, toApiError } from './apiError';
 import { sessionStore } from './sessionStore';
 
 type UnauthorizedHandler = () => void;
@@ -28,9 +28,22 @@ function sentToken(error: unknown): boolean {
   return axios.isAxiosError(error) && Boolean(error.config?.headers?.Authorization);
 }
 
+function isInvalidCurrentPassword(error: unknown, apiError: ApiError): boolean {
+  if (!axios.isAxiosError(error)) return false;
+  const method = error.config?.method?.toLowerCase();
+  const url = error.config?.url ?? '';
+  return (
+    method === 'patch' &&
+    /\/usuarios\/minha-senha(?:\?.*)?$/.test(url) &&
+    apiError.messages.some((message) => typeof message === 'string' && /senha atual/i.test(message))
+  );
+}
+
 function rejectAsApiError(error: unknown): Promise<never> {
   const apiError = toApiError(error);
-  if (apiError.status === 401 && sentToken(error)) unauthorizedHandler?.();
+  if (apiError.status === 401 && sentToken(error) && !isInvalidCurrentPassword(error, apiError)) {
+    unauthorizedHandler?.();
+  }
   return Promise.reject(apiError);
 }
 

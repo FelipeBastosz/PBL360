@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { signInViaApi } from './helpers/api';
 import {
   createIsolatedRoom,
   loginAsStudent,
@@ -45,20 +46,14 @@ async function sendApi<T>(
 }
 
 async function loginViaApi(
-  request: APIRequestContext,
+  _request: APIRequestContext,
   email: string,
 ): Promise<{ token: string; userId: string; firstName: string }> {
-  const res = await request.post('/api/autenticacao/login', {
-    data: { email, senha: 'senha-secreta' },
-  });
-  if (!res.ok()) {
-    throw new Error(`Falha ao autenticar ${email}: HTTP ${res.status()} - ${await res.text()}`);
-  }
-  const body = (await res.json()) as { token: string; usuario: { id: string; nome: string } };
+  const session = await signInViaApi(email);
   return {
-    token: body.token,
-    userId: body.usuario.id,
-    firstName: body.usuario.nome.trim().split(/\s+/)[0] ?? '',
+    token: session.token,
+    userId: session.usuario.id,
+    firstName: session.usuario.nome.trim().split(/\s+/)[0] ?? '',
   };
 }
 
