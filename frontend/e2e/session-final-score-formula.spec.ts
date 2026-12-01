@@ -188,9 +188,8 @@ test.describe('Session Final Score Formula (Full-Stack E2E)', () => {
     const perfTab = page.getByRole('button', { name: 'Fórmulas de Desempenho' });
     const finalTab = page.getByRole('button', { name: 'Fórmula da Nota Final' });
     await perfTab.click();
-    await expect(perfTab).toHaveClass(/border-white/);
+    await expect(sessionInput).not.toBeVisible();
     await finalTab.click();
-    await expect(finalTab).toHaveClass(/border-white/);
     await expect(sessionInput).toBeVisible();
   });
 
@@ -298,7 +297,7 @@ test.describe('Session Final Score Formula (Full-Stack E2E)', () => {
         await route.fulfill({
           status: 500,
           contentType: 'application/json',
-          body: JSON.stringify({ mensagem: 'Falha interna no servidor.' }),
+          body: JSON.stringify({ statusCode: 500, message: 'Falha interna no servidor.' }),
         });
         return;
       }

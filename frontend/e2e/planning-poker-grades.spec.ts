@@ -168,18 +168,23 @@ test.describe('Planning poker grades (Full-Stack E2E)', () => {
     });
 
     await applySession(page, carlos);
+    const wsReady = page.waitForEvent('websocket', (ws) => ws.url().includes('/socket.io/'));
     await page.goto(`${sessionPath}/avaliar`);
+    await wsReady;
 
-    const anaCard = page.locator('article, li, div').filter({ hasText: 'Ana Souza' }).first();
+    const anaCard = page
+      .getByRole('heading', { level: 3, name: 'Ana Souza' })
+      .locator('..')
+      .locator('..');
     await expect(anaCard).toBeVisible();
-    await expect(page.getByText('Pendente').first()).toBeVisible();
+    await expect(anaCard).toContainText('Pendente');
 
     await apiRequest(carlos.token, `/sessoes/${sessionId}/poker/rodadas/${roundId}/decisao`, {
       method: 'POST',
       body: JSON.stringify({ acao: 'ACEITAR' }),
     });
 
-    await expect(page.getByText('Avaliada · 8,8')).toBeVisible({ timeout: 10_000 });
+    await expect(anaCard).toContainText('Avaliada · 8,8', { timeout: 10_000 });
   });
 
   test('student can no longer vote once the round is decided via real websocket event', async ({
@@ -190,7 +195,9 @@ test.describe('Planning poker grades (Full-Stack E2E)', () => {
     );
 
     await applySession(page, joao);
+    const wsReady = page.waitForEvent('websocket', (ws) => ws.url().includes('/socket.io/'));
     await page.goto(`${sessionPath}/planning-poker`);
+    await wsReady;
 
     await expect(page.getByRole('button', { name: 'Votar' })).toBeVisible();
 

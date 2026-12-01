@@ -31,9 +31,13 @@ let editableRoomId: string;
 test.beforeAll(async () => {
   await skipIfBackendUnavailable();
   teacherSession = await signInViaApi('carlos@uefs.br');
-  const rooms = await apiRequest<Array<{ id: string }>>(teacherSession.token, '/salas');
-  expect(rooms.length).toBeGreaterThan(0);
-  editableRoomId = rooms[0].id;
+  const rooms = await apiRequest<Array<{ id: string; professorResponsavelId: string }>>(
+    teacherSession.token,
+    '/salas',
+  );
+  const ownedRoom = rooms.find((room) => room.professorResponsavelId === teacherSession.usuario.id);
+  expect(ownedRoom).toBeDefined();
+  editableRoomId = ownedRoom!.id;
 });
 
 for (const viewport of VIEWPORTS) {

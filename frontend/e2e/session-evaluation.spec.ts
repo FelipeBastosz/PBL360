@@ -377,7 +377,6 @@ test.describe('Session Student Evaluation - Feedback Templates (Full-Stack E2E)'
     });
 
     await page.goto('/turmas');
-    await page.goto('/turmas');
     await page.goto(evaluationUrl);
 
     const feedbackField = page.getByPlaceholder(/Escreva aqui um feedback para o\(a\) aluno\(a\)/i);
@@ -402,6 +401,7 @@ test.describe('Session Student Evaluation - Feedback Templates (Full-Stack E2E)'
     await page.getByRole('button', { name: 'Salvar rascunho' }).click();
     await Promise.all([evalSavePromise, feedbackSavePromise]);
 
+    await expect(page).not.toHaveURL(new RegExp(evaluationUrl));
     await page.goto(evaluationUrl);
     await expect(feedbackField).toHaveValue('');
     await expect(page.getByRole('textbox', { name: `Nota de ${criteria[0].nome}` })).toHaveValue(
