@@ -104,6 +104,19 @@ export async function skipIfBackendUnavailable() {
   }
 }
 
+async function acceptCurrentTermsIfNeeded(token: string) {
+  const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+  const statusRes = await fetch(`${API_URL}/usuarios/meu-aceite-termo`, { headers });
+  if (!statusRes.ok) return;
+  const status = (await statusRes.json()) as { aceito: boolean; versaoVigente: string };
+  if (status.aceito) return;
+  await fetch(`${API_URL}/usuarios/meu-aceite-termo`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ versao: status.versaoVigente }),
+  });
+}
+
 export async function signInViaApi(
   email: string,
   password = DEFAULT_PASSWORD,
@@ -139,37 +152,25 @@ export async function signInViaApi(
     throw new Error(`Falha ao autenticar ${email}: HTTP ${res?.status ?? 'unknown'}`);
   }
   const session = (await res.json()) as AuthSession;
-
-  if (autoAcceptTerms) {
-    const headers = {
-      Authorization: `Bearer ${session.token}`,
-      'Content-Type': 'application/json',
-    };
-    const statusRes = await fetch(`${API_URL}/usuarios/meu-aceite-termo`, { headers });
-    if (statusRes.ok) {
-      const status = (await statusRes.json()) as { aceito: boolean; versaoVigente: string };
-      if (!status.aceito) {
-        await fetch(`${API_URL}/usuarios/meu-aceite-termo`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ versao: status.versaoVigente }),
-        });
-      }
-    }
-  }
+  if (autoAcceptTerms) await acceptCurrentTermsIfNeeded(session.token);
 
   sessionCache.set(keyHash, session);
   writeDiskSession(keyHash, session);
   return session;
 }
 
+let seedCounter = 0;
+
 export async function applySession(page: Page, session: AuthSession) {
-  await page.addInitScript((storedSession: AuthSession) => {
-    const marker = '__pbl360_e2e_seeded';
-    if (sessionStorage.getItem(marker) === storedSession.token) return;
-    localStorage.setItem('pbl360.session', JSON.stringify(storedSession));
-    sessionStorage.setItem(marker, storedSession.token);
-  }, session);
+  const markerKey = `__pbl360_e2e_seed_${++seedCounter}`;
+  await page.addInitScript(
+    ({ storedSession, key }: { storedSession: AuthSession; key: string }) => {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, '1');
+      localStorage.setItem('pbl360.session', JSON.stringify(storedSession));
+    },
+    { storedSession: session, key: markerKey },
+  );
 }
 
 export async function apiRequest<T = unknown>(
