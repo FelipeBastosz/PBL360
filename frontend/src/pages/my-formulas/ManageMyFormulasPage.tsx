@@ -81,7 +81,7 @@ function ManageActions({
         onClick={onSubmit}
         disabled={!hasSelection}
         className={cn(
-          'w-full rounded-[14px] bg-brand-primary py-3.5 text-base font-bold text-white shadow-lg transition-transform active:scale-[0.98]',
+          'w-full rounded-[14px] border border-brand-primary-border bg-brand-primary py-3.5 text-base font-bold text-brand-on-primary shadow-lg transition-transform active:scale-[0.98]',
           !hasSelection ? 'opacity-60 cursor-not-allowed' : 'hover:bg-brand-primary-hover',
         )}
       >

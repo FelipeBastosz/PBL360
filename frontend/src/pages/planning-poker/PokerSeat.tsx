@@ -8,14 +8,15 @@ const DISC =
   'relative flex size-[50px] items-center justify-center rounded-full text-base font-semibold text-white select-none max-[359px]:size-[42px] max-[359px]:text-[13px] lg:size-14';
 
 const DISC_VARIANTS: Partial<Record<SeatVariant, string>> = {
-  student: 'border-[3px] border-white shadow-[0_6px_16px_-8px_var(--color-brand-shadow)]',
-  done: 'border-[3px] border-white opacity-55 shadow-[0_6px_16px_-8px_var(--color-brand-shadow)]',
-  choosable: 'cursor-pointer border-[3px] border-white shadow-[0_0_0_4px_rgb(158_158_255/0.6)]',
+  student: 'border-[3px] border-surface shadow-[0_6px_16px_-8px_var(--color-brand-shadow)]',
+  done: 'border-[3px] border-surface opacity-55 shadow-[0_6px_16px_-8px_var(--color-brand-shadow)]',
+  choosable:
+    'cursor-pointer border-[3px] border-surface shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-brand-accent)_45%,transparent)]',
   evaluated: 'border-2 border-dashed border-brand-accent shadow-[0_0_0_3px_var(--color-surface)]',
-  voted: 'border-[3px] border-brand-border shadow-[0_0_0_5px_rgb(158_158_255/0.35)]',
-  waitingVote: 'border-[3px] border-white opacity-40',
+  voted: 'border-[3px] border-brand-border shadow-[0_0_0_5px_var(--color-brand-ring)]',
+  waitingVote: 'border-[3px] border-surface opacity-40',
   anonVoted:
-    'border-[3px] border-brand-border bg-brand-primary shadow-[0_0_0_5px_rgb(158_158_255/0.35)]',
+    'border-[3px] border-brand-border bg-brand-primary shadow-[0_0_0_5px_var(--color-brand-ring)]',
   anonWaiting: 'border-2 border-dashed border-brand-accent/35 bg-brand-soft',
 };
 
@@ -39,7 +40,7 @@ function SeatDisc({ seat }: { seat: SeatView }) {
       {content}
       {hasCheck && (
         <span className="absolute -right-[5px] -bottom-[5px] flex size-5 items-center justify-center rounded-full bg-success ring-2 ring-surface">
-          <CheckIcon className="size-3 text-white" strokeWidth={3} aria-hidden />
+          <CheckIcon className="size-3 text-white dark:text-surface" strokeWidth={3} aria-hidden />
         </span>
       )}
     </>

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import { Spinner } from '@/components/ui/Spinner';
 import { useEscapeKey } from '@/hooks/useEscapeKey';
@@ -41,17 +42,29 @@ function AppearanceModalHeader({ isSaving, onClose }: { isSaving: boolean; onClo
 }
 
 export function AppearanceModal({ isOpen, onClose }: AppearanceModalProps) {
-  const { isSaving } = useUserPreferences();
+  const { isSaving, clearError } = useUserPreferences();
+  const dialogRef = useRef<HTMLDivElement>(null);
   useEscapeKey(isOpen, onClose);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    clearError();
+    dialogRef.current?.focus();
+    return () => {
+      clearError();
+    };
+  }, [isOpen, clearError]);
 
   if (!isOpen) return null;
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="appearance-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 focus:outline-none"
     >
       <button
         type="button"

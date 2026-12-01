@@ -21,7 +21,7 @@ export type TransferRoomModalProps = {
 function ModalHeader({ onClose }: { onClose: () => void }) {
   return (
     <div className="flex flex-col items-center gap-3 text-center">
-      <div className="flex size-12 items-center justify-center rounded-full bg-brand-50 text-brand-900">
+      <div className="flex size-12 items-center justify-center rounded-full bg-brand-soft text-brand-accent">
         <UserPlusIcon className="size-6" aria-hidden="true" />
       </div>
       <h2 id="transfer-room-title" className="text-xl font-bold text-ink">
@@ -31,7 +31,7 @@ function ModalHeader({ onClose }: { onClose: () => void }) {
         type="button"
         onClick={onClose}
         aria-label="Fechar"
-        className="absolute right-4 top-4 rounded-full p-1 text-ink/60 hover:bg-black/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-900"
+        className="absolute right-4 top-4 rounded-full p-1 text-ink/60 hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-accent"
       >
         <XMarkIcon className="size-6" />
       </button>
@@ -49,11 +49,7 @@ function EmptyTutorsBody({ onInvite, onCancel }: { onInvite: () => void; onCance
         </p>
       </div>
       <div className="mt-2 flex w-full flex-col gap-2">
-        <Button
-          type="button"
-          onClick={onInvite}
-          className="w-full bg-brand-900 text-white hover:bg-brand-800"
-        >
+        <Button type="button" onClick={onInvite} className="w-full">
           Adicionar co-tutor
         </Button>
         <Button
@@ -99,12 +95,7 @@ function SelectTutorBody({
         options={eligibleTutors.map((t) => ({ value: t.id, label: t.nome }))}
       />
       <div className="mt-2 flex w-full flex-col gap-2">
-        <Button
-          type="button"
-          disabled={!selectedTutorId}
-          onClick={onTransfer}
-          className="w-full bg-brand-900 text-white hover:bg-brand-800"
-        >
+        <Button type="button" disabled={!selectedTutorId} onClick={onTransfer} className="w-full">
           Transferir
         </Button>
         <Button
@@ -137,7 +128,7 @@ function TransferDialog({
       aria-labelledby="transfer-room-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-fade-in"
     >
-      <div className="relative max-h-full w-full max-w-sm overflow-y-auto rounded-[24px] border border-black/5 bg-white p-6 shadow-2xl animate-pop-in">
+      <div className="relative max-h-full w-full max-w-sm overflow-y-auto rounded-[24px] border border-border-subtle bg-elevated p-6 shadow-2xl animate-pop-in">
         <ModalHeader onClose={onClose} />
         {children}
       </div>

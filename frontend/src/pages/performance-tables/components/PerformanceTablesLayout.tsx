@@ -13,14 +13,14 @@ export function PerformanceTablesHeader() {
   const navigate = useNavigate();
 
   return (
-    <header className="shrink-0 border-b border-brand-primary-border bg-brand-primary text-white">
+    <header className="shrink-0 border-b border-brand-primary-border bg-brand-primary text-brand-on-primary">
       <div className={cn(PAGE_CONTAINER_CLASS, 'flex h-16 items-center justify-between')}>
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => navigate(-1)}
             aria-label="Voltar"
-            className="-ml-1 rounded-full p-2 transition-transform hover:bg-white/10 active:scale-90"
+            className="-ml-1 rounded-full p-2 transition-transform hover:bg-brand-on-primary/10 active:scale-90"
           >
             <ChevronLeftIcon className="size-6" strokeWidth={2} />
           </button>
@@ -72,7 +72,7 @@ export function PerformanceTablesFabMenu({
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
-          'flex size-14 items-center justify-center rounded-full bg-brand-primary text-white shadow-lg transition-transform',
+          'flex size-14 items-center justify-center rounded-full border border-brand-primary-border bg-brand-primary text-brand-on-primary shadow-lg transition-transform',
           isOpen ? 'rotate-45 bg-danger-solid' : '',
         )}
         aria-label="Ações de fórmula"

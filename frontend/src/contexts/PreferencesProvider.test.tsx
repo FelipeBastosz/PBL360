@@ -9,7 +9,7 @@ import { preferencesService } from '@/services/preferences.service';
 import { preferencesStore } from '@/services/preferencesStore';
 import { studentUser, tutorUser } from '@/testing/renderApp';
 import type { UserResponse } from '@/types/auth';
-import { resetPreferencesDom } from '@/utils/themeDom';
+import { applyPreferencesToDom, resetPreferencesDom } from '@/utils/themeDom';
 import { DEFAULT_SYSTEM_COLOR } from '@/utils/themePalette';
 
 vi.mock('@/services/preferences.service', () => ({
@@ -240,5 +240,41 @@ describe('PreferencesProvider', () => {
         '#9333EA',
       );
     });
+  });
+
+  it('resyncs DOM to confirmed preferences on no-op setColor/setTheme after an external DOM preview', async () => {
+    const user = userEvent.setup();
+    vi.mocked(preferencesService.getMyPreferences).mockResolvedValue({
+      tema: 'CLARO',
+      cor: '#166534',
+    });
+
+    renderWithUser(tutorUser);
+    await waitFor(() => expect(screen.getByTestId('color')).toHaveTextContent('#166534'));
+
+    // Simulate active color preview in DOM followed by clicking already-confirmed color
+    applyPreferencesToDom({ tema: 'CLARO', cor: '#FFFFFF' });
+    expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).toBe(
+      '#FFFFFF',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Cor verde' }));
+    expect(preferencesService.updateMyPreferences).not.toHaveBeenCalled();
+    expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).toBe(
+      '#166534',
+    );
+
+    // Simulate active preview in DOM followed by clicking already-confirmed theme
+    applyPreferencesToDom({ tema: 'CLARO', cor: '#000000' });
+    expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).toBe(
+      '#000000',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Ativar claro' }));
+    expect(preferencesService.updateMyPreferences).not.toHaveBeenCalled();
+    expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).toBe(
+      '#166534',
+    );
+    expect(document.documentElement.dataset.theme).toBe('light');
   });
 });

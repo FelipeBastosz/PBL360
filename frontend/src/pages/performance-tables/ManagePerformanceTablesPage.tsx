@@ -19,13 +19,13 @@ function ManageHeader() {
   const navigate = useNavigate();
 
   return (
-    <header className="shrink-0 border-b border-brand-primary-border bg-brand-primary text-white">
+    <header className="shrink-0 border-b border-brand-primary-border bg-brand-primary text-brand-on-primary">
       <div className={cn(PAGE_CONTAINER_CLASS, 'flex h-16 items-center justify-between')}>
         <div className="flex items-center gap-3">
           <button
             onClick={() => navigate(-1)}
             aria-label="Voltar"
-            className="-ml-1 rounded-full p-2 transition-[background-color,scale] duration-200 hover:bg-white/10 active:scale-90 focus-visible:outline-2 focus-visible:outline-white"
+            className="-ml-1 rounded-full p-2 transition-[background-color,scale] duration-200 hover:bg-brand-on-primary/10 active:scale-90 focus-visible:outline-2 focus-visible:outline-brand-on-primary"
           >
             <ChevronLeftIcon className="size-6" strokeWidth={2} />
           </button>
@@ -114,7 +114,7 @@ function ManageActions({
         onClick={onSubmit}
         disabled={!hasSelection}
         className={cn(
-          'w-full rounded-[14px] bg-brand-primary py-3.5 text-base font-bold text-white shadow-lg transition-transform active:scale-[0.98]',
+          'w-full rounded-[14px] border border-brand-primary-border bg-brand-primary py-3.5 text-base font-bold text-brand-on-primary shadow-lg transition-transform active:scale-[0.98]',
           !hasSelection ? 'opacity-60 cursor-not-allowed' : 'hover:bg-brand-primary-hover',
         )}
       >

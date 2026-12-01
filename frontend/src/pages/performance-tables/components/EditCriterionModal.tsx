@@ -63,7 +63,7 @@ function FormSubmitButton() {
     <div className="mt-3 flex justify-center">
       <button
         type="submit"
-        className="rounded-full bg-brand-primary px-8 py-2.5 text-sm font-bold text-white shadow-md hover:bg-brand-primary-hover"
+        className="rounded-full border border-brand-primary-border bg-brand-primary px-8 py-2.5 text-sm font-bold text-brand-on-primary shadow-md hover:bg-brand-primary-hover"
       >
         Salvar Edição
       </button>

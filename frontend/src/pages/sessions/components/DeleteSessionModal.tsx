@@ -38,7 +38,7 @@ function ModalActions({
         <Button
           type="button"
           onClick={onCancel}
-          className="h-12 w-full rounded-xl bg-brand-primary text-white hover:bg-brand-primary-hover"
+          className="h-12 w-full rounded-xl border border-brand-primary-border bg-brand-primary text-brand-on-primary hover:bg-brand-primary-hover"
         >
           Entendi
         </Button>

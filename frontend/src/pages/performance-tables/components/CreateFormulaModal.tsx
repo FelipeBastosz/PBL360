@@ -79,7 +79,7 @@ function CreateFormulaForm({
       <div className="mt-2 flex justify-center">
         <button
           type="submit"
-          className="rounded-full bg-brand-primary px-8 py-2.5 text-base font-bold text-white shadow-md transition-all hover:bg-brand-primary-hover active:scale-95"
+          className="rounded-full border border-brand-primary-border bg-brand-primary px-8 py-2.5 text-base font-bold text-brand-on-primary shadow-md transition-all hover:bg-brand-primary-hover active:scale-95"
         >
           Criar Fórmula
         </button>

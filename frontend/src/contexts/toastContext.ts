@@ -1,6 +1,6 @@
 import { createContext } from 'react';
 
-export type ToastTone = 'success' | 'error' | 'info';
+export type ToastTone = 'success' | 'error' | 'warning' | 'info';
 
 export type ToastInput = {
   tone: ToastTone;

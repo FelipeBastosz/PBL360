@@ -32,7 +32,7 @@ export function StudentPokerNotice({ sessionId, pokerPath }: StudentPokerNoticeP
 
   return (
     <div className="flex flex-col overflow-hidden rounded-2xl border border-border-subtle bg-elevated shadow-[0_14px_28px_-18px_var(--color-brand-shadow)]">
-      <div className="h-1 bg-brand-primary" />
+      <div className="h-1 bg-brand-stripe" />
       <div className="flex flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <LiveBadge />

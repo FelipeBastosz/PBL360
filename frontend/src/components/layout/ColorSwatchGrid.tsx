@@ -3,7 +3,7 @@ import { CheckIcon } from '@heroicons/react/24/outline';
 import type { SystemColorPreset } from '@/types/preferences';
 import { cn } from '@/utils/cn';
 import { getNextGridIndex } from '@/utils/gridNavigation';
-import { getColorDisplayName, SYSTEM_COLOR_PALETTE } from '@/utils/themePalette';
+import { getColorDisplayName, normalizeHexColor, SYSTEM_COLOR_PALETTE } from '@/utils/themePalette';
 
 const SWATCH_COLUMNS = 5;
 
@@ -56,7 +56,8 @@ export function ColorSwatchGrid({
   onSelect: (hex: string) => void;
 }) {
   const buttonsRef = useRef<Array<HTMLButtonElement | null>>([]);
-  const activeName = getColorDisplayName(selectedHex);
+  const normalizedSelected = normalizeHexColor(selectedHex);
+  const activeName = getColorDisplayName(normalizedSelected);
 
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const nextIndex = getNextGridIndex(
@@ -87,7 +88,7 @@ export function ColorSwatchGrid({
           <ColorSwatchButton
             key={preset.id}
             preset={preset}
-            isSelected={selectedHex === preset.hex}
+            isSelected={normalizedSelected === preset.hex}
             buttonRef={(el) => {
               buttonsRef.current[index] = el;
             }}
