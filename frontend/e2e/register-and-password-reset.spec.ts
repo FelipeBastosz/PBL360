@@ -9,6 +9,8 @@ test.describe('E2E Full-Stack: cadastro, verificação de conta e recuperação 
   test('cadastra professor real na API, valida código incorreto real e conclui verificação do código dinâmico', async ({
     page,
   }) => {
+    // Nota: o cadastro real persiste um usuário não verificado (e2e.reg.<ts>@uefs.br) no banco de testes,
+    // pois não existe endpoint público de exclusão de conta; pode ser limpo periodicamente no ambiente local.
     const email = `e2e.reg.${Date.now()}@uefs.br`;
     let mockValidCode = false;
 
@@ -85,8 +87,9 @@ test.describe('E2E Full-Stack: cadastro, verificação de conta e recuperação 
       });
     });
 
+    // Usa conta dedicada para não consumir o bucket STRICT_AUTH_LIMIT nem gerar tokens de recuperação para carlos@uefs.br.
     await page.goto('/recuperar-senha');
-    await page.getByLabel('Email Institucional').fill('carlos@uefs.br');
+    await page.getByLabel('Email Institucional').fill(`e2e.reset.${Date.now()}@uefs.br`);
     await page.getByRole('button', { name: 'Enviar' }).click();
 
     await expect(page).toHaveURL(/\/recuperar-senha\/codigo/, { timeout: 10_000 });

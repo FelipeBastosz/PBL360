@@ -110,7 +110,11 @@ test.describe('Session General Evaluations Flow (Full-Stack E2E)', () => {
     await applySession(page, carlos);
     await page.goto(session1Url);
 
-    const generalCard = page.locator('div.lg\\:col-span-2');
+    const generalCard = page
+      .getByRole('heading', { level: 3, name: 'Feedback Geral da Sessão' })
+      .locator('..')
+      .locator('..')
+      .locator('..');
     await expect(generalCard).toBeVisible();
     await expect(
       generalCard.getByRole('heading', { name: 'Feedback Geral da Sessão' }),
@@ -175,7 +179,11 @@ test.describe('Session General Evaluations Flow (Full-Stack E2E)', () => {
     await applySession(page, maria);
     await page.goto(session1Url);
 
-    const generalCard = page.locator('div.lg\\:col-span-2');
+    const generalCard = page
+      .getByRole('heading', { level: 3, name: 'Feedback Geral da Sessão' })
+      .locator('..')
+      .locator('..')
+      .locator('..');
     await expect(generalCard).toBeVisible();
     await expect(generalCard.getByText('Carlos Mendes')).toBeVisible();
     await expect(
@@ -206,6 +214,12 @@ test.describe('Session General Evaluations Flow (Full-Stack E2E)', () => {
   test('student accesses general and individual evaluation via feedback page under DA TURMA and INDIVIDUAL', async ({
     page,
   }) => {
+    await apiRequest(carlos.token, `/sessoes/${session1.id}/avaliacao-geral`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        texto: 'A turma demonstrou excelente argumentação e planejamento na sessão.',
+      }),
+    });
     await apiRequest(carlos.token, `/sessoes/${session1.id}/chamada`, {
       method: 'PUT',
       body: JSON.stringify({
