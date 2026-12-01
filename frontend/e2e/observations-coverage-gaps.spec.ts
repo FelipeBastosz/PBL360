@@ -1,16 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   apiRequest,
+  applySession,
   signInViaApi,
   skipIfBackendUnavailable,
   type AuthSession,
 } from './helpers/api';
 
 async function switchSession(page: Page, session: AuthSession) {
-  await page.goto('/entrar');
-  await page.evaluate((storedSession) => {
-    localStorage.setItem('pbl360.session', JSON.stringify(storedSession));
-  }, session);
+  await applySession(page, session);
 }
 
 async function createObservationScenario() {
