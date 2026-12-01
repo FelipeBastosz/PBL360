@@ -276,4 +276,44 @@ describe('PgFeedbackRepository', () => {
       'Failed to insert feedback.',
     );
   });
+
+  it('returns null when a feedback lookup finds no row', async () => {
+    const query = jest.fn().mockResolvedValue([]);
+    const repository = new PgFeedbackRepository(stub({ query }));
+
+    await expect(
+      Promise.all([
+        repository.findStudentProblemFeedback('problem-1', 'student-1'),
+        repository.findGeneralProblemFeedback('problem-1'),
+        repository.findStudentSessionFeedback('session-1', 'student-1'),
+      ]),
+    ).resolves.toEqual([null, null, null]);
+  });
+
+  it('maps the general and student session feedback rows', async () => {
+    const query = jest.fn().mockResolvedValue([feedbackRow]);
+    const repository = new PgFeedbackRepository(stub({ query }));
+
+    await expect(
+      Promise.all([
+        repository.findGeneralProblemFeedback('problem-1'),
+        repository.findStudentSessionFeedback('session-1', 'student-1'),
+      ]),
+    ).resolves.toMatchObject([{ id: 'feedback-1' }, { id: 'feedback-1' }]);
+  });
+
+  it('deletes the revisions before the feedback inside one transaction', async () => {
+    const managerQuery = jest.fn().mockResolvedValue([]);
+    const transaction = jest.fn((work: (manager: unknown) => Promise<unknown>) =>
+      work({ query: managerQuery }),
+    );
+    const repository = new PgFeedbackRepository(stub({ transaction }));
+
+    await repository.deleteById('feedback-1');
+
+    expect(managerQuery.mock.calls).toEqual([
+      [expect.stringContaining('feedback_revisions'), ['feedback-1']],
+      ['DELETE FROM feedback WHERE id = $1;', ['feedback-1']],
+    ]);
+  });
 });
