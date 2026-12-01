@@ -17,15 +17,13 @@ import { type RoomMembers, useRoomMembers } from './useRoomMembers';
 type MembersListProps = {
   members: RoomMembers;
   query: string;
-  // The photo route only lets students see their own photo; tutors see everyone's.
-  canSeePhotoOf: (userId: string) => boolean;
   onSelect: (member: SelectedMember) => void;
 };
 
 const notFoundMessage = (query: string) =>
   query.trim() ? 'Ninguém encontrado com esse nome.' : null;
 
-function StudentsSection({ members, query, canSeePhotoOf, onSelect }: MembersListProps) {
+function StudentsSection({ members, query, onSelect }: MembersListProps) {
   const students = members.students.filter((student) => matchesName(student.nome, query));
 
   return (
@@ -35,14 +33,13 @@ function StudentsSection({ members, query, canSeePhotoOf, onSelect }: MembersLis
       emptyMessage={notFoundMessage(query) ?? 'Nenhum aluno entrou nesta turma ainda.'}
     >
       {students.map((student) => {
-        const photoUserId = canSeePhotoOf(student.id) ? student.id : undefined;
         return (
           <MemberCard
             key={student.id}
             name={student.nome}
-            photoUserId={photoUserId}
+            photoUserId={student.id}
             showDetailsHint
-            onSelect={() => onSelect({ kind: 'student', student, photoUserId })}
+            onSelect={() => onSelect({ kind: 'student', student, photoUserId: student.id })}
           />
         );
       })}
@@ -75,7 +72,6 @@ function RoomMembers({ roomId }: { roomId: string }) {
   const { user } = useAuth();
   const isProfessor = user?.tipo === 'PROFESSOR';
   const { members, error } = useRoomMembers(roomId, isProfessor);
-  const canSeePhotoOf = (userId: string) => isProfessor || userId === user?.id;
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<SelectedMember | null>(null);
 
@@ -93,8 +89,8 @@ function RoomMembers({ roomId }: { roomId: string }) {
         {!error && !members && <Spinner className="mx-auto mt-10 size-8 text-brand-accent" />}
         {members && (
           <>
-            <StudentsSection {...{ members, query, canSeePhotoOf }} onSelect={setSelected} />
-            <TutorsSection {...{ members, query, canSeePhotoOf }} onSelect={setSelected} />
+            <StudentsSection {...{ members, query }} onSelect={setSelected} />
+            <TutorsSection {...{ members, query }} onSelect={setSelected} />
           </>
         )}
       </main>

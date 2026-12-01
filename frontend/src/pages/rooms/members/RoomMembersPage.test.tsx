@@ -237,14 +237,14 @@ describe('RoomMembersPage', () => {
       ).not.toBeInTheDocument();
     });
 
-    it('only loads the photo of the student who is signed in', async () => {
+    it('loads photos of all students when opened by a student', async () => {
       renderPage(classmate);
       await screen.findByText('Ana');
 
       await waitFor(() => {
         expect(userService.getPhoto).toHaveBeenCalledWith('s2');
+        expect(userService.getPhoto).toHaveBeenCalledWith('s1');
       });
-      expect(userService.getPhoto).not.toHaveBeenCalledWith('s1');
     });
   });
 });
