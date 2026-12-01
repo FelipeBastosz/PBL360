@@ -137,8 +137,17 @@ test.describe('Theme and color persistence, error handling, isolation, and keybo
 
     await page.getByRole('button', { name: 'Abrir menu da conta' }).click();
     await page.getByRole('button', { name: 'Personalização' }).click();
+
+    const saveDarkAndColor = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/usuarios/minhas-preferencias') &&
+        res.request().method() === 'PUT' &&
+        res.ok() &&
+        res.request().postData()?.includes('#4C1D95') === true,
+    );
     await page.getByRole('radio', { name: 'Escuro', exact: true }).click();
     await page.getByLabel('Código hexadecimal da cor').fill('#4C1D95');
+    await saveDarkAndColor;
 
     await expect
       .poll(() => readDomTheme(page))
@@ -161,7 +170,15 @@ test.describe('Theme and color persistence, error handling, isolation, and keybo
     await page.getByRole('button', { name: 'Personalização' }).click();
     const restoreBtn = page.getByRole('button', { name: 'Restaurar cor padrão' });
     await expect(restoreBtn).toBeEnabled();
+    const saveRestore = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/usuarios/minhas-preferencias') &&
+        res.request().method() === 'PUT' &&
+        res.ok() &&
+        res.request().postData()?.includes('#000077') === true,
+    );
     await restoreBtn.click();
+    await saveRestore;
 
     await expect
       .poll(() => readDomTheme(page))
@@ -257,8 +274,16 @@ test.describe('Theme and color persistence, error handling, isolation, and keybo
 
     await page.getByRole('button', { name: 'Abrir menu da conta' }).click();
     await page.getByRole('button', { name: 'Personalização' }).click();
+    const saveAccountA = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/usuarios/minhas-preferencias') &&
+        res.request().method() === 'PUT' &&
+        res.ok() &&
+        res.request().postData()?.includes('#9333EA') === true,
+    );
     await page.getByRole('radio', { name: 'Escuro', exact: true }).click();
     await page.getByLabel('Código hexadecimal da cor').fill('#9333EA');
+    await saveAccountA;
     await expect
       .poll(() => readDomTheme(page))
       .toMatchObject({
