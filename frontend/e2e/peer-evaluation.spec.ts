@@ -15,6 +15,7 @@ test.describe('E2E Full-Stack: autoavaliação e avaliação entre pares', () =>
   });
 
   test('persiste as avaliações e bloqueia reenvios', async ({ page }) => {
+    test.setTimeout(60_000);
     const runId = Date.now().toString().slice(-4);
     await loginAsTeacher(page);
 

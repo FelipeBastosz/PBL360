@@ -1,5 +1,10 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { skipIfBackendUnavailable } from './helpers/fullstack';
+import {
+  applySession,
+  signInViaApi,
+  skipIfBackendUnavailable,
+  type AuthSession,
+} from './helpers/api';
 
 const API = process.env.E2E_API_URL ?? 'http://localhost:3000/api';
 const PASSWORD = 'senha-secreta';
@@ -7,8 +12,7 @@ const TUTOR_EMAIL = 'carlos@uefs.br';
 const STUDENT_EMAILS = [1, 2, 3, 4].map((n) => `2024000${n}@discente.uefs.br`);
 const [ANA_EMAIL, JOAO_EMAIL] = STUDENT_EMAILS as [string, string];
 
-type LoginResponse = { token: string; expiraEm: string; usuario: { id: string; nome: string } };
-type Account = { token: string; id: string; nome: string; session: LoginResponse };
+type Account = { token: string; id: string; nome: string; session: AuthSession };
 type Scenario = {
   roomId: string;
   problemId: string;
@@ -34,32 +38,9 @@ async function send<T>(
   return (text ? JSON.parse(text) : null) as T;
 }
 
-// One API login per account: the auth endpoint is rate limited per identity.
-const accounts = new Map<string, Promise<Account>>();
-
-function signIn(request: APIRequestContext, email: string): Promise<Account> {
-  if (!accounts.has(email)) accounts.set(email, authenticate(request, email));
-  return accounts.get(email)!;
-}
-
-async function authenticate(request: APIRequestContext, email: string): Promise<Account> {
-  const session = await send<LoginResponse>(request, null, 'POST', '/autenticacao/login', {
-    email,
-    senha: PASSWORD,
-  });
-  const { token, usuario } = session;
-  const terms = await send<{ aceito: boolean; versaoVigente: string }>(
-    request,
-    token,
-    'GET',
-    '/usuarios/meu-aceite-termo',
-  );
-  if (!terms.aceito) {
-    await send(request, token, 'POST', '/usuarios/meu-aceite-termo', {
-      versao: terms.versaoVigente,
-    });
-  }
-  return { token, id: usuario.id, nome: usuario.nome, session };
+async function signIn(_request: APIRequestContext, email: string): Promise<Account> {
+  const session = await signInViaApi(email, PASSWORD);
+  return { token: session.token, id: session.usuario.id, nome: session.usuario.nome, session };
 }
 
 function today() {
@@ -207,11 +188,7 @@ async function decidePokerRoundWithTutorGrade(
 // Opens the app with the real session the backend issued, as the login screen would store it.
 async function signInBrowser(page: Page, request: APIRequestContext, email: string) {
   const { session } = await signIn(request, email);
-  await page.goto('/entrar');
-  await page.evaluate(
-    (value) => localStorage.setItem('pbl360.session', value),
-    JSON.stringify(session),
-  );
+  await applySession(page, session);
 }
 
 function gradeChangeNotice(scope: Page | Locator) {

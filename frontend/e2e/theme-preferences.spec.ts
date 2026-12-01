@@ -1,240 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
+import {
+  apiRequest,
+  applySession,
+  signInViaApi,
+  skipIfBackendUnavailable,
+  type AuthSession,
+} from './helpers/api';
 
-type PreferencesState = {
-  tema: 'CLARO' | 'ESCURO';
-  cor: string;
-};
-
-const PROFESSOR_USER = {
-  id: 'user-prof-theme-1',
-  nome: 'Carlos Mendes',
-  email: 'carlos@uefs.br',
-  tipo: 'PROFESSOR',
-  matricula: null,
-  possuiFoto: false,
-  ativo: true,
-  criadoEm: '2026-01-01T10:00:00.000Z',
-};
-
-const STUDENT_USER = {
-  id: 'user-student-theme-2',
-  nome: 'Ana Souza',
-  email: 'ana@discente.uefs.br',
-  tipo: 'ALUNO',
-  matricula: '20260001',
-  possuiFoto: false,
-  ativo: true,
-  criadoEm: '2026-01-02T10:00:00.000Z',
-};
-
-const MOCK_ROOMS = [
-  {
-    id: 'sala-1',
-    nome: 'Engenharia de Software - T01',
-    semestre: '2026.1',
-    codigoDisciplina: 'EXA863',
-    codigoSala: 'ES-2026',
-    professorResponsavelId: PROFESSOR_USER.id,
-    ativo: true,
-    criadoEm: '2026-01-10T10:00:00.000Z',
-    totalAlunos: 18,
-    totalProblemas: 2,
-  },
-];
-
-const MOCK_PROBLEMS = [
-  {
-    id: 'prob-1',
-    salaId: 'sala-1',
-    titulo: 'Problema 1 — Arquitetura Modular',
-    descricao: 'Definir arquitetura do sistema.',
-    criadoEm: '2026-01-11T10:00:00.000Z',
-  },
-];
-
-const MOCK_FORMULAS = [
-  {
-    id: 'tab-1',
-    nome: 'Fórmula Padrão PBL',
-    descricao: 'Critérios básicos de avaliação',
-    quantidadeCriterios: 3,
-    professorId: PROFESSOR_USER.id,
-    origem: 'PESSOAL',
-  },
-];
-
-async function setupStatefulApi(
-  page: Page,
-  options?: {
-    initialPreferences?: Record<string, PreferencesState>;
-    failNextPut?: () => boolean;
-  },
-) {
-  const prefsByToken: Record<string, PreferencesState> = {
-    'token-professor': { tema: 'CLARO', cor: '#000077' },
-    'token-student': { tema: 'CLARO', cor: '#000077' },
-    ...options?.initialPreferences,
-  };
-
-  const getToken = (authHeader?: string) => authHeader?.replace(/^Bearer\s+/i, '') ?? '';
-
-  await page.route('**/api/usuarios/meu-aceite-termo', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        aceito: true,
-        versaoAceita: '1.2',
-        aceitoEm: '2026-01-01T10:00:00.000Z',
-        versaoVigente: '1.2',
-      }),
-    }),
-  );
-
-  await page.route('**/api/termos-compromisso/vigente', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        versao: '1.2',
-        titulo: 'Termos de Uso e Política de Privacidade',
-        texto: 'Termos vigentes.',
-      }),
-    }),
-  );
-
-  await page.route('**/api/autenticacao/login', async (route) => {
-    const body = route.request().postDataJSON() as { email?: string };
-    const isStudent = body?.email === STUDENT_USER.email;
-    const usuario = isStudent ? STUDENT_USER : PROFESSOR_USER;
-    const token = isStudent ? 'token-student' : 'token-professor';
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        token,
-        expiraEm: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-        usuario,
-      }),
-    });
-  });
-
-  await page.route('**/api/usuarios/minhas-preferencias', async (route) => {
-    const token = getToken(route.request().headers()['authorization']);
-    const current = prefsByToken[token] ?? { tema: 'CLARO', cor: '#000077' };
-
-    if (route.request().method() === 'GET') {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(current),
-      });
-      return;
-    }
-
-    if (route.request().method() === 'PUT') {
-      if (options?.failNextPut?.()) {
-        await route.fulfill({
-          status: 500,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            statusCode: 500,
-            message: 'Erro interno ao salvar preferências.',
-          }),
-        });
-        return;
-      }
-
-      const payload = route.request().postDataJSON() as Partial<PreferencesState>;
-      const updated: PreferencesState = {
-        tema: payload.tema ?? current.tema,
-        cor: payload.cor ?? current.cor,
-      };
-      prefsByToken[token] = updated;
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(updated),
-      });
-    }
-  });
-
-  await page.route('**/api/usuarios/meu-perfil', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(PROFESSOR_USER),
-    }),
-  );
-
-  await page.route('**/api/salas', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(MOCK_ROOMS),
-    }),
-  );
-
-  await page.route('**/api/salas/minhas', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(MOCK_ROOMS),
-    }),
-  );
-
-  await page.route('**/api/salas/sala-1', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(MOCK_ROOMS[0]),
-    }),
-  );
-
-  await page.route('**/api/salas/sala-1/problemas', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(MOCK_PROBLEMS),
-    }),
-  );
-
-  await page.route('**/api/salas/sala-1/alunos', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-  );
-
-  await page.route('**/api/salas/sala-1/conversas**', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-  );
-
-  await page.route('**/api/tabelas-desempenho**', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(MOCK_FORMULAS),
-    }),
-  );
-
-  return prefsByToken;
-}
-
-async function seedSession(page: Page, role: 'professor' | 'student') {
-  const usuario = role === 'professor' ? PROFESSOR_USER : STUDENT_USER;
-  const token = role === 'professor' ? 'token-professor' : 'token-student';
-  await page.addInitScript(
-    ({ sessionToken, sessionUser }) => {
-      localStorage.setItem(
-        'pbl360.session',
-        JSON.stringify({
-          token: sessionToken,
-          expiraEm: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-          usuario: sessionUser,
-        }),
-      );
-    },
-    { sessionToken: token, sessionUser: usuario },
-  );
-}
+const DEFAULT_PREFERENCES = { tema: 'CLARO', cor: '#000077' } as const;
 
 async function readDomTheme(page: Page) {
   return page.evaluate(() => ({
@@ -247,6 +20,34 @@ async function readDomTheme(page: Page) {
   }));
 }
 
+let teacherSession: AuthSession;
+let studentSession: AuthSession;
+
+test.describe.configure({ mode: 'serial' });
+
+test.beforeAll(async () => {
+  await skipIfBackendUnavailable();
+  teacherSession = await signInViaApi('carlos@uefs.br');
+  studentSession = await signInViaApi('20240001@discente.uefs.br');
+});
+
+async function resetPreferences(token: string) {
+  await apiRequest(token, '/usuarios/minhas-preferencias', {
+    method: 'PUT',
+    body: JSON.stringify(DEFAULT_PREFERENCES),
+  });
+}
+
+test.beforeEach(async () => {
+  await resetPreferences(teacherSession.token);
+  await resetPreferences(studentSession.token);
+});
+
+test.afterAll(async () => {
+  if (teacherSession) await resetPreferences(teacherSession.token);
+  if (studentSession) await resetPreferences(studentSession.token);
+});
+
 for (const viewport of [
   { name: 'Desktop', width: 1280, height: 800 },
   { name: 'Mobile', width: 390, height: 844 },
@@ -257,8 +58,7 @@ for (const viewport of [
     test('applies dark mode and system color globally across screens, modals, and forms', async ({
       page,
     }) => {
-      await setupStatefulApi(page);
-      await seedSession(page, 'professor');
+      await applySession(page, teacherSession);
       await page.goto('/turmas');
 
       await page.getByRole('button', { name: 'Abrir menu da conta' }).click();
@@ -283,13 +83,14 @@ for (const viewport of [
       await page.getByRole('button', { name: 'Fechar informações adicionais' }).click();
       await page.getByRole('button', { name: 'Fechar menu' }).click();
 
-      // Navigate to room problems
-      await page.getByRole('link', { name: /Engenharia de Software/i }).click();
-      await expect(page).toHaveURL(/\/turmas\/sala-1\/problemas/);
+      // Navigate to seed room problems
+      await page
+        .getByRole('heading', { level: 3, name: 'Engenharia de Software - Turma A' })
+        .click();
+      await expect(page).toHaveURL(/\/turmas\/[^/]+\/problemas/);
       await expect(
-        page.getByRole('heading', { level: 1, name: 'Engenharia de Software' }),
+        page.getByRole('heading', { level: 3, name: /Problema 1 - Prontuário Eletrônico/i }),
       ).toBeVisible();
-      await expect(page.getByRole('link', { name: /Problema 1/i })).toBeVisible();
       await expect
         .poll(() => readDomTheme(page))
         .toMatchObject({
@@ -330,18 +131,23 @@ test.describe('Theme and color persistence, error handling, isolation, and keybo
   test('persists preferences across page reload, fresh login, and restores default color', async ({
     page,
   }) => {
-    await setupStatefulApi(page);
-    await page.goto('/entrar');
-
-    await page.getByLabel('Email Institucional').fill(PROFESSOR_USER.email);
-    await page.getByPlaceholder('Informe sua senha').fill('Senha@123');
-    await page.getByRole('button', { name: 'Entrar' }).click();
+    await applySession(page, teacherSession);
+    await page.goto('/turmas');
     await expect(page).toHaveURL(/\/turmas/);
 
     await page.getByRole('button', { name: 'Abrir menu da conta' }).click();
     await page.getByRole('button', { name: 'Personalização' }).click();
+
+    const saveDarkAndColor = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/usuarios/minhas-preferencias') &&
+        res.request().method() === 'PUT' &&
+        res.ok() &&
+        res.request().postData()?.includes('#4C1D95') === true,
+    );
     await page.getByRole('radio', { name: 'Escuro', exact: true }).click();
     await page.getByLabel('Código hexadecimal da cor').fill('#4C1D95');
+    await saveDarkAndColor;
 
     await expect
       .poll(() => readDomTheme(page))
@@ -350,7 +156,7 @@ test.describe('Theme and color persistence, error handling, isolation, and keybo
         brandPrimary: '#4C1D95',
       });
 
-    // Reload confirms persistence
+    // Reload confirms real PostgreSQL persistence
     await page.reload();
     await expect
       .poll(() => readDomTheme(page))
@@ -364,7 +170,15 @@ test.describe('Theme and color persistence, error handling, isolation, and keybo
     await page.getByRole('button', { name: 'Personalização' }).click();
     const restoreBtn = page.getByRole('button', { name: 'Restaurar cor padrão' });
     await expect(restoreBtn).toBeEnabled();
+    const saveRestore = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/usuarios/minhas-preferencias') &&
+        res.request().method() === 'PUT' &&
+        res.ok() &&
+        res.request().postData()?.includes('#000077') === true,
+    );
     await restoreBtn.click();
+    await saveRestore;
 
     await expect
       .poll(() => readDomTheme(page))
@@ -375,7 +189,7 @@ test.describe('Theme and color persistence, error handling, isolation, and keybo
     await expect(restoreBtn).toBeDisabled();
     await page.getByRole('button', { name: 'Fechar personalização' }).click();
 
-    // Logout resets DOM to light + #000077; re-login restores saved dark + #000077 from API
+    // Logout resets DOM to light + #000077; re-login restores saved dark + #000077 from real API
     await page.getByRole('button', { name: 'Sair da conta' }).click();
     await expect(page).toHaveURL(/\/entrar/);
     await expect
@@ -386,8 +200,8 @@ test.describe('Theme and color persistence, error handling, isolation, and keybo
         brandPrimary: '#000077',
       });
 
-    await page.getByLabel('Email Institucional').fill(PROFESSOR_USER.email);
-    await page.getByPlaceholder('Informe sua senha').fill('Senha@123');
+    await page.getByLabel('Email Institucional').fill('carlos@uefs.br');
+    await page.getByPlaceholder('Informe sua senha').fill('senha-secreta');
     await page.getByRole('button', { name: 'Entrar' }).click();
     await expect(page).toHaveURL(/\/turmas/);
     await expect
@@ -401,14 +215,12 @@ test.describe('Theme and color persistence, error handling, isolation, and keybo
   test('reverts to previous confirmed preferences and shows alert when PUT fails', async ({
     page,
   }) => {
-    let shouldFail = false;
-    await setupStatefulApi(page, {
-      initialPreferences: {
-        'token-professor': { tema: 'CLARO', cor: '#166534' },
-      },
-      failNextPut: () => shouldFail,
+    await apiRequest(teacherSession.token, '/usuarios/minhas-preferencias', {
+      method: 'PUT',
+      body: JSON.stringify({ tema: 'CLARO', cor: '#166534' }),
     });
-    await seedSession(page, 'professor');
+
+    await applySession(page, teacherSession);
     await page.goto('/turmas');
 
     await expect
@@ -418,7 +230,22 @@ test.describe('Theme and color persistence, error handling, isolation, and keybo
         brandPrimary: '#166534',
       });
 
-    shouldFail = true;
+    // Force a 500 server error ONLY on the next PUT to verify rollback behavior
+    await page.route('**/api/usuarios/minhas-preferencias', async (route) => {
+      if (route.request().method() === 'PUT') {
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            statusCode: 500,
+            message: 'Erro interno ao salvar preferências.',
+          }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
     await page.getByRole('button', { name: 'Abrir menu da conta' }).click();
     await page.getByRole('button', { name: 'Personalização' }).click();
     await page.getByRole('radio', { name: 'Escuro', exact: true }).click();
@@ -442,19 +269,21 @@ test.describe('Theme and color persistence, error handling, isolation, and keybo
   test('isolates preferences completely between Account A (professor) and Account B (student)', async ({
     page,
   }) => {
-    await setupStatefulApi(page);
-    await page.goto('/entrar');
-
-    // Login Account A (professor) and configure Dark + Lilás
-    await page.getByLabel('Email Institucional').fill(PROFESSOR_USER.email);
-    await page.getByPlaceholder('Informe sua senha').fill('Senha@123');
-    await page.getByRole('button', { name: 'Entrar' }).click();
-    await expect(page).toHaveURL(/\/turmas/);
+    await applySession(page, teacherSession);
+    await page.goto('/turmas');
 
     await page.getByRole('button', { name: 'Abrir menu da conta' }).click();
     await page.getByRole('button', { name: 'Personalização' }).click();
+    const saveAccountA = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/usuarios/minhas-preferencias') &&
+        res.request().method() === 'PUT' &&
+        res.ok() &&
+        res.request().postData()?.includes('#9333EA') === true,
+    );
     await page.getByRole('radio', { name: 'Escuro', exact: true }).click();
     await page.getByLabel('Código hexadecimal da cor').fill('#9333EA');
+    await saveAccountA;
     await expect
       .poll(() => readDomTheme(page))
       .toMatchObject({
@@ -474,8 +303,8 @@ test.describe('Theme and color persistence, error handling, isolation, and keybo
       });
 
     // Login Account B (student) — must keep its own default Light + #000077
-    await page.getByLabel('Email Institucional').fill(STUDENT_USER.email);
-    await page.getByPlaceholder('Informe sua senha').fill('Senha@123');
+    await page.getByLabel('Email Institucional').fill('20240001@discente.uefs.br');
+    await page.getByPlaceholder('Informe sua senha').fill('senha-secreta');
     await page.getByRole('button', { name: 'Entrar' }).click();
     await expect(page).toHaveURL(/\/turmas/);
 
@@ -489,8 +318,7 @@ test.describe('Theme and color persistence, error handling, isolation, and keybo
   });
 
   test('operates theme and color controls completely via keyboard', async ({ page }) => {
-    await setupStatefulApi(page);
-    await seedSession(page, 'professor');
+    await applySession(page, teacherSession);
     await page.goto('/turmas');
 
     const menuButton = page.getByRole('button', { name: 'Abrir menu da conta' });

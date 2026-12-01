@@ -1,4 +1,5 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
+import { apiRequest, applySession, signInViaApi } from './helpers/api';
 
 const API_BASE_URL = 'http://localhost:3000/api';
 
@@ -19,76 +20,30 @@ const PEER_VOTER_CREDENTIALS = {
   name: 'João Silva',
 };
 
-async function loginViaApi(email: string, password: string): Promise<string> {
-  const loginRes = await fetch(`${API_BASE_URL}/autenticacao/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, senha: password }),
-  });
-  expect(loginRes.ok).toBe(true);
-  const { token } = (await loginRes.json()) as { token: string };
-  return token;
-}
-
-async function ensureCommitmentTermAccepted(email: string, password: string): Promise<string> {
-  const token = await loginViaApi(email, password);
-  const termRes = await fetch(`${API_BASE_URL}/termos-compromisso/vigente`);
-  if (termRes.ok) {
-    const { versao } = (await termRes.json()) as { versao: string };
-    await fetch(`${API_BASE_URL}/usuarios/meu-aceite-termo`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ versao }),
-    });
-  }
-  return token;
-}
-
-async function authenticateViaUi(page: Page, email: string, password: string): Promise<void> {
-  await ensureCommitmentTermAccepted(email, password);
-  await page.goto('/entrar');
-
-  const emailInput = page.getByLabel('Email Institucional');
-  const passwordInput = page.getByPlaceholder('Informe sua senha');
-  const submitButton = page.getByRole('button', { name: 'Entrar' });
-
-  await expect(emailInput).toBeVisible();
-  await emailInput.fill(email);
-  await passwordInput.fill(password);
-  await submitButton.click();
-
+async function authenticateSession(page: Page, email: string, password: string): Promise<void> {
+  const session = await signInViaApi(email, password);
+  await applySession(page, session);
+  await page.goto('/turmas');
   await expect(page).toHaveURL(/\/turmas/, { timeout: 15000 });
 }
 
 async function castPeerVoteViaApi(sessionId: string, nota: number): Promise<void> {
-  const token = await ensureCommitmentTermAccepted(
+  const { token } = await signInViaApi(
     PEER_VOTER_CREDENTIALS.email,
     PEER_VOTER_CREDENTIALS.password,
   );
 
-  const stateRes = await fetch(`${API_BASE_URL}/sessoes/${sessionId}/poker`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  expect(stateRes.ok).toBe(true);
-  const state = (await stateRes.json()) as { rodadaAtual: { rodadaId: string } | null };
+  const state = await apiRequest<{ rodadaAtual: { rodadaId: string } | null }>(
+    token,
+    `/sessoes/${sessionId}/poker`,
+  );
   const roundId = state.rodadaAtual?.rodadaId;
   expect(roundId).toBeTruthy();
 
-  const voteRes = await fetch(
-    `${API_BASE_URL}/sessoes/${sessionId}/poker/rodadas/${roundId}/voto`,
-    {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ nota }),
-    },
-  );
-  expect(voteRes.ok).toBe(true);
+  await apiRequest(token, `/sessoes/${sessionId}/poker/rodadas/${roundId}/voto`, {
+    method: 'PUT',
+    body: JSON.stringify({ nota }),
+  });
 }
 
 test.describe('Planning Poker - Fluxo E2E Multi-Usuário e Persistente', () => {
@@ -127,7 +82,7 @@ test.describe('Planning Poker - Fluxo E2E Multi-Usuário e Persistente', () => {
       let sessionId = '';
 
       await test.step('Passo 1: Setup, Isolamento e Bloqueio Inicial (Contexto Professor)', async () => {
-        await authenticateViaUi(tutorPage, TUTOR_CREDENTIALS.email, TUTOR_CREDENTIALS.password);
+        await authenticateSession(tutorPage, TUTOR_CREDENTIALS.email, TUTOR_CREDENTIALS.password);
 
         const roomHeading = tutorPage.getByRole('heading', {
           level: 3,
@@ -284,7 +239,7 @@ test.describe('Planning Poker - Fluxo E2E Multi-Usuário e Persistente', () => {
         contexts.push(studentContext);
         const studentPage = await studentContext.newPage();
 
-        await authenticateViaUi(
+        await authenticateSession(
           studentPage,
           STUDENT_CREDENTIALS.email,
           STUDENT_CREDENTIALS.password,

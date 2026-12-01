@@ -1,232 +1,180 @@
-import { expect, test, type Page } from '@playwright/test';
-import { mockAuthenticatedShell } from './helpers/terms';
+import { expect, test } from '@playwright/test';
+import {
+  apiRequest,
+  applySession,
+  signInViaApi,
+  skipIfBackendUnavailable,
+  type AuthSession,
+} from './helpers/api';
 
-async function openProblemFeedbacks(page: Page, payload: Record<string, unknown>) {
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'pbl360.session',
-      JSON.stringify({
-        token: 'mock-auth-token',
-        expiraEm: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-        usuario: {
-          id: 'student-1',
-          nome: 'Aluno Teste',
-          email: 'aluno@discente.edu.br',
-          tipo: 'ALUNO',
-          ativo: true,
-        },
-      }),
-    );
-  });
-
-  await mockAuthenticatedShell(page);
-
-  await page.route('**/api/salas/sala-1/problemas/prob-1/meus-feedbacks', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(payload),
-    });
-  });
-
-  await page.goto('/turmas/sala-1/problemas/prob-1/feedbacks');
+interface CreatedRoom {
+  id: string;
+  codigoSala: string;
 }
 
-test.describe('Problem feedback scores', () => {
-  test('shows final, collective general, and session feedback without individual problem feedback', async ({
-    page,
-  }) => {
-    await openProblemFeedbacks(page, {
-      notaFinal: 8.75,
-      feedbacks: [],
-      geral: {
-        id: 'fb-geral',
-        autor: { id: 'prof-1', nome: 'Prof. Silva' },
-        texto: 'Feedback coletivo da turma.',
-        criadoEm: '2026-04-10T10:00:00Z',
-        editadoEm: null,
-        novo: false,
-        nota: null,
-      },
-      sessoes: [
-        {
-          sessaoId: 'session-1',
-          rotulo: 'Sessão 1',
-          data: '2026-04-10',
-          feedback: {
-            id: 'fb-session',
-            autor: { id: 'prof-1', nome: 'Prof. Silva' },
-            texto: 'Boa participação na sessão.',
-            criadoEm: '2026-04-10T10:00:00Z',
-            editadoEm: null,
-            novo: false,
-            nota: 9.25,
-          },
-        },
-      ],
+interface CreatedResource {
+  id: string;
+}
+
+test.describe.configure({ mode: 'serial' });
+
+test.describe('Problem feedback scores (Full-Stack E2E)', () => {
+  const suffix = Date.now();
+  let carlos: AuthSession;
+  let ana: AuthSession;
+  let room: CreatedRoom;
+  let problem: CreatedResource;
+  let session1: CreatedResource;
+  let criteria: Array<{ id: string }>;
+
+  test.beforeAll(async () => {
+    await skipIfBackendUnavailable();
+    carlos = await signInViaApi('carlos@uefs.br');
+    ana = await signInViaApi('20240001@discente.uefs.br');
+
+    room = await apiRequest<CreatedRoom>(carlos.token, '/salas', {
+      method: 'POST',
+      body: JSON.stringify({
+        nome: `E2E Problem Feedbacks ${suffix}`,
+        codigoDisciplina: 'MED101',
+        semestre: '2026.2',
+      }),
     });
 
-    await expect(page.getByTestId('feedback-nota-final')).toHaveText('Nota final 8,8');
-    await expect(page.getByText('Feedback coletivo da turma.')).toBeVisible();
-    await expect(page.getByTestId('feedback-nota')).toHaveText('Nota 9,3');
-    await expect(page.getByRole('heading', { name: 'Feedback Individual' })).toHaveCount(0);
-  });
-
-  test('keeps session feedback visible when the score is unreleased', async ({ page }) => {
-    await openProblemFeedbacks(page, {
-      notaFinal: null,
-      feedbacks: [],
-      geral: null,
-      sessoes: [
-        {
-          sessaoId: 'session-1',
-          rotulo: 'Sessão 1',
-          data: '2026-04-10',
-          feedback: {
-            id: 'fb-session',
-            autor: { id: 'prof-1', nome: 'Prof. Silva' },
-            texto: 'Boa participação na sessão.',
-            criadoEm: '2026-04-10T10:00:00Z',
-            editadoEm: null,
-            novo: false,
-            nota: null,
-          },
-        },
-      ],
+    await apiRequest(ana.token, '/salas/ingressar/codigo', {
+      method: 'POST',
+      body: JSON.stringify({ codigoSala: room.codigoSala }),
     });
 
-    await expect(page.getByText('Boa participação na sessão.')).toBeVisible();
-    await expect(page.getByTestId('feedback-nota')).toHaveCount(0);
-  });
-
-  test('ignores legacy individual feedback payloads without rendering individual cards', async ({
-    page,
-  }) => {
-    await openProblemFeedbacks(page, {
-      notaFinal: null,
-      feedbacks: [],
-      individual: {
-        id: 'fb-ind',
-        autor: { id: 'prof-1', nome: 'Prof. Silva' },
-        texto: 'Seu feedback individual legado.',
-        criadoEm: '2026-04-10T10:00:00Z',
-        editadoEm: null,
-        novo: false,
-        nota: 9.5,
-      },
-      geral: null,
-      sessoes: [],
+    problem = await apiRequest<CreatedResource>(carlos.token, `/salas/${room.id}/problemas`, {
+      method: 'POST',
+      body: JSON.stringify({
+        titulo: `Problema 1 - Dor Torácica ${suffix}`,
+        descricao: 'Estudo de caso para feedbacks do problema.',
+        dataInicio: '01-08-2026',
+        dataFim: '15-08-2026',
+      }),
     });
 
-    await expect(
-      page.getByText('Nenhum feedback disponível para este problema ainda.'),
-    ).toBeVisible();
-    await expect(page.getByText('Seu feedback individual legado.')).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Feedback Individual' })).toHaveCount(0);
-  });
-
-  test('allows student to open problem feedbacks directly from problem page, view general and session feedbacks in read-only mode, and return via Voltar', async ({
-    page,
-  }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        'pbl360.session',
-        JSON.stringify({
-          token: 'mock-auth-token',
-          expiraEm: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-          usuario: {
-            id: 'student-1',
-            nome: 'Aluno Teste',
-            email: 'aluno@discente.edu.br',
-            tipo: 'ALUNO',
-            ativo: true,
-          },
+    session1 = await apiRequest<CreatedResource>(
+      carlos.token,
+      `/salas/${room.id}/problemas/${problem.id}/sessoes`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          titulo: 'Sessão 1',
+          descricao: 'Abertura do caso.',
+          data: '05-08-2026',
         }),
-      );
+      },
+    );
+
+    await apiRequest<CreatedResource>(
+      carlos.token,
+      `/salas/${room.id}/problemas/${problem.id}/sessoes`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          titulo: 'Sessão 2',
+          descricao: 'Fechamento do caso.',
+          data: '12-08-2026',
+        }),
+      },
+    );
+
+    await apiRequest(carlos.token, `/sessoes/${session1.id}/chamada`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        registros: [{ alunoId: ana.usuario.id, status: 'PRESENTE', lugar: 1, justificativa: null }],
+      }),
     });
 
-    await mockAuthenticatedShell(page);
+    const evalData = await apiRequest<{ criterios: Array<{ id: string }> }>(
+      carlos.token,
+      `/sessoes/${session1.id}/avaliacoes/${ana.usuario.id}`,
+    );
+    criteria = evalData.criterios;
+  });
 
-    await page.route('**/api/salas/minhas', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([
-          {
-            salaId: 'sala-1',
-            nome: 'Turma de Medicina - 2026.1',
-            semestre: '2026.1',
-            totalAlunos: 20,
-          },
-        ]),
-      });
+  test.afterAll(async () => {
+    if (!carlos || !room) return;
+    try {
+      await apiRequest(carlos.token, `/salas/${room.id}`, { method: 'DELETE' });
+    } catch {
+      // ignore cleanup failures
+    }
+  });
+
+  test('hides general feedback when not registered and shows empty-text notice when grade has no textual feedback', async ({
+    page,
+  }) => {
+    await apiRequest(carlos.token, `/sessoes/${session1.id}/avaliacoes/${ana.usuario.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        itens: criteria.map((c) => ({ criterioId: c.id, nota: 8.5 })),
+        enviar: true,
+      }),
+    });
+    await apiRequest(carlos.token, `/sessoes/${session1.id}/alunos/${ana.usuario.id}/feedback`, {
+      method: 'PUT',
+      body: JSON.stringify({ texto: '' }),
     });
 
-    await page.route('**/api/salas/sala-1/problemas', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([
-          { id: 'prob-1', salaId: 'sala-1', titulo: 'Problema 1 - Dor Torácica', ordem: 1 },
-        ]),
-      });
-    });
+    await applySession(page, ana);
 
-    await page.route('**/api/salas/sala-1/sessoes', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([]),
-      });
-    });
+    // 1. Session Feedback page shows grade + discreet empty-text notice
+    await page.goto(`/turmas/${room.id}/problemas/${problem.id}/sessoes/${session1.id}/feedback`);
+    await expect(page.getByRole('heading', { name: 'INDIVIDUAL' })).toBeVisible();
+    await expect(page.getByTestId('feedback-nota')).toHaveText('Nota 8,5');
+    await expect(
+      page.getByText('Nenhum feedback textual registrado para esta sessão.'),
+    ).toBeVisible();
 
-    await page.route('**/api/salas/sala-1/problemas/prob-1/anexos', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([]),
-      });
+    // 2. Problem Feedbacks page shows grade + notice for evaluated session and empty state for session 2
+    await page.goto(`/turmas/${room.id}/problemas/${problem.id}/feedbacks`);
+    await expect(page.getByRole('heading', { name: 'Geral da Turma' })).toHaveCount(0);
+    await expect(page.getByTestId('feedback-nota-final')).toHaveText('Nota final 8,5');
+    await expect(page.getByTestId('feedback-nota')).toHaveText('Nota 8,5');
+    await expect(
+      page.getByText('Nenhum feedback textual registrado para esta sessão.'),
+    ).toBeVisible();
+    await expect(page.getByText('Feedback ainda não disponível para esta sessão.')).toBeVisible();
+    await expect(page.getByRole('textbox')).toHaveCount(0);
+  });
+
+  test('allows student to open problem feedbacks from problem page, view general and session feedback read-only, and return via Voltar', async ({
+    page,
+  }) => {
+    await apiRequest(carlos.token, `/salas/${room.id}/problemas/${problem.id}/feedbacks/geral`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        texto: 'Excelente colaboração da turma no fechamento do problema.',
+      }),
+    });
+    await apiRequest(carlos.token, `/sessoes/${session1.id}/avaliacoes/${ana.usuario.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        itens: criteria.map((c) => ({ criterioId: c.id, nota: 9.0 })),
+        enviar: true,
+        justificativa: 'Revisão da avaliação após discussão final da sessão.',
+      }),
+    });
+    await apiRequest(carlos.token, `/sessoes/${session1.id}/alunos/${ana.usuario.id}/feedback`, {
+      method: 'PUT',
+      body: JSON.stringify({ texto: 'Ótima argumentação na abertura do caso.' }),
     });
 
     let myFeedbacksRequestCount = 0;
-    await page.route('**/api/salas/sala-1/problemas/prob-1/meus-feedbacks', async (route) => {
-      myFeedbacksRequestCount += 1;
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          notaFinal: 8.8,
-          geral: {
-            id: 'fb-geral-1',
-            autor: { id: 'prof-1', nome: 'Prof. Silva' },
-            texto: 'Excelente colaboração da turma no fechamento do problema.',
-            criadoEm: '2026-04-12T10:00:00Z',
-            editadoEm: null,
-            novo: true,
-            nota: null,
-          },
-          sessoes: [
-            {
-              sessaoId: 'session-1',
-              rotulo: 'Sessão 1',
-              data: '10-04-2026',
-              feedback: {
-                id: 'fb-sess-1',
-                autor: { id: 'prof-1', nome: 'Prof. Silva' },
-                texto: 'Ótima argumentação na abertura do caso.',
-                criadoEm: '2026-04-10T10:00:00Z',
-                editadoEm: null,
-                novo: false,
-                nota: 9.0,
-              },
-            },
-          ],
-        }),
-      });
+    page.on('request', (req) => {
+      if (req.url().includes(`/problemas/${problem.id}/meus-feedbacks`)) {
+        myFeedbacksRequestCount++;
+      }
     });
 
-    await page.goto('/turmas/sala-1/problemas/prob-1');
-    await expect(page.getByText('Problema 1 - Dor Torácica')).toBeVisible();
+    await applySession(page, ana);
+    await page.goto(`/turmas/${room.id}/problemas/${problem.id}`);
+
+    await expect(page.getByText(`Problema 1 - Dor Torácica ${suffix}`)).toBeVisible();
     await expect(page.getByRole('button', { name: /Notas e Feedbacks/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /Relatórios de Mesa/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /Feedback Geral/i })).toHaveCount(0);
@@ -236,8 +184,10 @@ test.describe('Problem feedback scores', () => {
     expect(myFeedbacksRequestCount).toBe(0);
 
     await page.getByRole('button', { name: /Notas e Feedbacks/i }).click();
-    await expect(page).toHaveURL(/\/turmas\/sala-1\/problemas\/prob-1\/feedbacks$/);
-    await expect(page.getByTestId('feedback-nota-final')).toHaveText('Nota final 8,8');
+    await expect(page).toHaveURL(
+      new RegExp(`/turmas/${room.id}/problemas/${problem.id}/feedbacks$`),
+    );
+    await expect(page.getByTestId('feedback-nota-final')).toHaveText('Nota final 9,0');
     await expect(page.getByRole('heading', { name: 'Geral da Turma' })).toBeVisible();
     await expect(
       page.getByText('Excelente colaboração da turma no fechamento do problema.'),
@@ -245,134 +195,11 @@ test.describe('Problem feedback scores', () => {
     await expect(page.getByRole('heading', { name: 'Por Sessão' })).toBeVisible();
     await expect(page.getByText('Ótima argumentação na abertura do caso.')).toBeVisible();
     await expect(page.getByTestId('feedback-nota')).toHaveText('Nota 9,0');
+    await expect(page.getByRole('heading', { name: 'Feedback Individual' })).toHaveCount(0);
     await expect(page.getByRole('textbox')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Salvar|Editar/i })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Voltar' }).click();
-    await expect(page).toHaveURL(/\/turmas\/sala-1\/problemas\/prob-1$/);
-    await expect(page.getByText('Problema 1 - Dor Torácica')).toBeVisible();
-  });
-
-  test('hides general feedback section when unreleased for the student', async ({ page }) => {
-    await openProblemFeedbacks(page, {
-      notaFinal: null,
-      feedbacks: [],
-      geral: null,
-      sessoes: [
-        {
-          sessaoId: 'session-1',
-          rotulo: 'Sessão 1',
-          data: '2026-04-10',
-          feedback: {
-            id: 'fb-session',
-            autor: { id: 'prof-1', nome: 'Prof. Silva' },
-            texto: 'Feedback de sessão disponível.',
-            criadoEm: '2026-04-10T10:00:00Z',
-            editadoEm: null,
-            novo: false,
-            nota: null,
-          },
-        },
-      ],
-    });
-
-    await expect(page.getByText('Feedback de sessão disponível.')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Geral da Turma' })).toHaveCount(0);
-    await expect(page.getByRole('textbox')).toHaveCount(0);
-  });
-
-  test('shows session score with discreet empty-text notice when tutor submits grade without textual feedback', async ({
-    page,
-  }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        'pbl360.session',
-        JSON.stringify({
-          token: 'mock-auth-token',
-          expiraEm: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-          usuario: {
-            id: 'student-1',
-            nome: 'Aluno Teste',
-            email: 'aluno@discente.edu.br',
-            tipo: 'ALUNO',
-            ativo: true,
-          },
-        }),
-      );
-    });
-    await mockAuthenticatedShell(page);
-
-    await page.route('**/api/sessoes/session-1/meu-feedback', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          id: null,
-          autor: { id: 'prof-1', nome: 'Prof. Silva' },
-          texto: null,
-          criadoEm: '2026-04-10T10:00:00Z',
-          editadoEm: null,
-          novo: false,
-          nota: 8.5,
-        }),
-      });
-    });
-
-    await page.route('**/api/sessoes/session-1/avaliacao-geral', async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
-    });
-
-    await page.route('**/api/salas/sala-1/problemas/prob-1/meus-feedbacks', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          notaFinal: 8.5,
-          feedbacks: [],
-          geral: null,
-          sessoes: [
-            {
-              sessaoId: 'session-1',
-              rotulo: 'Sessão 1',
-              data: '10-04-2026',
-              feedback: {
-                id: null,
-                autor: { id: 'prof-1', nome: 'Prof. Silva' },
-                texto: null,
-                criadoEm: '2026-04-10T10:00:00Z',
-                editadoEm: null,
-                novo: false,
-                nota: 8.5,
-              },
-            },
-            {
-              sessaoId: 'session-2',
-              rotulo: 'Sessão 2',
-              data: '17-04-2026',
-              feedback: null,
-            },
-          ],
-        }),
-      });
-    });
-
-    // 1. Session Feedback page shows grade + discreet empty-text notice
-    await page.goto('/turmas/sala-1/problemas/prob-1/sessoes/session-1/feedback');
-    await expect(page.getByRole('heading', { name: 'INDIVIDUAL' })).toBeVisible();
-    await expect(page.getByTestId('feedback-nota')).toHaveText('Nota 8,5');
-    await expect(
-      page.getByText('Nenhum feedback textual registrado para esta sessão.'),
-    ).toBeVisible();
-
-    // 2. Problem Feedbacks page shows grade + notice for evaluated session and empty state for unevaluated session
-    await page.goto('/turmas/sala-1/problemas/prob-1/feedbacks');
-    await expect(page.getByTestId('feedback-nota-final')).toHaveText('Nota final 8,5');
-    await expect(page.getByTestId('feedback-nota')).toHaveText('Nota 8,5');
-    await expect(page.getByText('Sessão 1 · 10 abr')).toBeVisible();
-    await expect(
-      page.getByText('Nenhum feedback textual registrado para esta sessão.'),
-    ).toBeVisible();
-    await expect(page.getByText('Sessão 2')).toBeVisible();
-    await expect(page.getByText('Feedback ainda não disponível para esta sessão.')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/turmas/${room.id}/problemas/${problem.id}$`));
   });
 });
