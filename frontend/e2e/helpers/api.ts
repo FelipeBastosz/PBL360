@@ -165,7 +165,10 @@ export async function signInViaApi(
 
 export async function applySession(page: Page, session: AuthSession) {
   await page.addInitScript((storedSession: AuthSession) => {
+    const marker = '__pbl360_e2e_seeded';
+    if (sessionStorage.getItem(marker) === storedSession.token) return;
     localStorage.setItem('pbl360.session', JSON.stringify(storedSession));
+    sessionStorage.setItem(marker, storedSession.token);
   }, session);
 }
 
