@@ -53,6 +53,18 @@ describe('RenameBehaviorTagUseCase', () => {
     expect(repository.save).not.toHaveBeenCalled();
   });
 
+  it('propagates a ConflictError raised by a concurrent rename collision', async () => {
+    repository.findById.mockResolvedValue(customTag());
+    repository.existsForTutorWithName.mockResolvedValue(false);
+    repository.save.mockRejectedValueOnce(
+      new ConflictError('Você já tem uma marcação com esse nome.'),
+    );
+
+    await expect(
+      useCase.execute({ id: 'tag-1', tutorId: 'tutor-1', name: 'Outra' }),
+    ).rejects.toBeInstanceOf(ConflictError);
+  });
+
   it('rejects renaming a predefined tag', async () => {
     repository.findById.mockResolvedValue(BehaviorTag.create({ name: 'Atraso' }));
 

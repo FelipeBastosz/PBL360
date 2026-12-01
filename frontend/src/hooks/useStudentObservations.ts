@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ApiError, toApiError } from '@/services/apiError';
-import { observationService } from '@/services/observation.service';
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { type ApiError, toApiError } from '@/services/apiError';
 import {
   buildRecordedEntries,
+  EMPTY_PENDING_TAG,
   fetchObservationsPayload,
+  runCreateAndMarkTag,
   runDecrementTag,
   runIncrementTag,
   type ActionResult,
   type LoadedObservationState,
   type MutationCtx,
+  type ScopedPendingTag,
   type StudentObservationEntry,
 } from './observationMutations';
 
@@ -27,6 +29,43 @@ const EMPTY_LOADED: LoadedObservationState = {
   loadError: null,
 };
 
+function toLoadedState(
+  key: string,
+  payload: Awaited<ReturnType<typeof fetchObservationsPayload>>,
+): LoadedObservationState {
+  return {
+    key,
+    tags: payload.tags,
+    observations: payload.obsData.observacoes,
+    counts: payload.obsData.contagem,
+    loadError: null,
+  };
+}
+
+function toErrorState(key: string, err: unknown): LoadedObservationState {
+  return { key, tags: [], observations: [], counts: {}, loadError: toApiError(err) };
+}
+
+function useScopedRequestKey(
+  sessionId: string | null | undefined,
+  studentId: string | null | undefined,
+  includeCatalog: boolean,
+  enabled: boolean,
+) {
+  const [reloadTick, setReloadTick] = useState(0);
+  const baseKey =
+    enabled && sessionId && studentId
+      ? `${sessionId}:${studentId}:${includeCatalog ? '1' : '0'}:${reloadTick}`
+      : null;
+  const [activation, setActivation] = useState({ baseKey, seq: 0 });
+  if (activation.baseKey !== baseKey) {
+    setActivation({ baseKey, seq: activation.seq + 1 });
+  }
+  const requestKey = baseKey ? `${baseKey}#${activation.seq}` : null;
+  const reload = useCallback(() => setReloadTick((tick) => tick + 1), []);
+  return { requestKey, reload };
+}
+
 function useObservationsLoader(
   requestKey: string | null,
   sessionId: string | null | undefined,
@@ -39,27 +78,11 @@ function useObservationsLoader(
     if (!requestKey || !sessionId || !studentId) return;
     let active = true;
     fetchObservationsPayload(sessionId, studentId, includeCatalog)
-      .then(({ tags, obsData }) => {
-        if (active) {
-          setState({
-            key: requestKey,
-            tags,
-            observations: obsData.observacoes,
-            counts: obsData.contagem,
-            loadError: null,
-          });
-        }
+      .then((payload) => {
+        if (active) setState(toLoadedState(requestKey, payload));
       })
       .catch((err: unknown) => {
-        if (active) {
-          setState({
-            key: requestKey,
-            tags: [],
-            observations: [],
-            counts: {},
-            loadError: toApiError(err),
-          });
-        }
+        if (active) setState(toErrorState(requestKey, err));
       });
     return () => {
       active = false;
@@ -70,38 +93,14 @@ function useObservationsLoader(
 }
 
 function useObservationActions(ctx: MutationCtx) {
-  const [isCreatingTag, setIsCreatingTag] = useState(false);
-
+  const [creatingKey, setCreatingKey] = useState<string | null>(null);
   const incrementTag = useCallback((tagId: string) => runIncrementTag(ctx, tagId), [ctx]);
   const decrementTag = useCallback((tagId: string) => runDecrementTag(ctx, tagId), [ctx]);
-
   const createAndMarkTag = useCallback(
-    async (nome: string): Promise<ActionResult> => {
-      const trimmed = nome.trim();
-      if (!trimmed) {
-        const error = new ApiError(400, ['O nome da marcação é obrigatório.']);
-        ctx.setScopedActionError(error);
-        return { ok: false, error };
-      }
-      ctx.setScopedActionError(null);
-      setIsCreatingTag(true);
-      try {
-        const created = await observationService.createTag(trimmed);
-        ctx.setState((prev) =>
-          prev.key === ctx.requestKey ? { ...prev, tags: [...prev.tags, created] } : prev,
-        );
-        return await runIncrementTag(ctx, created.id);
-      } catch (err: unknown) {
-        const error = toApiError(err);
-        ctx.setScopedActionError(error);
-        return { ok: false, error };
-      } finally {
-        setIsCreatingTag(false);
-      }
-    },
+    (nome: string) => runCreateAndMarkTag(ctx, nome, setCreatingKey),
     [ctx],
   );
-
+  const isCreatingTag = ctx.requestKey !== null && creatingKey === ctx.requestKey;
   return { isCreatingTag, incrementTag, decrementTag, createAndMarkTag };
 }
 
@@ -123,53 +122,66 @@ function useDerivedObservations(state: LoadedObservationState, requestKey: strin
   }, [isCurrent, requestKey, state]);
 }
 
+function useScopedActionError(
+  requestKey: string | null,
+  activeKeyRef: MutableRefObject<string | null>,
+) {
+  const [actionErr, setActionErr] = useState<{ key: string | null; error: ApiError | null }>({
+    key: null,
+    error: null,
+  });
+  const setScopedActionError = useCallback(
+    (error: ApiError | null) => {
+      if (activeKeyRef.current !== requestKey) return;
+      setActionErr({ key: requestKey, error });
+    },
+    [activeKeyRef, requestKey],
+  );
+  const clearActionError = useCallback(() => setScopedActionError(null), [setScopedActionError]);
+  const actionError = requestKey !== null && actionErr.key === requestKey ? actionErr.error : null;
+  return { actionError, setScopedActionError, clearActionError };
+}
+
 export function useStudentObservations(
   sessionId: string | null | undefined,
   studentId: string | null | undefined,
   options: UseStudentObservationsOptions = {},
 ) {
   const { includeCatalog = true, enabled = true } = options;
-  const [reloadTick, setReloadTick] = useState(0);
-  const requestKey =
-    enabled && sessionId && studentId
-      ? `${sessionId}:${studentId}:${includeCatalog ? '1' : '0'}:${reloadTick}`
-      : null;
+  const { requestKey, reload } = useScopedRequestKey(sessionId, studentId, includeCatalog, enabled);
+  const activeKeyRef = useRef<string | null>(requestKey);
+  useEffect(() => {
+    activeKeyRef.current = requestKey;
+  }, [requestKey]);
+
   const { state, setState } = useObservationsLoader(
     requestKey,
     sessionId,
     studentId,
     includeCatalog,
   );
-  const [actionErr, setActionErr] = useState<{ key: string | null; error: ApiError | null }>({
-    key: null,
-    error: null,
-  });
-  const [pendingTagId, setPendingTagId] = useState<string | null>(null);
-  const derived = useDerivedObservations(state, requestKey);
-  const setScopedActionError = useCallback(
-    (error: ApiError | null) => setActionErr({ key: requestKey, error }),
-    [requestKey],
+  const { actionError, setScopedActionError, clearActionError } = useScopedActionError(
+    requestKey,
+    activeKeyRef,
   );
+  const [pendingTag, setPendingTag] = useState<ScopedPendingTag>(EMPTY_PENDING_TAG);
+  const derived = useDerivedObservations(state, requestKey);
   const ctx = useMemo<MutationCtx>(
     () => ({
       requestKey,
+      activeKeyRef,
       sessionId,
       studentId,
       observations: derived.observations,
       setState,
       setScopedActionError,
-      setPendingTagId,
+      setPendingTag,
     }),
     [requestKey, sessionId, studentId, derived.observations, setState, setScopedActionError],
   );
   const actions = useObservationActions(ctx);
+  const pendingTagId =
+    requestKey !== null && pendingTag.key === requestKey ? pendingTag.tagId : null;
 
-  return {
-    ...derived,
-    ...actions,
-    actionError: requestKey !== null && actionErr.key === requestKey ? actionErr.error : null,
-    pendingTagId,
-    reload: useCallback(() => setReloadTick((tick) => tick + 1), []),
-    clearActionError: () => setScopedActionError(null),
-  };
+  return { ...derived, ...actions, actionError, pendingTagId, reload, clearActionError };
 }

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/Alert';
+import { Button } from '@/components/ui/Button';
 import { PAGE_CONTAINER_CLASS } from '@/components/ui/cardStyles';
 import { Spinner } from '@/components/ui/Spinner';
 import { useStudentObservations } from '@/hooks/useStudentObservations';
@@ -61,13 +62,9 @@ function TagsPageContent({
           />
         ))}
       </div>
-      <button
-        type="button"
-        onClick={onDone}
-        className="mt-4 w-full rounded-2xl bg-brand-primary py-3.5 text-base font-bold text-white shadow-lg hover:bg-brand-primary-hover"
-      >
+      <Button type="button" onClick={onDone} className="mt-4">
         Concluir
-      </button>
+      </Button>
     </div>
   );
 }

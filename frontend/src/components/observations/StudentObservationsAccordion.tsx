@@ -38,12 +38,12 @@ function HeaderCounter({
   if (hasError) return null;
   return (
     <span
-      aria-label={`${totalCount} marcações`}
+      aria-label={totalCount === 1 ? '1 marcação' : `${totalCount} marcações`}
       className={cn(
-        'flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums',
+        'flex h-5 min-w-5 items-center justify-center rounded-full border px-1.5 text-[11px] font-bold tabular-nums',
         totalCount > 0
-          ? 'bg-brand-primary text-white'
-          : 'border border-border bg-elevated text-muted',
+          ? 'border-border bg-brand-primary text-brand-on-primary'
+          : 'border-border bg-elevated text-muted',
       )}
     >
       {totalCount}
@@ -79,7 +79,7 @@ function AccordionBody({
           <span className="min-w-0 flex-1 text-xs font-semibold break-words text-brand-accent">
             {entry.nome}
           </span>
-          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-primary text-xs font-bold text-white tabular-nums">
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border bg-brand-primary text-xs font-bold text-brand-on-primary tabular-nums">
             {entry.count}
           </span>
         </li>

@@ -1,16 +1,26 @@
 import { test, expect, type Page } from '@playwright/test';
 import { apiRequest, applySession, signInViaApi, skipIfBackendUnavailable } from './helpers/api';
+import { loginAsCoTutor } from './helpers/fullstack';
 
 const TEACHER_CREDENTIALS = {
   email: 'carlos@uefs.br',
   password: 'senha-secreta',
 };
 
+const SECONDARY_TEACHER_EMAIL = 'maria@uefs.br';
+
 const TARGET_STUDENT = {
   name: 'Ana Souza',
   email: '20240001@discente.uefs.br',
   password: 'senha-secreta',
   registrationNumber: '20240001',
+};
+
+const SECOND_STUDENT = {
+  name: 'João Silva',
+  email: '20240002@discente.uefs.br',
+  password: 'senha-secreta',
+  registrationNumber: '20240002',
 };
 
 function futureSessionDate(): string {
@@ -21,11 +31,12 @@ function futureSessionDate(): string {
     .join('/');
 }
 
-async function setupIsolatedRoomWithStudent(roomName: string) {
-  const teacherSession = await signInViaApi(
-    TEACHER_CREDENTIALS.email,
-    TEACHER_CREDENTIALS.password,
-  );
+async function setupIsolatedRoomWithStudent(
+  roomName: string,
+  students: (typeof TARGET_STUDENT)[] = [TARGET_STUDENT],
+  teacherEmail = TEACHER_CREDENTIALS.email,
+) {
+  const teacherSession = await signInViaApi(teacherEmail, TEACHER_CREDENTIALS.password);
 
   const room = await apiRequest<{ codigoSala?: string }>(teacherSession.token, '/salas', {
     method: 'POST',
@@ -39,17 +50,28 @@ async function setupIsolatedRoomWithStudent(roomName: string) {
     throw new Error('A resposta de criação da turma não retornou codigoSala.');
   }
 
-  const studentSession = await signInViaApi(TARGET_STUDENT.email, TARGET_STUDENT.password);
-  await apiRequest(studentSession.token, '/salas/ingressar/codigo', {
-    method: 'POST',
-    body: JSON.stringify({ codigoSala: room.codigoSala }),
-  });
+  for (const student of students) {
+    const studentSession = await signInViaApi(student.email, student.password);
+    await apiRequest(studentSession.token, '/salas/ingressar/codigo', {
+      method: 'POST',
+      body: JSON.stringify({ codigoSala: room.codigoSala }),
+    });
+  }
 
   return teacherSession;
 }
 
-async function loginAsTeacher(page: Page, isolatedRoomName: string): Promise<void> {
-  const teacherSession = await setupIsolatedRoomWithStudent(isolatedRoomName);
+async function loginAsTeacher(
+  page: Page,
+  isolatedRoomName: string,
+  students: (typeof TARGET_STUDENT)[] = [TARGET_STUDENT],
+  teacherEmail = TEACHER_CREDENTIALS.email,
+): Promise<void> {
+  const teacherSession = await setupIsolatedRoomWithStudent(
+    isolatedRoomName,
+    students,
+    teacherEmail,
+  );
   await applySession(page, teacherSession);
   await page.goto('/turmas');
   await expect(page).toHaveURL(/\/turmas/, { timeout: 10000 });
@@ -225,7 +247,7 @@ test.describe('E2E Full-Stack: Tags de Comportamento na Avaliação', () => {
       await page.getByRole('button', { name: 'Marcar' }).first().click();
       await firstMarkResponsePromise;
 
-      await expect(page.getByText('1 marcações', { exact: true })).toBeVisible();
+      await expect(page.getByText('1 marcação', { exact: true })).toBeVisible();
 
       const incrementButton = page.getByRole('button', { name: /^Aumentar / }).first();
       await expect(incrementButton).toBeVisible();
@@ -274,7 +296,7 @@ test.describe('E2E Full-Stack: Tags de Comportamento na Avaliação', () => {
       await Promise.all([createTagResponsePromise, registerCustomTagObsPromise]);
 
       await expect(page.getByText(customTagName, { exact: true })).toBeVisible();
-      await expect(page.getByText('1 marcações', { exact: true })).toBeVisible();
+      await expect(page.getByText('1 marcação', { exact: true })).toBeVisible();
       await expect(
         page.getByRole('button', { name: `Aumentar ${customTagName}`, exact: true }),
       ).toBeVisible();
@@ -301,7 +323,7 @@ test.describe('E2E Full-Stack: Tags de Comportamento na Avaliação', () => {
       ).toBeVisible();
 
       await expect(page.getByText(customTagName, { exact: true })).toBeVisible();
-      await expect(page.getByText('1 marcações', { exact: true })).toBeVisible();
+      await expect(page.getByText('1 marcação', { exact: true })).toBeVisible();
       await expect(
         page.getByRole('button', { name: `Aumentar ${customTagName}`, exact: true }),
       ).toBeVisible();
@@ -395,5 +417,153 @@ test.describe('E2E Full-Stack: Tags de Comportamento na Avaliação', () => {
       expect(download.suggestedFilename()).toMatch(/\.xlsx$/);
       expect(await download.failure()).toBeNull();
     });
+  });
+
+  test('deve excluir uma marcação personalizada e recriar outra com o mesmo nome na interface', async ({
+    page,
+  }) => {
+    test.setTimeout(60000);
+
+    const runId = Date.now().toString().slice(-4);
+    const tagName = `Recriada E2E ${runId}`;
+
+    await loginAsCoTutor(page);
+    await page.goto('/marcacoes');
+    await expect(page.getByRole('heading', { level: 1, name: 'Minhas Marcações' })).toBeVisible({
+      timeout: 10000,
+    });
+
+    await page.getByRole('button', { name: 'Criar nova marcação' }).click();
+    await page.getByPlaceholder('Nome da marcação').fill(tagName);
+    const firstCreatePromise = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'POST' &&
+        new URL(res.url()).pathname === '/api/marcacoes' &&
+        res.status() === 201,
+    );
+    await page.getByRole('button', { name: 'Salvar' }).click();
+    const firstCreated = (await (await firstCreatePromise).json()) as { id: string };
+    await expect(page.getByText(tagName, { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: `Excluir marcação ${tagName}` }).click();
+    const deleteDialog = page.getByRole('dialog');
+    await expect(deleteDialog).toBeVisible();
+    const deletePromise = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'DELETE' &&
+        new URL(res.url()).pathname === `/api/marcacoes/${firstCreated.id}` &&
+        res.status() === 204,
+    );
+    await deleteDialog.getByRole('button', { name: 'Sim, excluir marcação' }).click();
+    await deletePromise;
+    await expect(page.getByText(tagName, { exact: true })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Criar nova marcação' }).click();
+    await page.getByPlaceholder('Nome da marcação').fill(tagName);
+    const recreatePromise = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'POST' &&
+        new URL(res.url()).pathname === '/api/marcacoes' &&
+        res.status() === 201,
+    );
+    await page.getByRole('button', { name: 'Salvar' }).click();
+    const recreated = (await (await recreatePromise).json()) as { id: string };
+    expect(recreated.id).not.toBe(firstCreated.id);
+    await expect(page.getByText(tagName, { exact: true })).toBeVisible();
+
+    // Clean up recreated tag.
+    await page.getByRole('button', { name: `Excluir marcação ${tagName}` }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Sim, excluir marcação' }).click();
+    await expect(page.getByText(tagName, { exact: true })).toHaveCount(0);
+  });
+
+  test('deve registrar/remover marcação na chamada na mesa e visualizar em modo somente leitura no Planning Poker', async ({
+    page,
+  }) => {
+    test.setTimeout(60000);
+
+    const runId = Date.now().toString().slice(-4);
+    const roomName = `Turma Obs Chamada ${runId}`;
+    const problemTitle = `Problema Obs Chamada ${runId}`;
+    const sessionTitle = `Sessão Obs Chamada ${runId}`;
+
+    await loginAsTeacher(page, roomName, [TARGET_STUDENT, SECOND_STUDENT], SECONDARY_TEACHER_EMAIL);
+    const { roomId, problemId, sessionId } = await createIsolatedProblemAndSession(
+      page,
+      roomName,
+      problemTitle,
+      sessionTitle,
+    );
+
+    const sessionHubUrl = `/turmas/${roomId}/problemas/${problemId}/sessoes/${sessionId}`;
+    await expect(page.getByRole('heading', { name: 'Anexos da Sessão' })).toBeVisible({
+      timeout: 10000,
+    });
+    await page.getByRole('link', { name: /Chamada Mesa tutorial/i }).click();
+    await expect(page).toHaveURL(`${sessionHubUrl}/chamada`, { timeout: 10000 });
+    await expect(page.getByRole('region', { name: 'Chamada na mesa' })).toBeVisible({
+      timeout: 10000,
+    });
+
+    await page.getByRole('button', { name: 'Todos presentes' }).click();
+    await page.getByRole('button', { name: 'Salvar chamada' }).click();
+    await expect(page.getByText('Chamada salva.')).toBeVisible();
+
+    await page
+      .getByRole('group', { name: 'Mesa tutorial' })
+      .getByRole('button', { name: new RegExp(`Lugar \\d+: ${TARGET_STUDENT.name}, Presente`) })
+      .click();
+
+    const sheet = page.getByRole('dialog', { name: TARGET_STUDENT.name });
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('tab', { name: /Observações/i }).click();
+    await sheet.getByRole('button', { name: 'Outras marcações' }).click();
+    await expect(
+      page.getByRole('heading', { level: 2, name: `Todas as marcações: ${TARGET_STUDENT.name}` }),
+    ).toBeVisible();
+
+    const atrasoRow = page.getByText('Atraso', { exact: true }).locator('..');
+    await atrasoRow.getByRole('button', { name: 'Marcar' }).click();
+    await expect(page.getByText('1 marcação', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Concluir' }).click();
+
+    await expect(page.getByRole('region', { name: 'Chamada na mesa' })).toBeVisible({
+      timeout: 10000,
+    });
+    await page
+      .getByRole('group', { name: 'Mesa tutorial' })
+      .getByRole('button', { name: new RegExp(`Lugar \\d+: ${TARGET_STUDENT.name}, Presente`) })
+      .click();
+
+    const reopenedSheet = page.getByRole('dialog', { name: TARGET_STUDENT.name });
+    const obsTab = reopenedSheet.getByRole('tab', { name: /Observações/i });
+    await expect(obsTab.getByLabel('1 marcação')).toHaveText('1');
+    await obsTab.click();
+
+    await reopenedSheet.getByRole('button', { name: 'Aumentar marcação Atraso' }).click();
+    await expect(obsTab.getByLabel('2 marcações')).toHaveText('2');
+    await reopenedSheet.getByRole('button', { name: 'Diminuir marcação Atraso' }).click();
+    await expect(obsTab.getByLabel('1 marcação')).toHaveText('1');
+
+    await reopenedSheet.getByRole('button', { name: 'Fechar' }).click();
+    await page.goto(sessionHubUrl);
+
+    await page.getByRole('button', { name: /Planning poker/i }).click();
+    const startModal = page.getByRole('dialog', { name: 'Iniciar planning poker' });
+    await startModal.getByRole('radio', { name: /Com nomes/i }).click();
+    await startModal.getByRole('radio', { name: /Sequencial/i }).click();
+    await startModal.getByRole('button', { name: 'Iniciar' }).click();
+    await expect(page).toHaveURL(`${sessionHubUrl}/planning-poker`);
+
+    await page.getByRole('button', { name: 'Próximo aluno' }).click();
+    const accordionButton = page.getByRole('button', { name: /Observações da sessão/i });
+    await expect(accordionButton).toBeVisible({ timeout: 10000 });
+    await accordionButton.click();
+
+    const obsSection = page.getByRole('region', { name: 'Observações da sessão' });
+    await expect(obsSection.getByText('Atraso', { exact: true })).toBeVisible();
+    await expect(
+      obsSection.getByRole('button', { name: /Aumentar|Diminuir|Marcar|Outras marcações/i }),
+    ).toHaveCount(0);
   });
 });

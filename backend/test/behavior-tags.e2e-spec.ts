@@ -88,6 +88,46 @@ describe('Behavior tags (e2e)', () => {
       await api(app, otherTutor).post('/marcacoes', { nome: 'Liderou o grupo' }).expect(201);
     });
 
+    it('creates a new active tag with the same name after deactivating the previous one', async () => {
+      const original = await createTag(tutor, 'Liderou o grupo');
+      await api(app, tutor).delete(`/marcacoes/${original.id}`).expect(204);
+
+      const recreated = await createTag(tutor, 'Liderou o grupo');
+
+      expect(recreated).toEqual({
+        id: expect.any(String) as string,
+        nome: 'Liderou o grupo',
+        predefinida: false,
+        ativa: true,
+      });
+      expect(recreated.id).not.toBe(original.id);
+
+      const listed = await api(app, tutor).get('/marcacoes').expect(200);
+      expect(listed.body).toEqual([
+        { id: predefinedId, nome: 'Atraso', predefinida: true, ativa: true },
+        recreated,
+      ]);
+
+      const rows = await database.query<{ id: string; active: boolean }[]>(
+        'SELECT id, active FROM behavior_tags WHERE tutor_id = $1 AND name = $2 ORDER BY created_at ASC;',
+        [tutor.id, 'Liderou o grupo'],
+      );
+      expect(rows).toEqual([
+        { id: original.id, active: false },
+        { id: recreated.id, active: true },
+      ]);
+    });
+
+    it('returns 409 instead of 500 when concurrent creations race on the same active name', async () => {
+      const responses = await Promise.all([
+        api(app, tutor).post('/marcacoes', { nome: 'Concorrente' }),
+        api(app, tutor).post('/marcacoes', { nome: 'Concorrente' }),
+      ]);
+
+      const statuses = responses.map((response) => response.status).sort();
+      expect(statuses).toEqual([201, 409]);
+    });
+
     it('rejects blank, too long and unexpected fields', async () => {
       await api(app, tutor).post('/marcacoes', { nome: '   ' }).expect(400);
       await api(app, tutor)
@@ -116,6 +156,23 @@ describe('Behavior tags (e2e)', () => {
       const second = await createTag(tutor, 'Segunda');
 
       await api(app, tutor).put(`/marcacoes/${second.id}`, { nome: 'Primeira' }).expect(409);
+    });
+
+    it('allows renaming an active tag to the name of a previously deactivated own tag', async () => {
+      const first = await createTag(tutor, 'Tag A');
+      const second = await createTag(tutor, 'Tag B');
+      await api(app, tutor).delete(`/marcacoes/${first.id}`).expect(204);
+
+      const response = await api(app, tutor)
+        .put(`/marcacoes/${second.id}`, { nome: 'Tag A' })
+        .expect(200);
+
+      expect(response.body).toEqual({
+        id: second.id,
+        nome: 'Tag A',
+        predefinida: false,
+        ativa: true,
+      });
     });
 
     it("forbids renaming a predefined or another tutor's tag", async () => {
