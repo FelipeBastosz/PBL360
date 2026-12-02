@@ -10,6 +10,7 @@ import type { CodeRecipient } from '@/auth/domain/services/code-sender';
 import { MAX_PHOTO_BYTES } from '@/users/domain/entities/user-photo.entity';
 import { pngPhotoBytes } from '@/users/testing/photo-fixtures';
 import { createTestApp } from './helpers/create-test-app';
+import { JWT_PATTERN } from './helpers/matchers';
 
 const REGISTER = '/api/autenticacao/registro';
 const LOGIN = '/api/autenticacao/login';
@@ -53,8 +54,6 @@ interface RegisterResponse {
   usuarioId: string;
   usuario: UserResponse;
 }
-
-const JWT_PATTERN = /^[\w-]+\.[\w-]+\.[\w-]+$/;
 
 const otherCodeThan = (code: string): string => (code === '000000' ? '999999' : '000000');
 

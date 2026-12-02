@@ -3,7 +3,7 @@ import { DataSource } from 'typeorm';
 import { UserType } from '@/users/domain/enums/user-type.enum';
 import { createTestApp } from './helpers/create-test-app';
 import { api, cleanDatabase, insertUser, type TestUser } from './helpers/fixtures';
-import { anyIsoTimestamp } from './helpers/b03-matchers';
+import { anyIsoTimestamp } from './helpers/matchers';
 
 interface TermAcceptancePayload {
   aceito: boolean;
