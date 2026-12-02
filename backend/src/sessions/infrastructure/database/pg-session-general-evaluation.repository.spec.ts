@@ -50,4 +50,12 @@ describe('PgSessionGeneralEvaluationRepository', () => {
       'Failed to save session general evaluation.',
     );
   });
+
+  it('deletes the evaluation of the session written by the tutor', async () => {
+    const query = jest.fn().mockResolvedValue([]);
+    const repository = new PgSessionGeneralEvaluationRepository(stub({ query }));
+
+    await expect(repository.deleteBySessionAndTutor('sess1', 't1')).resolves.toBeUndefined();
+    expect(query).toHaveBeenCalledWith(expect.stringContaining('DELETE'), ['sess1', 't1']);
+  });
 });
