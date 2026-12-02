@@ -151,4 +151,43 @@ describe('PgSessionAttachmentRepository', () => {
       ['attachment-1'],
     );
   });
+
+  it('lists the table reports of a problem with their session data', async () => {
+    const createdAt = new Date('2026-10-14T12:00:00.000Z');
+    const query = jest.fn().mockResolvedValue([
+      {
+        id: 'report-1',
+        fileName: 'mesa.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: '256',
+        category: AttachmentCategory.TABLE_REPORT,
+        uploaderId: 'teacher-1',
+        uploaderName: 'Docente',
+        createdAt,
+        sessionId: 'session-1',
+        sessionTitle: 'Abertura',
+        sessionDate: '2026-10-14',
+        sessionOrderIndex: '1',
+      },
+    ]);
+    const repository = new PgSessionAttachmentRepository(stub({ query }));
+
+    await expect(repository.listTableReportsByProblem('room-1', 'problem-1')).resolves.toEqual([
+      {
+        id: 'report-1',
+        fileName: 'mesa.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 256,
+        category: AttachmentCategory.TABLE_REPORT,
+        uploader: { id: 'teacher-1', name: 'Docente' },
+        createdAt,
+        session: { id: 'session-1', title: 'Abertura', date: '2026-10-14', orderIndex: 1 },
+      },
+    ]);
+    expect(query).toHaveBeenCalledWith(expect.any(String), [
+      'problem-1',
+      'room-1',
+      AttachmentCategory.TABLE_REPORT,
+    ]);
+  });
 });
