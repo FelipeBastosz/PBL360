@@ -66,7 +66,7 @@ describe('problem-report-pendencies.helper', () => {
     versoesFormula: { sessao: 1, problema: 1 },
   };
 
-  it('builds pendencies table with student names and registrations when ocultarNomes is false', () => {
+  it('shows student names next to registrations in the pendencies table when ocultarNomes is false', () => {
     const section = buildPendenciesTableSection(grades, false);
 
     expect(section).toEqual({

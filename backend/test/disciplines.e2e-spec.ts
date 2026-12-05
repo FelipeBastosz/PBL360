@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { UserType } from '@/users/domain/enums/user-type.enum';
 import { createTestApp } from './helpers/create-test-app';
 import { api, cleanDatabase, insertUser, type TestUser } from './helpers/fixtures';
+import { anyUuid } from './helpers/matchers';
 
 const CREATED_CODES = ['EXA999', 'TEC777'];
 
@@ -19,8 +20,8 @@ describe('Disciplines (e2e)', () => {
   });
 
   afterAll(async () => {
-    if (database) await cleanDatabase(database);
-    if (app) await app.close();
+    await cleanDatabase(database);
+    await app.close();
   });
 
   afterEach(async () => {
@@ -38,35 +39,38 @@ describe('Disciplines (e2e)', () => {
       const response = await api(app, tutor).get('/disciplinas').expect(200);
 
       expect(response.body).toEqual([
-        { id: expect.any(String) as string, codigo: 'EXA613', nome: 'MI Engenharia de Software' },
-        { id: expect.any(String) as string, codigo: 'EXA854', nome: 'MI Algoritmos' },
-        { id: expect.any(String) as string, codigo: 'EXA863', nome: 'MI Programação' },
+        { id: anyUuid(), codigo: 'EXA613', nome: 'MI Engenharia de Software' },
+        { id: anyUuid(), codigo: 'EXA854', nome: 'MI Algoritmos' },
+        { id: anyUuid(), codigo: 'EXA863', nome: 'MI Programação' },
         {
-          id: expect.any(String) as string,
+          id: anyUuid(),
           codigo: 'TEC498',
           nome: 'MI Projeto de Circuitos Digitais',
         },
-        { id: expect.any(String) as string, codigo: 'TEC499', nome: 'MI Sistemas Digitais' },
+        { id: anyUuid(), codigo: 'TEC499', nome: 'MI Sistemas Digitais' },
         {
-          id: expect.any(String) as string,
+          id: anyUuid(),
           codigo: 'TEC502',
           nome: 'MI Concorrência e Conectividade',
         },
         {
-          id: expect.any(String) as string,
+          id: anyUuid(),
           codigo: 'TEC506',
           nome: 'MI Projetos de Circuitos Eletrônicos',
         },
         {
-          id: expect.any(String) as string,
+          id: anyUuid(),
           codigo: 'TEC513',
           nome: 'MI Processamento Digital de Sinais',
         },
       ]);
     });
 
-    it('rejects students and anonymous requests', async () => {
+    it('forbids students from listing disciplines', async () => {
       await api(app, student).get('/disciplinas').expect(403);
+    });
+
+    it('requires authentication to list disciplines', async () => {
       await api(app).get('/disciplinas').expect(401);
     });
   });
@@ -78,7 +82,7 @@ describe('Disciplines (e2e)', () => {
         .expect(201);
 
       expect(response.body).toEqual({
-        id: expect.any(String) as string,
+        id: anyUuid(),
         codigo: 'EXA999',
         nome: 'MI Nova Disciplina',
       });
@@ -86,7 +90,7 @@ describe('Disciplines (e2e)', () => {
       expect(list.body).toContainEqual(response.body);
     });
 
-    it('returns conflict when the code is already registered, regardless of case', async () => {
+    it('returns conflict when the code is already registered in another letter case', async () => {
       const response = await api(app, tutor)
         .post('/disciplinas', { codigo: 'exa863', nome: 'Outra Programação' })
         .expect(409);
@@ -124,10 +128,14 @@ describe('Disciplines (e2e)', () => {
       expect(JSON.stringify(response.body)).toContain(message);
     });
 
-    it('rejects students and anonymous requests', async () => {
-      const payload = { codigo: 'EXA999', nome: 'MI Nova' };
-      await api(app, student).post('/disciplinas', payload).expect(403);
-      await api(app).post('/disciplinas', payload).expect(401);
+    it('forbids students from registering a discipline', async () => {
+      await api(app, student)
+        .post('/disciplinas', { codigo: 'EXA999', nome: 'MI Nova' })
+        .expect(403);
+    });
+
+    it('requires authentication to register a discipline', async () => {
+      await api(app).post('/disciplinas', { codigo: 'EXA999', nome: 'MI Nova' }).expect(401);
     });
   });
 });

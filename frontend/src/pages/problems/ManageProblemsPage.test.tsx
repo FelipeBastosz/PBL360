@@ -108,7 +108,7 @@ describe('ManageProblemsPage', () => {
       </MemoryRouter>,
     );
 
-  it('renders problem list with action buttons and footer', async () => {
+  it('lists each problem with its edit or delete actions', async () => {
     renderComponent();
     expect(await screen.findByText('Problema 1 - Introdução')).toBeInTheDocument();
     expect(
@@ -159,7 +159,7 @@ describe('ManageProblemsPage', () => {
     expect(problemService.remove).not.toHaveBeenCalled();
   });
 
-  it('opens deletion modal and deletes problem on confirmation when has no sessions', async () => {
+  it('deletes a problem without sessions after confirmation', async () => {
     const user = userEvent.setup();
     vi.mocked(problemService.remove).mockResolvedValue(undefined);
 
@@ -182,7 +182,7 @@ describe('ManageProblemsPage', () => {
     });
   });
 
-  it('cancels deletion and keeps problem in list when clicking Cancelar in modal', async () => {
+  it('keeps the problem in the list when the deletion is cancelled', async () => {
     const user = userEvent.setup();
     renderComponent();
     const deleteBtn = await screen.findByRole('button', {
@@ -222,7 +222,7 @@ describe('ManageProblemsPage', () => {
     });
   });
 
-  it('displays contextual conflict message in toast and modal when problem deletion returns 409 with detalhes', async () => {
+  it('shows the contextual conflict message when deletion returns 409 with detalhes', async () => {
     const user = userEvent.setup();
     vi.mocked(problemService.remove).mockRejectedValue(
       new ApiError(409, ['Conflict'], {
@@ -249,14 +249,14 @@ describe('ManageProblemsPage', () => {
     });
   });
 
-  it('navigates back to problems list when clicking Concluir edição or Cancelar', async () => {
-    const user = userEvent.setup();
-    renderComponent();
+  it.each(['Concluir edição', 'Cancelar'])(
+    'navigates back to the problems list from the %s button',
+    async (label) => {
+      const user = userEvent.setup();
+      renderComponent();
 
-    await user.click(screen.getByRole('button', { name: 'Concluir edição' }));
-    expect(mockNavigate).toHaveBeenCalledWith('/turmas/room-1/problemas');
-
-    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
-    expect(mockNavigate).toHaveBeenCalledWith('/turmas/room-1/problemas');
-  });
+      await user.click(screen.getByRole('button', { name: label }));
+      expect(mockNavigate.mock.calls).toEqual([['/turmas/room-1/problemas']]);
+    },
+  );
 });

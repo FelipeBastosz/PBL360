@@ -2,6 +2,7 @@ import { readReceivedFeedbackGrades } from './received-feedback-grades.reads';
 import { readReceivedGradeChanges } from './received-grade-changes.reads';
 import { PgReceivedFeedbackRepository } from './pg-received-feedback.repository';
 
+import { stub } from '@/shared/testing/stub';
 jest.mock('./received-feedback-grades.reads', () => ({
   readReceivedFeedbackGrades: jest.fn(),
 }));
@@ -29,7 +30,7 @@ describe('PgReceivedFeedbackRepository', () => {
     const transaction = jest.fn((work: (manager: { query: jest.Mock }) => unknown) =>
       work({ query: managerQuery }),
     );
-    const repository = new PgReceivedFeedbackRepository({ transaction } as never);
+    const repository = new PgReceivedFeedbackRepository(stub({ transaction }));
 
     await expect(repository.readSession('session-1', 'student-1')).resolves.toBeNull();
     expect(managerQuery).toHaveBeenCalledTimes(2);
@@ -51,7 +52,7 @@ describe('PgReceivedFeedbackRepository', () => {
       work({ query: managerQuery }),
     );
     jest.mocked(readReceivedFeedbackGrades).mockResolvedValue(gradeResult);
-    const repository = new PgReceivedFeedbackRepository({ transaction } as never);
+    const repository = new PgReceivedFeedbackRepository(stub({ transaction }));
 
     await expect(repository.readSession('session-1', 'student-1')).resolves.toEqual({
       id: null,
@@ -96,7 +97,7 @@ describe('PgReceivedFeedbackRepository', () => {
       work({ query: managerQuery }),
     );
     jest.mocked(readReceivedFeedbackGrades).mockResolvedValue(gradeResult);
-    const repository = new PgReceivedFeedbackRepository({ transaction } as never);
+    const repository = new PgReceivedFeedbackRepository(stub({ transaction }));
 
     await expect(repository.readSession('session-1', 'student-1')).resolves.toEqual({
       id: 'feedback-1',
@@ -115,10 +116,11 @@ describe('PgReceivedFeedbackRepository', () => {
       'student-1',
     );
     expect(managerQuery).toHaveBeenCalledTimes(3);
-    expect(managerQuery).toHaveBeenNthCalledWith(2, expect.any(String), [
-      ['feedback-1'],
-      'student-1',
-    ]);
+    expect(managerQuery).toHaveBeenNthCalledWith(
+      2,
+      expect.stringMatching(/\b(SELECT|INSERT|UPDATE|DELETE|WITH)\b/i),
+      [['feedback-1'], 'student-1'],
+    );
   });
 
   it('reads problem feedback and records views only for visible feedbacks', async () => {
@@ -163,7 +165,7 @@ describe('PgReceivedFeedbackRepository', () => {
       work({ query: managerQuery }),
     );
     jest.mocked(readReceivedFeedbackGrades).mockResolvedValue(gradeResult);
-    const repository = new PgReceivedFeedbackRepository({ transaction } as never);
+    const repository = new PgReceivedFeedbackRepository(stub({ transaction }));
 
     await expect(repository.readProblem('problem-1', 'student-1', 'room-1')).resolves.toMatchObject(
       {
@@ -175,10 +177,11 @@ describe('PgReceivedFeedbackRepository', () => {
       },
     );
     expect(managerQuery).toHaveBeenCalledTimes(5);
-    expect(managerQuery).toHaveBeenNthCalledWith(4, expect.any(String), [
-      ['general', 'session-feedback'],
-      'student-1',
-    ]);
+    expect(managerQuery).toHaveBeenNthCalledWith(
+      4,
+      expect.stringMatching(/\b(SELECT|INSERT|UPDATE|DELETE|WITH)\b/i),
+      [['general', 'session-feedback'], 'student-1'],
+    );
     expect(readReceivedFeedbackGrades).toHaveBeenCalledWith(
       expect.anything(),
       'room-1',
@@ -202,7 +205,7 @@ describe('PgReceivedFeedbackRepository', () => {
       sessions: new Map(),
       components: new Map(),
     });
-    const repository = new PgReceivedFeedbackRepository({ transaction } as never);
+    const repository = new PgReceivedFeedbackRepository(stub({ transaction }));
 
     await expect(repository.readProblem('problem-1', 'student-1', 'room-1')).resolves.toEqual({
       finalScore: null,
@@ -234,7 +237,7 @@ describe('PgReceivedFeedbackRepository', () => {
       work({ query: managerQuery }),
     );
     jest.mocked(readReceivedFeedbackGrades).mockResolvedValue(gradeResult);
-    const repository = new PgReceivedFeedbackRepository({ transaction } as never);
+    const repository = new PgReceivedFeedbackRepository(stub({ transaction }));
 
     await expect(repository.readProblem('problem-1', 'student-1', 'room-1')).resolves.toMatchObject(
       {

@@ -1,57 +1,70 @@
 import { ConflictError } from '@/shared/errors/application.error';
+import { PokerRoundStatus } from '../../domain/entities/poker-round';
+import {
+  aPoker,
+  aRound,
+  pokerRepositoryDouble,
+  publisherDouble,
+  roundRepositoryDouble,
+} from '../../testing/poker-fixtures';
+import { stubOf } from '../../testing/poker-doubles';
+import { aPokerStudent } from '../../testing/poker-view-fixtures';
+import type { PokerContextService } from '../services/poker-context.service';
+import type { PokerStateService } from '../services/poker-state.service';
 import { ClosePlanningPokerUseCase } from './close-planning-poker.use-case';
 
 describe('ClosePlanningPokerUseCase', () => {
-  const poker = { id: 'p1', sessionId: 's1', queue: ['s3'] };
+  const poker = aPoker({ id: 'p1', sessionId: 's1', queue: ['s3'] });
+  const ana = aPokerStudent({ id: 's1', name: 'Ana', initials: 'A', seatNumber: 1 });
+  const bia = aPokerStudent({ id: 's2', name: 'Bia', initials: 'B', seatNumber: 2 });
   const students = new Map([
-    ['s1', { id: 's1', name: 'Ana', initials: 'A', hasPhoto: false, seatNumber: 1 }],
-    ['s2', { id: 's2', name: 'Bia', initials: 'B', hasPhoto: false, seatNumber: 2 }],
+    ['s1', ana],
+    ['s2', bia],
   ]);
 
-  it('closes the poker and reports evaluated and pending students', async () => {
-    const context = { forTutor: jest.fn().mockResolvedValue(poker) };
-    const state = { students: jest.fn().mockResolvedValue(students) };
-    const pokers = { close: jest.fn().mockResolvedValue(true) };
-    const rounds = {
-      findDecided: jest
-        .fn()
-        .mockResolvedValue([
-          { studentId: 's1', average: 8, decision: { finalGrade: 9, adjusted: true } },
-        ]),
-      findOpen: jest.fn().mockResolvedValue({ studentId: 's2' }),
-    };
-    const events = { publish: jest.fn() };
-    const useCase = new ClosePlanningPokerUseCase(
-      context as never,
-      state as never,
-      pokers as never,
-      rounds as never,
-      events,
-    );
+  const setup = (closed: boolean) => {
+    const context = stubOf<PokerContextService>({ forTutor: jest.fn().mockResolvedValue(poker) });
+    const state = stubOf<PokerStateService>({ students: jest.fn().mockResolvedValue(students) });
+    const pokers = pokerRepositoryDouble();
+    pokers.close.mockResolvedValue(closed);
+    const rounds = roundRepositoryDouble();
+    const events = publisherDouble();
+    const useCase = new ClosePlanningPokerUseCase(context, state, pokers, rounds, events);
+    return { useCase, rounds, events };
+  };
+
+  it('closes the poker reporting which students were evaluated or are still pending', async () => {
+    const { useCase, rounds } = setup(true);
+    rounds.findDecided.mockResolvedValue([
+      aRound({
+        studentId: 's1',
+        average: 8,
+        status: PokerRoundStatus.DECIDED,
+        decision: {
+          finalGrade: 9,
+          adjusted: true,
+          justification: null,
+          decidedBy: 't1',
+          decidedAt: new Date('2026-10-12T10:00:00Z'),
+        },
+      }),
+    ]);
+    rounds.findOpen.mockResolvedValue(aRound({ studentId: 's2' }));
     await expect(useCase.execute('s1', 't1')).resolves.toEqual({
       evaluated: 1,
-      notEvaluated: [students.get('s2')],
-      results: [{ student: students.get('s1'), average: 8, finalGrade: 9, adjusted: true }],
+      notEvaluated: [bia],
+      results: [{ student: ana, average: 8, finalGrade: 9, adjusted: true }],
     });
-    expect(events.publish).toHaveBeenCalledWith('s1', { type: 'CLOSED', pokerId: 'p1' });
+  });
+
+  it('publishes the closed event for the session', async () => {
+    const { useCase, events } = setup(true);
+    await useCase.execute('s1', 't1');
+    expect(events.publish.mock.calls).toEqual([['s1', { type: 'CLOSED', pokerId: 'p1' }]]);
   });
 
   it('rejects a poker that has already been closed', async () => {
-    const context = { forTutor: jest.fn().mockResolvedValue(poker) };
-    const state = { students: jest.fn().mockResolvedValue(students) };
-    const pokers = { close: jest.fn().mockResolvedValue(false) };
-    const rounds = {
-      findDecided: jest.fn().mockResolvedValue([]),
-      findOpen: jest.fn().mockResolvedValue(null),
-    };
-    const events = { publish: jest.fn() };
-    const useCase = new ClosePlanningPokerUseCase(
-      context as never,
-      state as never,
-      pokers as never,
-      rounds as never,
-      events,
-    );
+    const { useCase, events } = setup(false);
     await expect(useCase.execute('s1', 't1')).rejects.toThrow(
       new ConflictError('O planning poker já foi encerrado.'),
     );

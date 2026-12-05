@@ -11,7 +11,7 @@ describe('AdditionalInfoModal', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('renders centered logo and all links when open', () => {
+  it('renders the logo with every information link when open', () => {
     render(<AdditionalInfoModal isOpen={true} onClose={vi.fn()} />);
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -23,7 +23,7 @@ describe('AdditionalInfoModal', () => {
     ).toBeInTheDocument();
   });
 
-  it('opens about project modal with summary and course details', async () => {
+  it('opens the about project modal describing the course', async () => {
     const user = userEvent.setup();
     render(<AdditionalInfoModal isOpen={true} onClose={vi.fn()} />);
 
@@ -57,7 +57,7 @@ describe('AdditionalInfoModal', () => {
     });
   });
 
-  it('opens unified terms of use and privacy policy modal with contact email', async () => {
+  it('opens the unified legal terms modal showing the contact email as text', async () => {
     const user = userEvent.setup();
     render(<AdditionalInfoModal isOpen={true} onClose={vi.fn()} />);
 
@@ -79,6 +79,6 @@ describe('AdditionalInfoModal', () => {
     render(<AdditionalInfoModal isOpen={true} onClose={handleClose} />);
 
     await user.click(screen.getByRole('button', { name: /fechar informações adicionais/i }));
-    expect(handleClose).toHaveBeenCalledTimes(1);
+    expect(handleClose.mock.calls).toHaveLength(1);
   });
 });

@@ -1,11 +1,11 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { classReportService } from '@/services/class-report.service';
 import { ApiError } from '@/services/apiError';
 import { useClassReport } from './useClassReport';
 
 describe('useClassReport', () => {
-  let getFinalReportSpy: ReturnType<typeof vi.spyOn>;
+  let getFinalReportSpy: MockInstance<typeof classReportService.getFinalReport>;
 
   const mockReport = {
     sala: {
@@ -27,7 +27,7 @@ describe('useClassReport', () => {
   });
 
   it('fetches class report on mount when roomId is provided', async () => {
-    vi.mocked(classReportService.getFinalReport).mockResolvedValueOnce(mockReport);
+    getFinalReportSpy.mockResolvedValueOnce(mockReport);
 
     const { result } = renderHook(() => useClassReport('room-1'));
 
@@ -39,13 +39,11 @@ describe('useClassReport', () => {
 
     expect(result.current.data).toEqual(mockReport);
     expect(result.current.error).toBeNull();
-    expect(classReportService.getFinalReport).toHaveBeenCalledWith('room-1');
+    expect(getFinalReportSpy).toHaveBeenCalledWith('room-1');
   });
 
   it('handles 403 Forbidden with permission error message', async () => {
-    vi.mocked(classReportService.getFinalReport).mockRejectedValueOnce(
-      new ApiError(403, ['Forbidden']),
-    );
+    getFinalReportSpy.mockRejectedValueOnce(new ApiError(403, ['Forbidden']));
 
     const { result } = renderHook(() => useClassReport('room-1'));
 
@@ -60,9 +58,7 @@ describe('useClassReport', () => {
   });
 
   it('handles 404 Not Found error message', async () => {
-    vi.mocked(classReportService.getFinalReport).mockRejectedValueOnce(
-      new ApiError(404, ['Not Found']),
-    );
+    getFinalReportSpy.mockRejectedValueOnce(new ApiError(404, ['Not Found']));
 
     const { result } = renderHook(() => useClassReport('room-1'));
 
@@ -74,7 +70,7 @@ describe('useClassReport', () => {
   });
 
   it('allows refetching data', async () => {
-    vi.mocked(classReportService.getFinalReport)
+    getFinalReportSpy
       .mockRejectedValueOnce(new Error('Network error'))
       .mockResolvedValueOnce(mockReport);
 
@@ -92,6 +88,6 @@ describe('useClassReport', () => {
       expect(result.current.data).toEqual(mockReport);
     });
 
-    expect(classReportService.getFinalReport).toHaveBeenCalledTimes(2);
+    expect(getFinalReportSpy).toHaveBeenCalledTimes(2);
   });
 });

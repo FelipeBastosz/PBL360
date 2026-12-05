@@ -5,7 +5,7 @@ import { buildClassReportFileName, performClassReportExport } from './classRepor
 
 describe('classReportDownload', () => {
   describe('buildClassReportFileName', () => {
-    it('builds filename combining course code and room name in slug format', () => {
+    it('builds a slug filename from the course code plus the room name', () => {
       expect(buildClassReportFileName('EXA123', 'Engenharia de Software', 'PDF')).toBe(
         'relatorio-final-exa123-engenharia-de-software.pdf',
       );
@@ -14,7 +14,7 @@ describe('classReportDownload', () => {
       );
     });
 
-    it('handles special characters and accents gracefully', () => {
+    it('normalizes special characters in the generated filename', () => {
       expect(buildClassReportFileName('BIO202', 'Laboratório de Fisiologia & Saúde', 'PDF')).toBe(
         'relatorio-final-bio202-laboratorio-de-fisiologia-saude.pdf',
       );
@@ -38,19 +38,19 @@ describe('classReportDownload', () => {
   });
 
   describe('performClassReportExport', () => {
-    it('fetches report blob and triggers browser download with proper slug filename', async () => {
+    it('downloads the fetched report blob under the slug filename', async () => {
       const fakeBlob = new Blob(['pdf-data'], { type: 'application/pdf' });
       const exportSpy = vi
         .spyOn(classReportService, 'exportFinalReport')
         .mockResolvedValueOnce(fakeBlob);
       const downloadSpy = vi
         .spyOn(downloadUtils, 'triggerBlobDownload')
-        .mockImplementation(() => {});
+        .mockImplementation(() => undefined);
 
       await performClassReportExport('room-1', 'EXA123', 'Turma A', 'PDF', { ocultarNomes: true });
 
-      expect(exportSpy).toHaveBeenCalledWith('room-1', 'PDF', { ocultarNomes: true });
-      expect(downloadSpy).toHaveBeenCalledWith(fakeBlob, 'relatorio-final-exa123-turma-a.pdf');
+      expect(exportSpy.mock.calls).toEqual([['room-1', 'PDF', { ocultarNomes: true }]]);
+      expect(downloadSpy.mock.calls).toEqual([[fakeBlob, 'relatorio-final-exa123-turma-a.pdf']]);
 
       exportSpy.mockRestore();
       downloadSpy.mockRestore();

@@ -124,8 +124,6 @@ describe('RoomProblemsPage', () => {
   ])('offers the room chat to a %s', async (_role, user) => {
     renderComponent(user);
 
-    // The chat only mounts once the room has loaded, and fetches its conversations in an
-    // effect that may run after the button is already on screen.
     expect(
       await screen.findByRole('button', { name: 'Abrir conversas' }, { timeout: 3000 }),
     ).toBeInTheDocument();
@@ -133,17 +131,25 @@ describe('RoomProblemsPage', () => {
   });
 
   describe('when user is a professor', () => {
-    it('renders header, top action cards, empty state and fab menu', async () => {
+    it('renders the room header with the class code', async () => {
       renderComponent(mockTeacher);
 
       expect(await screen.findByText('MI - Algoritmos')).toBeInTheDocument();
       expect(screen.getByText('TP02')).toBeInTheDocument();
+    });
 
-      expect(screen.getByRole('button', { name: /relatório final/i })).toBeInTheDocument();
+    it('renders the top action cards above the empty state', async () => {
+      renderComponent(mockTeacher);
+
+      expect(await screen.findByRole('button', { name: /relatório final/i })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: /participantes da turma/i })).toBeInTheDocument();
       expect(screen.getByText('Nenhum problema cadastrado nesta turma.')).toBeInTheDocument();
+    });
 
-      const fab = screen.getByRole('button', { name: /ações de problema/i });
+    it('opens the problem actions from the fab menu', async () => {
+      renderComponent(mockTeacher);
+
+      const fab = await screen.findByRole('button', { name: /ações de problema/i });
       expect(fab).toBeInTheDocument();
 
       await userEvent.click(fab);
@@ -186,7 +192,7 @@ describe('RoomProblemsPage', () => {
       ]);
     });
 
-    it('lists the room problems like the tutor, without the tutor actions', async () => {
+    it('lists the room problems like the tutor', async () => {
       vi.mocked(problemService.list).mockResolvedValue([mockProblem]);
       renderComponent(mockStudent);
 
@@ -196,6 +202,13 @@ describe('RoomProblemsPage', () => {
         '/turmas/room-1/problemas/prob-1',
       );
       expect(screen.getByRole('link', { name: /participantes da turma/i })).toBeInTheDocument();
+    });
+
+    it('hides the tutor actions from the student', async () => {
+      vi.mocked(problemService.list).mockResolvedValue([mockProblem]);
+      renderComponent(mockStudent);
+
+      await screen.findByRole('link', { name: /Problema 1 - Introdução/ });
       expect(screen.queryByRole('button', { name: /relatório final/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /convidar/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /ações de problema/i })).not.toBeInTheDocument();
@@ -211,7 +224,7 @@ describe('RoomProblemsPage', () => {
   });
 
   describe('when the room cannot be opened', () => {
-    it('shows only the access notice and a way back to the rooms', async () => {
+    it('keeps only the access notice with a way back to the rooms', async () => {
       vi.mocked(roomService.getById).mockRejectedValue(
         new ApiError(403, ['Acesso negado para o seu perfil de usuário.']),
       );

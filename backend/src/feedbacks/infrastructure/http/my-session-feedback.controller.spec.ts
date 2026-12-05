@@ -1,11 +1,12 @@
 import { MySessionFeedbackController } from './my-session-feedback.controller';
 
+import { stub } from '@/shared/testing/stub';
 describe('MySessionFeedbackController', () => {
   it('returns null when the student has no session feedback', async () => {
     const getFeedback = { execute: jest.fn().mockResolvedValue(null) };
-    const controller = new MySessionFeedbackController(getFeedback as never);
+    const controller = new MySessionFeedbackController(stub(getFeedback));
     const response = { json: jest.fn() };
-    await expect(controller.get('s1', 'student-1', response as never)).resolves.toBeUndefined();
+    await expect(controller.get('s1', 'student-1', stub(response))).resolves.toBeUndefined();
     expect(getFeedback.execute).toHaveBeenCalledWith('s1', 'student-1');
     expect(response.json).toHaveBeenCalledWith(null);
   });
@@ -21,9 +22,9 @@ describe('MySessionFeedbackController', () => {
       score: 9,
     };
     const getFeedback = { execute: jest.fn().mockResolvedValue(feedback) };
-    const controller = new MySessionFeedbackController(getFeedback as never);
+    const controller = new MySessionFeedbackController(stub(getFeedback));
     const response = { json: jest.fn() };
-    await controller.get('s1', 'student-1', response as never);
+    await controller.get('s1', 'student-1', stub(response));
     expect(response.json).toHaveBeenCalledWith({
       id: 'f1',
       autor: { id: 't1', nome: 'Tutor' },

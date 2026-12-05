@@ -199,13 +199,9 @@ describe('Performance tables (e2e)', () => {
       [copy.id],
     );
 
-    if (!table || !criteria || !problems) {
-      throw new Error('Expected table, criterion, and problem rows.');
-    }
-
-    expect(table.deleted_at).not.toBeNull();
-    expect(criteria.count).toBe(1);
-    expect(problems.count).toBe(1);
+    expect(table?.deleted_at).toEqual(expect.any(Date));
+    expect(criteria?.count).toBe(1);
+    expect(problems?.count).toBe(1);
     await getTable(copy.id, ownerToken).expect(200);
   });
 
@@ -245,8 +241,7 @@ describe('Performance tables (e2e)', () => {
       [tableId],
     );
 
-    if (!table) throw new Error('Expected table row.');
-    expect(table.deleted_at).toBeNull();
+    expect(table).toEqual({ deleted_at: null });
   });
 
   it('allows only tutors to use the delete operation', async () => {

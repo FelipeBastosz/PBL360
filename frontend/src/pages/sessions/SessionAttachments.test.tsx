@@ -67,7 +67,7 @@ describe('SessionAttachments', () => {
     vi.resetAllMocks();
   });
 
-  it('lists the attachments with who sent them and when', async () => {
+  it('lists each attachment with its sender metadata', async () => {
     renderAttachments();
 
     expect(await screen.findByText('Relatório_Parcial_Fase1.pdf')).toBeInTheDocument();
@@ -75,7 +75,7 @@ describe('SessionAttachments', () => {
     expect(screen.getByText('1 arquivo')).toBeInTheDocument();
   });
 
-  it('uploads a PDF and shows it at the top of the list', async () => {
+  it('shows an uploaded PDF at the top of the list', async () => {
     vi.mocked(sessionService.uploadAttachment).mockResolvedValue(
       attachment('a2', 'Pesquisa.pdf', 0),
     );
@@ -412,26 +412,46 @@ describe('SessionAttachments', () => {
   });
 
   describe('deleting', () => {
-    it('lets a student delete only the documents they sent, after confirming', async () => {
-      vi.mocked(sessionService.listAttachments).mockResolvedValue([
-        mine(),
-        attachment('a1', 'Relatório_Parcial_Fase1.pdf'),
-      ]);
-      vi.mocked(sessionService.deleteAttachment).mockResolvedValue(undefined);
-      renderAttachments();
+    describe('as the student who sent a document', () => {
+      beforeEach(() => {
+        vi.mocked(sessionService.listAttachments).mockResolvedValue([
+          mine(),
+          attachment('a1', 'Relatório_Parcial_Fase1.pdf'),
+        ]);
+        vi.mocked(sessionService.deleteAttachment).mockResolvedValue(undefined);
+      });
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Excluir Meu_Resumo.pdf' }));
-      expect(
-        screen.queryByRole('button', { name: 'Excluir Relatório_Parcial_Fase1.pdf' }),
-      ).not.toBeInTheDocument();
-      expect(sessionService.deleteAttachment).not.toHaveBeenCalled();
+      it('offers deletion only for the documents the student sent', async () => {
+        renderAttachments();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+        expect(
+          await screen.findByRole('button', { name: 'Excluir Meu_Resumo.pdf' }),
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByRole('button', { name: 'Excluir Relatório_Parcial_Fase1.pdf' }),
+        ).not.toBeInTheDocument();
+      });
 
-      expect(await screen.findByText('Documento excluído.')).toBeInTheDocument();
-      expect(sessionService.deleteAttachment).toHaveBeenCalledWith('s1', 'a3');
-      expect(screen.queryByText('Meu_Resumo.pdf')).not.toBeInTheDocument();
-      expect(screen.getByText('1 arquivo')).toBeInTheDocument();
+      it('asks for confirmation before deleting', async () => {
+        renderAttachments();
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Excluir Meu_Resumo.pdf' }));
+
+        expect(screen.getByText('Excluir este documento?')).toBeInTheDocument();
+        expect(sessionService.deleteAttachment).not.toHaveBeenCalled();
+      });
+
+      it('deletes the own document once confirmed', async () => {
+        renderAttachments();
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Excluir Meu_Resumo.pdf' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+
+        expect(await screen.findByText('Documento excluído.')).toBeInTheDocument();
+        expect(sessionService.deleteAttachment).toHaveBeenCalledWith('s1', 'a3');
+        expect(screen.queryByText('Meu_Resumo.pdf')).not.toBeInTheDocument();
+        expect(screen.getByText('1 arquivo')).toBeInTheDocument();
+      });
     });
 
     it('keeps the document when the deletion is cancelled', async () => {
@@ -461,7 +481,7 @@ describe('SessionAttachments', () => {
       expect(sessionService.deleteAttachment).toHaveBeenCalledWith('s1', 'a1');
     });
 
-    it('keeps the document and explains when the API refuses', async () => {
+    it('keeps the document with the API reason when the deletion is refused', async () => {
       vi.mocked(sessionService.listAttachments).mockResolvedValue([mine()]);
       vi.mocked(sessionService.deleteAttachment).mockRejectedValue(
         new ApiError(403, ['Você só pode excluir os anexos que você enviou.']),

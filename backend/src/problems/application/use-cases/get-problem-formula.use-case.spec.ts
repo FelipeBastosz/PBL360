@@ -1,6 +1,7 @@
 import { FormulaScope } from '../../domain/entities/formula.entity';
 import { GetProblemFormulaUseCase } from './get-problem-formula.use-case';
 
+import { stub } from '@/shared/testing/stub';
 describe('GetProblemFormulaUseCase', () => {
   it('returns only the session average for a legacy formula with self and peer components', async () => {
     const formula = {
@@ -19,11 +20,7 @@ describe('GetProblemFormulaUseCase', () => {
       findActiveByProblemAndScope: jest.fn().mockResolvedValue(formula),
     };
     const roomAccess = { assertTutorCanAccessRoom: jest.fn().mockResolvedValue(undefined) };
-    const useCase = new GetProblemFormulaUseCase(
-      problems as never,
-      formulas as never,
-      roomAccess as never,
-    );
+    const useCase = new GetProblemFormulaUseCase(stub(problems), stub(formulas), stub(roomAccess));
 
     await expect(
       useCase.execute({
@@ -56,11 +53,7 @@ describe('GetProblemFormulaUseCase', () => {
       findActiveByProblemAndScope: jest.fn().mockResolvedValue(null),
     };
     const roomAccess = { assertTutorCanAccessRoom: jest.fn().mockResolvedValue(undefined) };
-    const useCase = new GetProblemFormulaUseCase(
-      problems as never,
-      formulas as never,
-      roomAccess as never,
-    );
+    const useCase = new GetProblemFormulaUseCase(stub(problems), stub(formulas), stub(roomAccess));
 
     const result = await useCase.execute({
       roomId: 'room-1',
@@ -94,11 +87,7 @@ describe('GetProblemFormulaUseCase', () => {
     const roomAccess = {
       assertTutorCanAccessRoom: jest.fn().mockRejectedValue(new Error('Forbidden')),
     };
-    const useCase = new GetProblemFormulaUseCase(
-      problems as never,
-      formulas as never,
-      roomAccess as never,
-    );
+    const useCase = new GetProblemFormulaUseCase(stub(problems), stub(formulas), stub(roomAccess));
 
     await expect(
       useCase.execute({
@@ -115,11 +104,7 @@ describe('GetProblemFormulaUseCase', () => {
     const problems = { findById: jest.fn().mockResolvedValue(null) };
     const formulas = { findActiveByProblemAndScope: jest.fn() };
     const roomAccess = { assertTutorCanAccessRoom: jest.fn().mockResolvedValue(undefined) };
-    const useCase = new GetProblemFormulaUseCase(
-      problems as never,
-      formulas as never,
-      roomAccess as never,
-    );
+    const useCase = new GetProblemFormulaUseCase(stub(problems), stub(formulas), stub(roomAccess));
 
     await expect(
       useCase.execute({

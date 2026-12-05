@@ -2,6 +2,7 @@ import { UserType } from '@/users/domain/enums/user-type.enum';
 import { ForbiddenError, UnauthorizedError } from '@/shared/errors/application.error';
 import { PokerSocketAuthenticator } from './poker-socket-authenticator';
 
+import { stub } from '@/shared/testing/stub';
 describe('PokerSocketAuthenticator', () => {
   const sessionId = 'c16a10ba-77c4-4da5-8c4d-21f256e5ce19';
   const userId = '34a3d9db-095a-4409-8f99-15baa6e29312';
@@ -22,10 +23,10 @@ describe('PokerSocketAuthenticator', () => {
       assertMemberCanAccessSession: jest.fn(),
     };
     const authenticator = new PokerSocketAuthenticator(
-      jwt as never,
-      users as never,
-      pokers as never,
-      access as never,
+      stub(jwt),
+      stub(users),
+      stub(pokers),
+      stub(access),
     );
     return { authenticator, user, jwt, users, pokers, access };
   };

@@ -18,7 +18,7 @@ vi.mock('@/hooks/useToast', () => ({
 describe('useSessionReportExport', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.spyOn(downloadModule, 'triggerBlobDownload').mockImplementation(() => {});
+    vi.spyOn(downloadModule, 'triggerBlobDownload').mockImplementation(() => undefined);
   });
 
   it('downloads PDF report forwarding export options and slug filename', async () => {

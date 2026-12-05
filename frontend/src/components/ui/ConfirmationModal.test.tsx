@@ -18,11 +18,7 @@ describe('ConfirmationModal', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('renders title, description and triggers onConfirm and onClose', async () => {
-    const user = userEvent.setup();
-    const onConfirm = vi.fn();
-    const onClose = vi.fn();
-
+  function renderOpenModal(onConfirm = vi.fn(), onClose = vi.fn()) {
     render(
       <ConfirmationModal
         isOpen={true}
@@ -33,23 +29,39 @@ describe('ConfirmationModal', () => {
         onClose={onClose}
       />,
     );
+  }
+
+  it('renders the dialog with its title and description', () => {
+    renderOpenModal();
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText('Confirmar envio da avaliação?')).toBeInTheDocument();
     expect(
       screen.getByText('Após o envio definitivo, não será possível alterar as notas.'),
     ).toBeInTheDocument();
+  });
 
-    const confirmBtn = screen.getByRole('button', { name: 'Confirmar Envio' });
-    await user.click(confirmBtn);
-    expect(onConfirm).toHaveBeenCalledTimes(1);
+  it('calls onConfirm from the confirm button', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    const onClose = vi.fn();
+    renderOpenModal(onConfirm, onClose);
 
-    const cancelBtn = screen.getByRole('button', { name: 'Cancelar' });
-    await user.click(cancelBtn);
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Confirmar Envio' }));
 
-    const closeIconBtn = screen.getByRole('button', { name: 'Fechar confirmação' });
-    await user.click(closeIconBtn);
-    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(onConfirm.mock.calls).toHaveLength(1);
+    expect(onClose.mock.calls).toHaveLength(0);
+  });
+
+  it.each(['Cancelar', 'Fechar confirmação'])('calls onClose from the %s button', async (name) => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    const onClose = vi.fn();
+    renderOpenModal(onConfirm, onClose);
+
+    await user.click(screen.getByRole('button', { name }));
+
+    expect(onClose.mock.calls).toHaveLength(1);
+    expect(onConfirm.mock.calls).toHaveLength(0);
   });
 });

@@ -33,11 +33,13 @@ describe('seed.ts', () => {
 
     mockDataSource = {
       isInitialized: false,
-      getRepository: jest.fn().mockImplementation((entity: unknown) => {
-        if (entity === UserPhoto) return mockPhotoRepo;
-        if (entity === BehaviorTag) return mockTagRepo;
-        return mockUserRepo;
-      }),
+      getRepository: jest.fn().mockImplementation(
+        (entity: unknown) =>
+          new Map<unknown, unknown>([
+            [UserPhoto, mockPhotoRepo],
+            [BehaviorTag, mockTagRepo],
+          ]).get(entity) ?? mockUserRepo,
+      ),
       initialize: jest.fn().mockImplementation(() => {
         mockDataSource.isInitialized = true;
         return Promise.resolve();

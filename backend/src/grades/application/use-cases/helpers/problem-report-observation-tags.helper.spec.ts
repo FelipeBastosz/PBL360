@@ -45,7 +45,7 @@ describe('problem-report-observation-tags.helper', () => {
     expect(result).toBeNull();
   });
 
-  it('builds table section with student names and tags', () => {
+  it('builds a table section listing the tags of each named student', () => {
     const marcacoes: ProblemObservationTagDetail[] = [
       {
         studentId: 'student-1',

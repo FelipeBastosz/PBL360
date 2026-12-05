@@ -1,3 +1,4 @@
+import { resolveRelationType } from '@/shared/testing/typeorm-metadata';
 import { getMetadataArgsStorage } from 'typeorm';
 import { InvalidProblemError } from '../errors/invalid-problem.error';
 import { Formula, FormulaScope } from './formula.entity';
@@ -80,9 +81,7 @@ describe('FormulaComponent.assertIsValid', () => {
     const relations = getMetadataArgsStorage().relations.filter(
       (relation) => relation.target === FormulaComponent,
     );
-    const targets = relations.map((relation) =>
-      typeof relation.type === 'function' ? (relation.type() as unknown) : relation.type,
-    );
+    const targets = relations.map(resolveRelationType);
     const inverse = relations[0]?.inverseSideProperty as
       ((formula: { components: string[] }) => string[]) | undefined;
 

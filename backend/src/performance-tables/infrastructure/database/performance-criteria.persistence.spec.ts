@@ -2,6 +2,7 @@ import type { EntityManager } from 'typeorm';
 import { InvalidPerformanceTableError } from '../../domain/errors/invalid-performance-table.error';
 import { syncPerformanceCriteria } from './performance-criteria.persistence';
 
+import { stub } from '@/shared/testing/stub';
 describe('syncPerformanceCriteria', () => {
   it('validates retained criteria, archives omissions and updates/inserts the current list', async () => {
     const query = jest
@@ -9,13 +10,13 @@ describe('syncPerformanceCriteria', () => {
       .mockResolvedValueOnce([{ id: 'c1' }]);
     await syncPerformanceCriteria(
       { query } as unknown as EntityManager,
-      {
+      stub({
         id: 'pt1',
         criteria: [
           { id: 'c1', name: 'Presença', description: null, orderIndex: 1, weight: 2 },
           { id: undefined, name: 'Participação', description: 'Atuação', orderIndex: 2, weight: 3 },
         ],
-      } as never,
+      }),
     );
     expect(query).toHaveBeenCalledTimes(5);
     expect(query.mock.calls[0]?.[1]).toEqual(['pt1', ['c1']]);
@@ -28,12 +29,12 @@ describe('syncPerformanceCriteria', () => {
     await expect(
       syncPerformanceCriteria(
         { query } as unknown as EntityManager,
-        {
+        stub({
           id: 'pt1',
           criteria: [
             { id: 'not-on-table', name: 'Item', description: null, orderIndex: 1, weight: 1 },
           ],
-        } as never,
+        }),
       ),
     ).rejects.toThrow(
       new InvalidPerformanceTableError(

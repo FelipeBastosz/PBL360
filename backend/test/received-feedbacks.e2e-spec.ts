@@ -1,3 +1,4 @@
+import { teardown } from './helpers/teardown';
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import type { OpenAPIObject } from '@nestjs/swagger';
@@ -97,8 +98,7 @@ describe('Received feedbacks (e2e)', () => {
     db = fixture.moduleRef.get(DataSource);
   }, 30000);
   afterAll(async () => {
-    if (db) await cleanDatabase(db);
-    if (app) await app.close();
+    await teardown(app, db);
   }, 30000);
   beforeEach(async () => {
     await cleanDatabase(db);

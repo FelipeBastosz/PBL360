@@ -2,6 +2,7 @@ import { PgPokerRoundRepository } from './pg-poker-round.repository';
 import { PokerRoundStatus } from '../../domain/entities/poker-round';
 import { QueryFailedError } from 'typeorm';
 
+import { stub } from '@/shared/testing/stub';
 describe('PgPokerRoundRepository', () => {
   const votingRow = {
     id: 'round-1',
@@ -34,7 +35,7 @@ describe('PgPokerRoundRepository', () => {
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([votingRow])
       .mockResolvedValueOnce([decided]);
-    const repository = new PgPokerRoundRepository({ query } as never);
+    const repository = new PgPokerRoundRepository(stub({ query }));
 
     await expect(repository.findOpen('poker-1')).resolves.toMatchObject({
       number: 2,
@@ -52,7 +53,7 @@ describe('PgPokerRoundRepository', () => {
       query: jest.fn().mockResolvedValueOnce([votingRow]).mockResolvedValueOnce([]),
     };
     const transaction = jest.fn((work: (tx: typeof manager) => unknown) => work(manager));
-    const repository = new PgPokerRoundRepository({ transaction } as never);
+    const repository = new PgPokerRoundRepository(stub({ transaction }));
     const newRound = { pokerId: 'poker-1', studentId: 'student-1', number: 2, seats: [] };
     await expect(repository.open(newRound, ['student-1'])).resolves.toMatchObject({
       id: 'round-1',
@@ -63,9 +64,11 @@ describe('PgPokerRoundRepository', () => {
       code: '23505',
       constraint: 'uq_poker_rounds_open',
     });
-    const conflictRepo = new PgPokerRoundRepository({
-      transaction: jest.fn().mockRejectedValue(conflict),
-    } as never);
+    const conflictRepo = new PgPokerRoundRepository(
+      stub({
+        transaction: jest.fn().mockRejectedValue(conflict),
+      }),
+    );
     await expect(conflictRepo.open(newRound, [])).rejects.toThrow(
       'Há uma rodada aberta ainda não decidida.',
     );
@@ -73,26 +76,32 @@ describe('PgPokerRoundRepository', () => {
       code: '23505',
       constraint: 'uq_poker_rounds_student',
     });
-    const studentConflictRepo = new PgPokerRoundRepository({
-      transaction: jest.fn().mockRejectedValue(studentConflict),
-    } as never);
+    const studentConflictRepo = new PgPokerRoundRepository(
+      stub({
+        transaction: jest.fn().mockRejectedValue(studentConflict),
+      }),
+    );
     await expect(studentConflictRepo.open(newRound, [])).rejects.toThrow(
       'O aluno já foi avaliado.',
     );
     const otherError = new Error('unexpected');
-    const otherRepo = new PgPokerRoundRepository({
-      transaction: jest.fn().mockRejectedValue(otherError),
-    } as never);
+    const otherRepo = new PgPokerRoundRepository(
+      stub({
+        transaction: jest.fn().mockRejectedValue(otherError),
+      }),
+    );
     await expect(otherRepo.open(newRound, [])).rejects.toBe(otherError);
   });
 
   it('cancels and restarts only when the row changed, and clears votes after restart', async () => {
     const manager = { query: jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([]) };
-    const repository = new PgPokerRoundRepository({
-      manager,
-      transaction: jest.fn((work: (tx: typeof manager) => unknown) => work(manager)),
-    } as never);
-    const round = { id: 'round-1', pokerId: 'poker-1' } as never;
+    const repository = new PgPokerRoundRepository(
+      stub({
+        manager,
+        transaction: jest.fn((work: (tx: typeof manager) => unknown) => work(manager)),
+      }),
+    );
+    const round = stub({ id: 'round-1', pokerId: 'poker-1' });
     await expect(repository.cancel(round, [])).resolves.toBe(false);
     await expect(repository.restart('round-1', [])).resolves.toBe(false);
     expect(manager.query).toHaveBeenCalledTimes(2);
@@ -113,10 +122,12 @@ describe('PgPokerRoundRepository', () => {
       .mockResolvedValueOnce([{ id: 'round-1' }])
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ voterId: 'student-2', score: 9 }]);
-    const repository = new PgPokerRoundRepository({
-      manager: { query: managerQuery },
-      query: managerQuery,
-    } as never);
+    const repository = new PgPokerRoundRepository(
+      stub({
+        manager: { query: managerQuery },
+        query: managerQuery,
+      }),
+    );
 
     await expect(repository.reveal('round-1', 9)).resolves.toBe(true);
     await expect(

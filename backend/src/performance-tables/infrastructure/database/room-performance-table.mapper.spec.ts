@@ -1,6 +1,7 @@
 import { PerformanceTableOrigin } from '../../domain/repositories/performance-table.repository';
 import { toRoomPerformanceTableItems } from './room-performance-table.mapper';
 
+import { stub } from '@/shared/testing/stub';
 describe('toRoomPerformanceTableItems', () => {
   const row = (overrides: Record<string, unknown> = {}) => ({
     id: 'table-1',
@@ -22,7 +23,7 @@ describe('toRoomPerformanceTableItems', () => {
 
   it('groups criteria by table and maps criteria with nullable metadata', () => {
     const result = toRoomPerformanceTableItems(
-      [
+      stub([
         row({
           criterionId: 'c1',
           criterionName: 'Presença',
@@ -37,7 +38,7 @@ describe('toRoomPerformanceTableItems', () => {
           criterionWeight: 5,
         }),
         row(),
-      ] as never,
+      ]),
       'room-1',
     );
     expect(result).toHaveLength(1);
@@ -57,6 +58,6 @@ describe('toRoomPerformanceTableItems', () => {
     [row({ roomId: null }), PerformanceTableOrigin.PESSOAL],
     [row({ roomId: 'another-room' }), PerformanceTableOrigin.TURMA],
   ])('determines table origin from its ownership', (item, origin) => {
-    expect(toRoomPerformanceTableItems([item] as never, 'room-1')[0]?.origem).toBe(origin);
+    expect(toRoomPerformanceTableItems(stub([item]), 'room-1')[0]?.origem).toBe(origin);
   });
 });

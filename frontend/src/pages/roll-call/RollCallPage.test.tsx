@@ -10,6 +10,7 @@ import { renderApp, sessionFor } from '@/testing/renderApp';
 import type { UserResponse } from '@/types/auth';
 import type { RollCall, RollCallStudent } from '@/types/session';
 
+import { stub } from '@/testing/stub';
 vi.mock('@/services/observation.service');
 vi.mock('@/services/session.service');
 vi.mock('@/services/problem.service');
@@ -82,8 +83,8 @@ describe('RollCallPage', () => {
   beforeEach(() => {
     vi.mocked(userService.getPhoto).mockRejectedValue(new ApiError(404, ['Foto não encontrada.']));
     vi.mocked(sessionService.listRoles).mockResolvedValue([]);
-    vi.mocked(problemService.getById).mockResolvedValue({} as never);
-    vi.mocked(sessionService.getById).mockResolvedValue({} as never);
+    vi.mocked(problemService.getById).mockResolvedValue(stub({}));
+    vi.mocked(sessionService.getById).mockResolvedValue(stub({}));
     vi.mocked(observationService.listTags).mockResolvedValue([]);
     vi.mocked(observationService.listStudentObservations).mockResolvedValue({
       observacoes: [],
@@ -421,13 +422,17 @@ describe('RollCallPage', () => {
 
   it('opens from the session screen address with the problem and session in the header', async () => {
     vi.mocked(sessionService.getRollCall).mockResolvedValue(rollCall([ana]));
-    vi.mocked(problemService.getById).mockResolvedValue({
-      titulo: 'Sistema de biblioteca',
-    } as never);
-    vi.mocked(sessionService.getById).mockResolvedValue({
-      titulo: 'Abertura',
-      data: '12-08-2026',
-    } as never);
+    vi.mocked(problemService.getById).mockResolvedValue(
+      stub({
+        titulo: 'Sistema de biblioteca',
+      }),
+    );
+    vi.mocked(sessionService.getById).mockResolvedValue(
+      stub({
+        titulo: 'Abertura',
+        data: '12-08-2026',
+      }),
+    );
     sessionStore.save(sessionFor(tutor));
 
     renderApp('/turmas/r1/problemas/p1/sessoes/s1/chamada');

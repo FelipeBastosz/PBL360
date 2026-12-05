@@ -6,7 +6,7 @@ import { Calendar } from './Calendar';
 const today = { day: 10, month: 10, year: 2026 };
 
 describe('Calendar', () => {
-  it('opens on the month of the selected date, in Portuguese', () => {
+  it('opens on the month of the selected date written in Portuguese', () => {
     render(
       <Calendar selected={{ day: 15, month: 3, year: 2026 }} onSelect={vi.fn()} today={today} />,
     );
@@ -18,7 +18,7 @@ describe('Calendar', () => {
     );
   });
 
-  it('opens on the current month and marks today when nothing is selected', () => {
+  it('opens on the current month with today marked when nothing is selected', () => {
     render(<Calendar selected={null} onSelect={vi.fn()} today={today} />);
 
     expect(screen.getByText('outubro de 2026')).toBeInTheDocument();
@@ -47,6 +47,6 @@ describe('Calendar', () => {
 
     await user.click(screen.getByRole('button', { name: '21 de outubro de 2026' }));
 
-    expect(onSelect).toHaveBeenCalledWith({ day: 21, month: 10, year: 2026 });
+    expect(onSelect.mock.calls).toEqual([[{ day: 21, month: 10, year: 2026 }]]);
   });
 });

@@ -1,5 +1,6 @@
 import { PgUserPhotoRepository, UPSERT_USER_PHOTO_QUERY } from './pg-user-photo.repository';
 
+import { stub } from '@/shared/testing/stub';
 describe('PgUserPhotoRepository', () => {
   const photo = {
     userId: 'u1',
@@ -11,7 +12,7 @@ describe('PgUserPhotoRepository', () => {
   it('returns null when a user has no photo and maps a stored photo', async () => {
     const query = jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([photo]);
     const create = jest.fn((row: unknown) => row);
-    const repository = new PgUserPhotoRepository({ query, create } as never);
+    const repository = new PgUserPhotoRepository(stub({ query, create }));
 
     await expect(repository.findByUserId('u1')).resolves.toBeNull();
     await expect(repository.findByUserId('u1')).resolves.toEqual(photo);
@@ -21,9 +22,9 @@ describe('PgUserPhotoRepository', () => {
 
   it('upserts photo bytes and deletes by user id', async () => {
     const query = jest.fn().mockResolvedValue(undefined);
-    const repository = new PgUserPhotoRepository({ query, create: jest.fn() } as never);
+    const repository = new PgUserPhotoRepository(stub({ query, create: jest.fn() }));
 
-    await repository.save('u1', photo as never);
+    await repository.save('u1', stub(photo));
     expect(query).toHaveBeenNthCalledWith(1, UPSERT_USER_PHOTO_QUERY, [
       'u1',
       photo.content,

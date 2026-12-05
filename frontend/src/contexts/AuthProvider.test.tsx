@@ -20,8 +20,8 @@ afterEach(() => {
 // Simulates another tab writing the shared session: the browser only notifies the other tabs.
 function changeSessionInAnotherTab(session: SessionResponse | null) {
   act(() => {
-    if (session) sessionStore.save(session);
-    else sessionStore.clear();
+    const persist = session ? () => sessionStore.save(session) : () => sessionStore.clear();
+    persist();
     window.dispatchEvent(new StorageEvent('storage', { key: 'pbl360.session' }));
   });
 }

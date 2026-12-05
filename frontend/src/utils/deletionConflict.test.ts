@@ -4,7 +4,7 @@ import { formatProblemDeletionConflict, formatSessionDeletionConflict } from './
 
 describe('deletionConflict', () => {
   describe('formatSessionDeletionConflict', () => {
-    it('returns null for non-409 errors', () => {
+    it('returns null for non-409 errors (formatSessionDeletionConflict)', () => {
       expect(formatSessionDeletionConflict(new ApiError(403, ['Forbidden']))).toBeNull();
       expect(formatSessionDeletionConflict(new ApiError(500, ['Server error']))).toBeNull();
       expect(formatSessionDeletionConflict(new Error('Generic error'))).toBeNull();
@@ -71,7 +71,7 @@ describe('deletionConflict', () => {
   });
 
   describe('formatProblemDeletionConflict', () => {
-    it('returns null for non-409 errors', () => {
+    it('returns null for non-409 errors (formatProblemDeletionConflict)', () => {
       expect(formatProblemDeletionConflict(new ApiError(404, ['Not found']))).toBeNull();
       expect(formatProblemDeletionConflict(new Error('Unknown'))).toBeNull();
     });

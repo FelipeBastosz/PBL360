@@ -5,6 +5,7 @@ import {
 } from '@/grades/infrastructure/database/problem-grade-data.reads';
 import { readReceivedFeedbackGrades } from './received-feedback-grades.reads';
 
+import { stub } from '@/shared/testing/stub';
 jest.mock('@/grades/application/services/problem-grade-calculation', () => ({
   calculateProblemGrades: jest.fn(),
 }));
@@ -30,7 +31,7 @@ describe('readReceivedFeedbackGrades', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.mocked(readProblemGradeData).mockResolvedValue(data as never);
+    jest.mocked(readProblemGradeData).mockResolvedValue(stub(data));
     jest.mocked(readFormulaComponents).mockResolvedValue([]);
   });
 
@@ -38,10 +39,10 @@ describe('readReceivedFeedbackGrades', () => {
     manager.query.mockResolvedValue([]);
     jest
       .mocked(calculateProblemGrades)
-      .mockReturnValue({ response: { alunos: [{ sessoes: [] }] } } as never);
+      .mockReturnValue(stub({ response: { alunos: [{ sessoes: [] }] } }));
 
     await expect(
-      readReceivedFeedbackGrades(manager as never, 'room-1', 'problem-1', 'student-1'),
+      readReceivedFeedbackGrades(stub(manager), 'room-1', 'problem-1', 'student-1'),
     ).resolves.toMatchObject({
       released: false,
       finalScore: null,
@@ -52,29 +53,31 @@ describe('readReceivedFeedbackGrades', () => {
 
   it('releases active self and peer session grades and exposes their components', async () => {
     manager.query.mockResolvedValue([]);
-    jest.mocked(calculateProblemGrades).mockReturnValue({
-      response: {
-        alunos: [
-          {
-            notaFinal: 8.25,
-            sessoes: [
-              activeSession,
-              {
-                sessaoId: 'session-2',
-                modalidade: 'PARES',
-                nota: 6,
-                autoavaliacao: null,
-                pares: { nota: 6, situacao: 'ENVIADA', origem: 'PLANNING_POKER' },
-              },
-              { sessaoId: 'session-3', modalidade: 'TUTOR', nota: 9 },
-            ],
-          },
-        ],
-      },
-    } as never);
+    jest.mocked(calculateProblemGrades).mockReturnValue(
+      stub({
+        response: {
+          alunos: [
+            {
+              notaFinal: 8.25,
+              sessoes: [
+                activeSession,
+                {
+                  sessaoId: 'session-2',
+                  modalidade: 'PARES',
+                  nota: 6,
+                  autoavaliacao: null,
+                  pares: { nota: 6, situacao: 'ENVIADA', origem: 'PLANNING_POKER' },
+                },
+                { sessaoId: 'session-3', modalidade: 'TUTOR', nota: 9 },
+              ],
+            },
+          ],
+        },
+      }),
+    );
 
     await expect(
-      readReceivedFeedbackGrades(manager as never, 'room-1', 'problem-1', 'student-1'),
+      readReceivedFeedbackGrades(stub(manager), 'room-1', 'problem-1', 'student-1'),
     ).resolves.toMatchObject({
       released: true,
       finalScore: 8.25,
@@ -104,16 +107,18 @@ describe('readReceivedFeedbackGrades', () => {
 
   it('includes tutor submitted sessions even without active self or peer components', async () => {
     manager.query.mockResolvedValue([{ sessionId: 'session-1' }]);
-    jest.mocked(calculateProblemGrades).mockReturnValue({
-      response: {
-        alunos: [
-          { notaFinal: 5, sessoes: [{ sessaoId: 'session-1', modalidade: 'TUTOR', nota: 5 }] },
-        ],
-      },
-    } as never);
+    jest.mocked(calculateProblemGrades).mockReturnValue(
+      stub({
+        response: {
+          alunos: [
+            { notaFinal: 5, sessoes: [{ sessaoId: 'session-1', modalidade: 'TUTOR', nota: 5 }] },
+          ],
+        },
+      }),
+    );
 
     await expect(
-      readReceivedFeedbackGrades(manager as never, 'room-1', 'problem-1', 'student-1'),
+      readReceivedFeedbackGrades(stub(manager), 'room-1', 'problem-1', 'student-1'),
     ).resolves.toMatchObject({
       released: true,
       finalScore: 5,

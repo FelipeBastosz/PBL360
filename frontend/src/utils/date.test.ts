@@ -61,7 +61,7 @@ describe('formatDate', () => {
     expect(formatDate(localInstant(2026, 9, 1, 15))).toBe('01/09/2026');
   });
 
-  it('keeps an unexpected value as it is', () => {
+  it('keeps an unexpected value as it is (formatDate)', () => {
     expect(formatDate('ontem')).toBe('ontem');
     expect(formatDate(null)).toBe('');
   });
@@ -72,7 +72,7 @@ describe('formatDayMonth', () => {
     expect(formatDayMonth('12-08-2026')).toBe('12/08');
   });
 
-  it('keeps an unexpected value as it is', () => {
+  it('keeps an unexpected value as it is (formatDayMonth)', () => {
     expect(formatDayMonth('ontem')).toBe('ontem');
   });
 });
@@ -93,7 +93,7 @@ describe('formatDateTime', () => {
     expect(formatDateTime(localInstant(2026, 10, 15, 14, 5))).toBe('15/10/2026 às 14:05');
   });
 
-  it('keeps an unexpected value as it is', () => {
+  it('keeps an unexpected value as it is (formatDateTime)', () => {
     expect(formatDateTime('invalid-date')).toBe('invalid-date');
   });
 });

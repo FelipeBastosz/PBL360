@@ -1,6 +1,7 @@
 import { UserType } from '@/users/domain/enums/user-type.enum';
 import { ConversationsController } from './conversations.controller';
 
+import { stub } from '@/shared/testing/stub';
 describe('ConversationsController', () => {
   it('maps message history query and authenticated user', async () => {
     const sentAt = new Date('2025-01-01');
@@ -11,7 +12,7 @@ describe('ConversationsController', () => {
       }),
     };
     const send = { execute: jest.fn() };
-    const controller = new ConversationsController(list as never, send as never);
+    const controller = new ConversationsController(stub(list), stub(send));
     await expect(
       controller.listMessages(
         'c1',
@@ -43,7 +44,7 @@ describe('ConversationsController', () => {
         sentAt,
       }),
     };
-    const controller = new ConversationsController({ execute: jest.fn() } as never, send as never);
+    const controller = new ConversationsController(stub({ execute: jest.fn() }), stub(send));
     await expect(
       controller.send('c1', { texto: 'Olá' }, { id: 's1', type: UserType.STUDENT }),
     ).resolves.toMatchObject({ id: 'm2', texto: 'Olá', remetente: { id: 's1' } });

@@ -19,21 +19,23 @@ describe('ReportFilesModule', () => {
     generator = moduleRef.get<ReportFileGenerator>(REPORT_FILE_GENERATOR);
   });
 
-  it.each([
-    [sessionReportDocument, 'relatório-sessão-abertura'],
-    [problemReportDocument, 'relatorio-problema-1'],
-    [classReportDocument, 'relatorio-final-turma-a'],
-  ])(
-    'exports a PDF and a spreadsheet for each report',
-    async (buildDocument, baseName) => {
+  describe.each([
+    { buildDocument: sessionReportDocument, baseName: 'relatório-sessão-abertura' },
+    { buildDocument: problemReportDocument, baseName: 'relatorio-problema-1' },
+    { buildDocument: classReportDocument, baseName: 'relatorio-final-turma-a' },
+  ])('when exporting the report $baseName', ({ buildDocument, baseName }) => {
+    it('exports it as a PDF file', async () => {
       const pdf = await generator.generate(buildDocument(ReportFileFormat.PDF));
-      const xlsx = await generator.generate(buildDocument(ReportFileFormat.XLSX));
 
       expect(pdf.fileName).toBe(`${baseName}.pdf`);
       expect(pdf.content.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    }, 30000);
+
+    it('exports it as a spreadsheet file', async () => {
+      const xlsx = await generator.generate(buildDocument(ReportFileFormat.XLSX));
+
       expect(xlsx.fileName).toBe(`${baseName}.xlsx`);
       expect(xlsx.content.subarray(0, 2).toString('latin1')).toBe('PK');
-    },
-    30000,
-  );
+    }, 30000);
+  });
 });

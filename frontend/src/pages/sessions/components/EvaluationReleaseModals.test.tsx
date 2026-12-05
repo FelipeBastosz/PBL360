@@ -17,7 +17,7 @@ function renderDeadlineModal(onConfirm: (prazo: string | null) => void) {
 
 describe('EvaluationReleaseModals', () => {
   describe('SetDeadlineModal', () => {
-    it('renders modal and confirms without deadline when empty', async () => {
+    it('confirms without deadline when the fields are empty', async () => {
       const user = userEvent.setup();
       const onConfirm = vi.fn();
 
@@ -34,7 +34,7 @@ describe('EvaluationReleaseModals', () => {
       expect(screen.getByRole('heading', { name: 'Liberar Autoavaliação' })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Confirmar liberação' }));
 
-      expect(onConfirm).toHaveBeenCalledWith(null);
+      expect(onConfirm.mock.calls).toEqual([[null]]);
     });
 
     it('is a labelled dialog that can be closed from the close button', async () => {
@@ -55,10 +55,10 @@ describe('EvaluationReleaseModals', () => {
         screen.getByRole('dialog', { name: 'Liberar Avaliação por pares' }),
       ).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Fechar' }));
-      expect(onCancel).toHaveBeenCalledOnce();
+      expect(onCancel.mock.calls).toEqual([[expect.objectContaining({ type: 'click' })]]);
     });
 
-    it('closes on Escape', async () => {
+    it('closes the deadline modal on Escape', async () => {
       const user = userEvent.setup();
       const onCancel = vi.fn();
 
@@ -73,7 +73,7 @@ describe('EvaluationReleaseModals', () => {
       );
 
       await user.keyboard('{Escape}');
-      expect(onCancel).toHaveBeenCalledOnce();
+      expect(onCancel.mock.calls).toEqual([[]]);
     });
 
     it('shows mutual exclusivity warning when other evaluation is already active', () => {
@@ -94,18 +94,27 @@ describe('EvaluationReleaseModals', () => {
         screen.getByText(/automaticamente desativada/i, { selector: 'strong' }),
       ).toBeInTheDocument();
     });
-    it('sends the typed DD/MM/AAAA date and time as an ISO deadline', async () => {
+    it('masks the typed deadline as DD/MM/AAAA with HH:MM', async () => {
+      const user = userEvent.setup();
+      renderDeadlineModal(vi.fn());
+
+      await user.type(screen.getByLabelText(/Data do prazo/), '15102026');
+      await user.type(screen.getByLabelText(/Horário/), '1430');
+
+      expect(screen.getByLabelText(/Data do prazo/)).toHaveValue('15/10/2026');
+      expect(screen.getByLabelText(/Horário/)).toHaveValue('14:30');
+    });
+
+    it('sends the typed deadline as an ISO date', async () => {
       const user = userEvent.setup();
       const onConfirm = vi.fn();
       renderDeadlineModal(onConfirm);
 
       await user.type(screen.getByLabelText(/Data do prazo/), '15102026');
       await user.type(screen.getByLabelText(/Horário/), '1430');
-      expect(screen.getByLabelText(/Data do prazo/)).toHaveValue('15/10/2026');
-      expect(screen.getByLabelText(/Horário/)).toHaveValue('14:30');
       await user.click(screen.getByRole('button', { name: 'Confirmar liberação' }));
 
-      expect(onConfirm).toHaveBeenCalledWith(new Date(2026, 9, 15, 14, 30).toISOString());
+      expect(onConfirm.mock.calls).toEqual([[new Date(2026, 9, 15, 14, 30).toISOString()]]);
     });
 
     it('does not confirm an invalid deadline date', async () => {
@@ -138,20 +147,16 @@ describe('EvaluationReleaseModals', () => {
         />,
       );
 
-      expect(
-        screen.getByText(
-          (_, element) =>
-            element?.tagName.toLowerCase() === 'p' &&
-            /5\s*alunos já enviaram suas respostas/i.test(element.textContent ?? ''),
-        ),
-      ).toBeInTheDocument();
+      expect(screen.getByText(/já enviaram suas respostas/i, { selector: 'p' })).toHaveTextContent(
+        /5\s*alunos já enviaram suas respostas/i,
+      );
 
       expect(screen.getByRole('dialog', { name: 'Desativar avaliações?' })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Sim, desativar e bloquear' }));
-      expect(onConfirm).toHaveBeenCalledOnce();
+      expect(onConfirm.mock.calls).toEqual([[expect.objectContaining({ type: 'click' })]]);
     });
 
-    it('closes on Escape', async () => {
+    it('closes the lock modal on Escape', async () => {
       const user = userEvent.setup();
       const onCancel = vi.fn();
 
@@ -166,7 +171,7 @@ describe('EvaluationReleaseModals', () => {
       );
 
       await user.keyboard('{Escape}');
-      expect(onCancel).toHaveBeenCalledOnce();
+      expect(onCancel.mock.calls).toEqual([[]]);
     });
   });
 });

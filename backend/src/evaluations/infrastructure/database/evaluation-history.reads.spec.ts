@@ -19,6 +19,7 @@ import {
   readStudentTutorScores,
 } from './evaluation-history.reads';
 
+import { stub } from '@/shared/testing/stub';
 jest.mock('./session-evaluation-config.persistence', () => ({
   readSessionConfig: jest.fn(),
   readSessionTableConfig: jest.fn(),
@@ -44,9 +45,9 @@ describe('evaluation-history reads', () => {
     const table = { frozen: false };
     jest
       .mocked(readSessionConfig)
-      .mockResolvedValueOnce(snapshot as never)
+      .mockResolvedValueOnce(stub(snapshot))
       .mockResolvedValueOnce(null);
-    jest.mocked(readSessionTableConfig).mockResolvedValue(table as never);
+    jest.mocked(readSessionTableConfig).mockResolvedValue(stub(table));
 
     await expect(readHistoryConfig(manager, 'session-1')).resolves.toBe(snapshot);
     await expect(readHistoryConfig(manager, 'session-2')).resolves.toBe(table);

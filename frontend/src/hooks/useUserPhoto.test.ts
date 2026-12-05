@@ -15,7 +15,7 @@ describe('useUserPhoto', () => {
     clearUserPhotoCache();
   });
 
-  it('fetches and caches the photo across mounts', async () => {
+  it('reuses the cached photo across mounts', async () => {
     const blob = new Blob(['photo-1'], { type: 'image/png' });
     vi.mocked(userService.getPhoto).mockResolvedValue(blob);
 
@@ -102,7 +102,7 @@ describe('useUserPhoto', () => {
     const firstBlob = new Blob(['first'], { type: 'image/png' });
     vi.mocked(userService.getPhoto)
       .mockResolvedValueOnce(firstBlob)
-      .mockReturnValueOnce(new Promise(() => {}));
+      .mockReturnValueOnce(new Promise<Blob>(() => undefined));
 
     const { result } = renderHook(() => useUserPhoto('user-1', true));
     await waitFor(() => expect(result.current).toBe(firstBlob));

@@ -1,3 +1,4 @@
+import { resolveRelationType } from '@/shared/testing/typeorm-metadata';
 import { getMetadataArgsStorage } from 'typeorm';
 import { User } from '@/users/domain/entities/user.entity';
 import { BehaviorTag } from './behavior-tag.entity';
@@ -60,9 +61,7 @@ describe('BehaviorTag (Domain)', () => {
   it('maps the optional tutor relationship', () => {
     const targets = getMetadataArgsStorage()
       .relations.filter((relation) => relation.target === BehaviorTag)
-      .map((relation) =>
-        typeof relation.type === 'function' ? (relation.type() as unknown) : relation.type,
-      );
+      .map(resolveRelationType);
 
     expect(targets).toEqual([User]);
   });

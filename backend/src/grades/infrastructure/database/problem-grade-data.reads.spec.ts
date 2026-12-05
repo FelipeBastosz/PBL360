@@ -1,6 +1,7 @@
 import type { EntityManager } from 'typeorm';
 import { readFormulaComponents, readProblemGradeData } from './problem-grade-data.reads';
 
+import { stub } from '@/shared/testing/stub';
 describe('problem grade reads', () => {
   it('reads all problem grade datasets in query order', async () => {
     const query = jest
@@ -23,7 +24,7 @@ describe('problem grade reads', () => {
 
   it('returns no formula components without querying for an empty id list', async () => {
     const query = jest.fn();
-    await expect(readFormulaComponents({ query } as never, [])).resolves.toEqual([]);
+    await expect(readFormulaComponents(stub({ query }), [])).resolves.toEqual([]);
     expect(query).not.toHaveBeenCalled();
   });
 
@@ -56,7 +57,7 @@ describe('problem grade reads', () => {
   it('queries formula components for provided ids', async () => {
     const rows = [{ formula_id: 'f1' }];
     const query = jest.fn().mockResolvedValue(rows);
-    await expect(readFormulaComponents({ query } as never, ['f1'])).resolves.toBe(rows);
+    await expect(readFormulaComponents(stub({ query }), ['f1'])).resolves.toBe(rows);
     expect(query).toHaveBeenCalledWith(expect.stringContaining('formula_components'), [['f1']]);
   });
 });

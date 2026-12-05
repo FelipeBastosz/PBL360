@@ -147,15 +147,15 @@ describe('Session Authorization Matrix (e2e)', () => {
       await server().get(path()).set('Authorization', `Bearer ${coTutorToken}`).expect(200);
     });
 
-    it('blocks tutor from another room with 403', async () => {
+    it('blocks tutor from another room with 403 (Chamada (Roll Call))', async () => {
       await server().get(path()).set('Authorization', `Bearer ${otherTutorToken}`).expect(403);
     });
 
-    it('blocks student with 403', async () => {
+    it('blocks student with 403 (Chamada (Roll Call))', async () => {
       await server().get(path()).set('Authorization', `Bearer ${studentToken}`).expect(403);
     });
 
-    it('blocks unauthenticated request with 401', async () => {
+    it('blocks unauthenticated request with 401 (Chamada (Roll Call))', async () => {
       await server().get(path()).expect(401);
     });
   });
@@ -176,11 +176,11 @@ describe('Session Authorization Matrix (e2e)', () => {
         .expect(200);
     });
 
-    it('blocks tutor from another room with 403', async () => {
+    it('blocks tutor from another room with 403 (Papéis da Sessão (Session Roles))', async () => {
       await server().get(listPath()).set('Authorization', `Bearer ${otherTutorToken}`).expect(403);
     });
 
-    it('blocks student with 403', async () => {
+    it('blocks student with 403 (Papéis da Sessão (Session Roles))', async () => {
       await server()
         .put(assignPath())
         .set('Authorization', `Bearer ${studentToken}`)
@@ -188,7 +188,7 @@ describe('Session Authorization Matrix (e2e)', () => {
         .expect(403);
     });
 
-    it('blocks unauthenticated request with 401', async () => {
+    it('blocks unauthenticated request with 401 (Papéis da Sessão (Session Roles))', async () => {
       await server().get(listPath()).expect(401);
     });
   });
@@ -208,11 +208,11 @@ describe('Session Authorization Matrix (e2e)', () => {
         .expect(201);
     });
 
-    it('blocks tutor from another room with 403', async () => {
+    it('blocks tutor from another room with 403 (Observações (Observations))', async () => {
       await server().get(listPath()).set('Authorization', `Bearer ${otherTutorToken}`).expect(403);
     });
 
-    it('blocks student with 403', async () => {
+    it('blocks student with 403 (Observações (Observations))', async () => {
       await server()
         .post(listPath())
         .set('Authorization', `Bearer ${studentToken}`)
@@ -220,7 +220,7 @@ describe('Session Authorization Matrix (e2e)', () => {
         .expect(403);
     });
 
-    it('blocks unauthenticated request with 401', async () => {
+    it('blocks unauthenticated request with 401 (Observações (Observations))', async () => {
       await server().get(listPath()).expect(401);
     });
   });
@@ -244,11 +244,11 @@ describe('Session Authorization Matrix (e2e)', () => {
         .expect(200);
     });
 
-    it('blocks tutor from another room with 403', async () => {
+    it('blocks tutor from another room with 403 (Avaliações (Tutor Evaluations))', async () => {
       await server().get(listPath()).set('Authorization', `Bearer ${otherTutorToken}`).expect(403);
     });
 
-    it('blocks student with 403', async () => {
+    it('blocks student with 403 (Avaliações (Tutor Evaluations))', async () => {
       await server()
         .put(evalPath())
         .set('Authorization', `Bearer ${studentToken}`)
@@ -256,7 +256,7 @@ describe('Session Authorization Matrix (e2e)', () => {
         .expect(403);
     });
 
-    it('blocks unauthenticated request with 401', async () => {
+    it('blocks unauthenticated request with 401 (Avaliações (Tutor Evaluations))', async () => {
       await server().get(listPath()).expect(401);
     });
   });
@@ -272,15 +272,15 @@ describe('Session Authorization Matrix (e2e)', () => {
       await server().get(path()).set('Authorization', `Bearer ${coTutorToken}`).expect(200);
     });
 
-    it('blocks tutor from another room with 403', async () => {
+    it('blocks tutor from another room with 403 (Configuração de avaliação da sessão)', async () => {
       await server().get(path()).set('Authorization', `Bearer ${otherTutorToken}`).expect(403);
     });
 
-    it('blocks student with 403', async () => {
+    it('blocks student with 403 (Configuração de avaliação da sessão)', async () => {
       await server().get(path()).set('Authorization', `Bearer ${studentToken}`).expect(403);
     });
 
-    it('blocks unauthenticated request with 401', async () => {
+    it('blocks unauthenticated request with 401 (Configuração de avaliação da sessão)', async () => {
       await server().get(path()).expect(401);
     });
   });
@@ -296,15 +296,15 @@ describe('Session Authorization Matrix (e2e)', () => {
       await server().get(path()).set('Authorization', `Bearer ${coTutorToken}`).expect(200);
     });
 
-    it('blocks tutor from another room with 403', async () => {
+    it('blocks tutor from another room with 403 (Notas (Problem Grades))', async () => {
       await server().get(path()).set('Authorization', `Bearer ${otherTutorToken}`).expect(403);
     });
 
-    it('blocks student with 403', async () => {
+    it('blocks student with 403 (Notas (Problem Grades))', async () => {
       await server().get(path()).set('Authorization', `Bearer ${studentToken}`).expect(403);
     });
 
-    it('blocks unauthenticated request with 401', async () => {
+    it('blocks unauthenticated request with 401 (Notas (Problem Grades))', async () => {
       await server().get(path()).expect(401);
     });
   });
@@ -324,15 +324,15 @@ describe('Session Authorization Matrix (e2e)', () => {
         .expect(200);
     });
 
-    it('blocks tutor from another room with 403', async () => {
+    it('blocks tutor from another room with 403 (Feedbacks da Sessão (Session Feedbacks))', async () => {
       await server().get(path()).set('Authorization', `Bearer ${otherTutorToken}`).expect(403);
     });
 
-    it('blocks student with 403', async () => {
+    it('blocks student with 403 (Feedbacks da Sessão (Session Feedbacks))', async () => {
       await server().get(path()).set('Authorization', `Bearer ${studentToken}`).expect(403);
     });
 
-    it('blocks unauthenticated request with 401', async () => {
+    it('blocks unauthenticated request with 401 (Feedbacks da Sessão (Session Feedbacks))', async () => {
       await server().get(path()).expect(401);
     });
   });

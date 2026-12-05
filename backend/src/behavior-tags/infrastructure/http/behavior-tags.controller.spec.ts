@@ -1,6 +1,7 @@
 import { BehaviorTag } from '../../domain/entities/behavior-tag.entity';
 import { BehaviorTagsController } from './behavior-tags.controller';
 
+import { stub } from '@/shared/testing/stub';
 describe('BehaviorTagsController', () => {
   it('maps list, create and rename requests and delegates deactivation', async () => {
     const tag = Object.assign(BehaviorTag.create({ tutorId: 't1', name: 'Colaboração' }), {
@@ -11,10 +12,10 @@ describe('BehaviorTagsController', () => {
     const rename = { execute: jest.fn().mockResolvedValue(tag) };
     const deactivate = { execute: jest.fn().mockResolvedValue(undefined) };
     const controller = new BehaviorTagsController(
-      list as never,
-      create as never,
-      rename as never,
-      deactivate as never,
+      stub(list),
+      stub(create),
+      stub(rename),
+      stub(deactivate),
     );
 
     await expect(controller.list('t1')).resolves.toEqual([

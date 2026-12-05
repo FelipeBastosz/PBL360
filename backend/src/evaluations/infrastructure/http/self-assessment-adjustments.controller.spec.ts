@@ -1,5 +1,6 @@
 import { SelfAssessmentAdjustmentsController } from './self-assessment-adjustments.controller';
 
+import { stub } from '@/shared/testing/stub';
 describe('SelfAssessmentAdjustmentsController', () => {
   it('creates an adjustment with session, student, author and request values', async () => {
     const createdAt = new Date('2026-02-01T00:00:00Z');
@@ -16,7 +17,7 @@ describe('SelfAssessmentAdjustmentsController', () => {
       },
     };
     const create = { execute: jest.fn().mockResolvedValue(adjustment) };
-    const controller = new SelfAssessmentAdjustmentsController(create as never, {} as never);
+    const controller = new SelfAssessmentAdjustmentsController(stub(create), stub({}));
     const dto = { novaNota: 8, justificativa: 'Correção validada', tipo: 'NOTA' };
 
     await expect(controller.create('sess1', 's1', 't1', dto)).resolves.toMatchObject({
@@ -38,9 +39,9 @@ describe('SelfAssessmentAdjustmentsController', () => {
   it('filters adjustment history by type for the requesting tutor', async () => {
     const history = { originalScore: 6, currentScore: 8, adjustments: [] };
     const list = { execute: jest.fn().mockResolvedValue(history) };
-    const controller = new SelfAssessmentAdjustmentsController({} as never, list as never);
+    const controller = new SelfAssessmentAdjustmentsController(stub({}), stub(list));
 
-    await expect(controller.list('sess1', 's1', 't1', { tipo: 'NOTA' } as never)).resolves.toEqual({
+    await expect(controller.list('sess1', 's1', 't1', stub({ tipo: 'NOTA' }))).resolves.toEqual({
       notaOriginal: 6,
       notaVigente: 8,
       ajustes: [],

@@ -59,6 +59,15 @@ async function openChat() {
   return screen.findByRole('dialog', { name: 'Conversas' });
 }
 
+async function openScrollableAnaHistory(dialog: HTMLElement) {
+  await userEvent.click(await within(dialog).findByRole('button', { name: /ana souza/i }));
+  const list = await within(dialog).findByRole('list', { name: 'Mensagens com Ana Souza' });
+  const container = list.parentElement!;
+  Object.defineProperty(container, 'scrollHeight', { configurable: true, value: 1000 });
+  Object.defineProperty(container, 'clientHeight', { configurable: true, value: 300 });
+  return container;
+}
+
 describe('RoomChat', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -83,7 +92,7 @@ describe('RoomChat', () => {
     ).toBeInTheDocument();
   });
 
-  it('lets the tutor pick among the students, recent conversations first', async () => {
+  it('lists recent conversations before all students for the tutor', async () => {
     renderChat();
     const dialog = await openChat();
 
@@ -94,7 +103,7 @@ describe('RoomChat', () => {
     expect(roomService.listTutors).not.toHaveBeenCalled();
   });
 
-  it('shows the messages of the chosen student and clears the new message flag', async () => {
+  it('clears the new message flag when opening a student conversation', async () => {
     renderChat();
     const dialog = await openChat();
 
@@ -156,7 +165,7 @@ describe('RoomChat', () => {
     expect(conversationService.send).toHaveBeenCalledWith('conv-bruno', { texto: 'Oi, Bruno!' });
   });
 
-  it('keeps the typed message and explains why it could not be sent', async () => {
+  it('keeps the typed message when sending fails with the reason', async () => {
     vi.mocked(conversationService.send).mockRejectedValue(
       new ApiError(403, ['Você não possui mais vínculo de professor nesta sala.']),
     );
@@ -184,11 +193,7 @@ describe('RoomChat', () => {
       });
     renderChat();
     const dialog = await openChat();
-    await userEvent.click(await within(dialog).findByRole('button', { name: /ana souza/i }));
-    const list = await within(dialog).findByRole('list', { name: 'Mensagens com Ana Souza' });
-    const container = list.parentElement!;
-    Object.defineProperty(container, 'scrollHeight', { configurable: true, value: 1000 });
-    Object.defineProperty(container, 'clientHeight', { configurable: true, value: 300 });
+    const container = await openScrollableAnaHistory(dialog);
 
     container.scrollTop = 0;
     fireEvent.scroll(container);

@@ -17,7 +17,7 @@ describe('LegalDocumentModal', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('renders title and content when open', () => {
+  it('renders the title with the content when open', () => {
     render(
       <LegalDocumentModal
         isOpen={true}
@@ -42,23 +42,23 @@ describe('LegalDocumentModal', () => {
     expect(screen.getByTestId('custom-child')).toBeInTheDocument();
   });
 
-  it('calls onClose when close icon or Fechar button is clicked', async () => {
-    const user = userEvent.setup();
-    const handleClose = vi.fn();
+  it.each(['Fechar', 'Fechar Política de Privacidade'])(
+    'calls onClose from the %s button',
+    async (name) => {
+      const user = userEvent.setup();
+      const handleClose = vi.fn();
 
-    render(
-      <LegalDocumentModal
-        isOpen={true}
-        title="Política de Privacidade"
-        content="Conteúdo de teste"
-        onClose={handleClose}
-      />,
-    );
+      render(
+        <LegalDocumentModal
+          isOpen={true}
+          title="Política de Privacidade"
+          content="Conteúdo de teste"
+          onClose={handleClose}
+        />,
+      );
 
-    await user.click(screen.getByRole('button', { name: 'Fechar' }));
-    expect(handleClose).toHaveBeenCalledTimes(1);
-
-    await user.click(screen.getByRole('button', { name: /fechar política de privacidade/i }));
-    expect(handleClose).toHaveBeenCalledTimes(2);
-  });
+      await user.click(screen.getByRole('button', { name }));
+      expect(handleClose.mock.calls).toHaveLength(1);
+    },
+  );
 });

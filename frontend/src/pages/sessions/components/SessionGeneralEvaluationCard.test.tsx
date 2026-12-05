@@ -36,7 +36,7 @@ describe('SessionGeneralEvaluationCard', () => {
     mockUser = { id: 'prof-1', nome: 'Prof. Carlos', tipo: 'PROFESSOR' };
   });
 
-  it('renders card header and empty invitation state for professor', async () => {
+  it('invites the professor to register the first feedback', async () => {
     vi.mocked(sessionService.getGeneralEvaluations).mockResolvedValueOnce([]);
 
     render(<SessionGeneralEvaluationCard sessionId="sess-1" isProfessor={true} />);
@@ -77,7 +77,7 @@ describe('SessionGeneralEvaluationCard', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders evaluation summary with author and edit button for the author', async () => {
+  it('shows the summary as editable to its author', async () => {
     vi.mocked(sessionService.getGeneralEvaluations).mockResolvedValueOnce([mockEvaluation]);
 
     render(<SessionGeneralEvaluationCard sessionId="sess-1" isProfessor={true} />);
@@ -93,26 +93,33 @@ describe('SessionGeneralEvaluationCard', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('allows co-tutor to view other tutor feedback and register their own feedback', async () => {
-    mockUser = { id: 'prof-cotutor-2', nome: 'Profa. Fernanda', tipo: 'PROFESSOR' };
-    vi.mocked(sessionService.getGeneralEvaluations).mockResolvedValueOnce([mockEvaluation]);
+  describe('for a co-tutor', () => {
+    beforeEach(() => {
+      mockUser = { id: 'prof-cotutor-2', nome: 'Profa. Fernanda', tipo: 'PROFESSOR' };
+      vi.mocked(sessionService.getGeneralEvaluations).mockResolvedValueOnce([mockEvaluation]);
+    });
 
-    render(<SessionGeneralEvaluationCard sessionId="sess-1" isProfessor={true} />);
+    it('shows the other tutor feedback without the edit button', async () => {
+      render(<SessionGeneralEvaluationCard sessionId="sess-1" isProfessor={true} />);
 
-    expect(
-      await screen.findByText('Excelente dinâmica e participação coletiva.'),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Editar feedback geral' })).not.toBeInTheDocument();
+      expect(
+        await screen.findByText('Excelente dinâmica e participação coletiva.'),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Editar feedback geral' }),
+      ).not.toBeInTheDocument();
+    });
 
-    const addMyFeedbackBtn = screen.getByRole('button', { name: 'Registrar meu feedback' });
-    expect(addMyFeedbackBtn).toBeInTheDocument();
+    it('opens the modal to register their own feedback', async () => {
+      const user = userEvent.setup();
+      render(<SessionGeneralEvaluationCard sessionId="sess-1" isProfessor={true} />);
 
-    const user = userEvent.setup();
-    await user.click(addMyFeedbackBtn);
+      await user.click(await screen.findByRole('button', { name: 'Registrar meu feedback' }));
 
-    expect(
-      await screen.findByText('Consolidado de feedback para todos os alunos na sessão'),
-    ).toBeInTheDocument();
+      expect(
+        await screen.findByText('Consolidado de feedback para todos os alunos na sessão'),
+      ).toBeInTheDocument();
+    });
   });
 
   it('renders unavailable notice for student when no evaluation exists', async () => {
@@ -140,7 +147,7 @@ describe('SessionGeneralEvaluationCard', () => {
     expect(screen.queryByRole('button', { name: /Editar/i })).not.toBeInTheDocument();
   });
 
-  it('displays error and allows retrying upon fetch failure', async () => {
+  it('recovers from a fetch failure through Tentar novamente', async () => {
     const user = userEvent.setup();
     vi.mocked(sessionService.getGeneralEvaluations)
       .mockRejectedValueOnce(new Error('Falha ao conectar com o servidor.'))
@@ -177,6 +184,8 @@ describe('SessionGeneralEvaluationCard', () => {
       await screen.findByText('Nenhum feedback geral registrado para a turma ainda.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Registrar feedback' })).toBeInTheDocument();
-    expect(sessionService.saveGeneralEvaluation).toHaveBeenCalledWith('sess-1', { texto: '' });
+    expect(vi.mocked(sessionService.saveGeneralEvaluation).mock.calls).toEqual([
+      ['sess-1', { texto: '' }],
+    ]);
   });
 });

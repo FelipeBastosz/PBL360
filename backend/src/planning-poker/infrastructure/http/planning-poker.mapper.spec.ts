@@ -14,6 +14,7 @@ import {
   toTutorStateResponse,
 } from './planning-poker.mapper';
 
+import { stub } from '@/shared/testing/stub';
 describe('planning poker mappers', () => {
   const state = {
     poker: { id: 'p1', anonymous: true, order: PokerOrder.SEQUENTIAL },
@@ -44,7 +45,7 @@ describe('planning poker mappers', () => {
       myVote: 8,
       mySeat: 1,
     };
-    expect(toTutorStateResponse({ ...state, current: round } as never)).toMatchObject({
+    expect(toTutorStateResponse(stub({ ...state, current: round }))).toMatchObject({
       pokerId: 'p1',
       anonimo: true,
       ordem: 'SEQUENCIAL',
@@ -54,30 +55,36 @@ describe('planning poker mappers', () => {
       rodadaAtual: { rodadaId: 'r1' },
     });
     expect(
-      toPlanningPokerStateResponse({
-        audience: 'STUDENT',
-        state: {
-          ...state,
-          isParticipant: true,
-          current: round,
-        },
-      } as never),
+      toPlanningPokerStateResponse(
+        stub({
+          audience: 'STUDENT',
+          state: {
+            ...state,
+            isParticipant: true,
+            current: round,
+          },
+        }),
+      ),
     ).toMatchObject({
       concluidas: [{ alunoId: 's2', nome: 'Bia' }],
       rodadaAtual: { rodadaId: 'r1', souAvaliado: true, meuVoto: 8, meuLugar: 1 },
       participante: true,
     });
     expect(
-      toPlanningPokerStateResponse({
-        audience: 'TUTOR',
-        state: { ...state, current: null },
-      } as never),
+      toPlanningPokerStateResponse(
+        stub({
+          audience: 'TUTOR',
+          state: { ...state, current: null },
+        }),
+      ),
     ).toMatchObject({ rodadaAtual: null });
     expect(
-      toPlanningPokerStateResponse({
-        audience: 'STUDENT',
-        state: { ...state, isParticipant: false, current: null },
-      } as never),
+      toPlanningPokerStateResponse(
+        stub({
+          audience: 'STUDENT',
+          state: { ...state, isParticipant: false, current: null },
+        }),
+      ),
     ).toMatchObject({ rodadaAtual: null, participante: false });
   });
 
@@ -109,18 +116,22 @@ describe('planning poker mappers', () => {
       type: 'ACCEPT',
     });
     expect(
-      toDecisionResponse({
-        studentId: 's1',
-        average: 8,
-        decision: { finalGrade: 9, adjusted: true, decidedBy: 't1', decidedAt: new Date() },
-      } as never),
+      toDecisionResponse(
+        stub({
+          studentId: 's1',
+          average: 8,
+          decision: { finalGrade: 9, adjusted: true, decidedBy: 't1', decidedAt: new Date() },
+        }),
+      ),
     ).toMatchObject({ alunoId: 's1', media: 8, notaFinal: 9, ajustada: true, decididoPor: 't1' });
     expect(
-      toCloseResponse({
-        evaluated: 1,
-        notEvaluated: [{ id: 's2', name: 'Bia' }],
-        results: [{ student: { id: 's1', name: 'Ana' }, finalGrade: 9, adjusted: false }],
-      } as never),
+      toCloseResponse(
+        stub({
+          evaluated: 1,
+          notEvaluated: [{ id: 's2', name: 'Bia' }],
+          results: [{ student: { id: 's1', name: 'Ana' }, finalGrade: 9, adjusted: false }],
+        }),
+      ),
     ).toEqual({
       avaliados: 1,
       naoAvaliados: [{ alunoId: 's2', nome: 'Bia' }],

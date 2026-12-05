@@ -19,9 +19,9 @@ describe('seatPositions', () => {
     const positions = seatPositions(15);
 
     expect(positions).toHaveLength(15);
-    expect(positions.every((p) => p.left >= 0 && p.left <= 100 && p.top >= 0 && p.top <= 100)).toBe(
-      true,
-    );
+    const coordinates = positions.flatMap((position) => [position.left, position.top]);
+    expect(Math.min(...coordinates)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...coordinates)).toBeLessThanOrEqual(100);
   });
 
   it('spaces neighbouring seats evenly around the table', () => {
@@ -32,7 +32,8 @@ describe('seatPositions', () => {
 
     const average = gaps.reduce((total, value) => total + value, 0) / gaps.length;
 
-    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(average * 0.05);
+    const spread = Math.max(...gaps) - Math.min(...gaps);
+    expect(spread).toBeLessThan(average * 0.05);
   });
 
   it('leaves room between 56px seats on a 288px wide table', () => {
@@ -42,7 +43,8 @@ describe('seatPositions', () => {
       gap(position, positions[(index + 1) % positions.length]!),
     );
 
-    expect(Math.min(...gaps) * pixelsPerUnit).toBeGreaterThan(56);
+    const smallestGapInPixels = Math.min(...gaps) * pixelsPerUnit;
+    expect(smallestGapInPixels).toBeGreaterThan(56);
   });
 
   it('returns no seats for an empty room', () => {

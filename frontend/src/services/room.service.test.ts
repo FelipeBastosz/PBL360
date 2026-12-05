@@ -47,7 +47,7 @@ describe('roomService', () => {
     expect(sentRequest(adapter)).toMatchObject({ method: 'get', url: '/salas/room-1' });
   });
 
-  it('creates a room without sending the tutor, who comes from the session', async () => {
+  it('creates a room without sending the tutor taken from the session', async () => {
     const adapter = respondWith(room, 201);
     const payload = {
       nome: 'Engenharia de Software',
@@ -60,7 +60,7 @@ describe('roomService', () => {
     expect(JSON.parse(sentRequest(adapter).data as string)).toEqual(payload);
   });
 
-  it('updates only the informed fields and returns the room', async () => {
+  it('updates only the informed fields of the room', async () => {
     const adapter = respondWith({ ...room, ativo: false });
 
     await expect(roomService.update('room-1', { ativo: false })).resolves.toMatchObject({
@@ -86,18 +86,24 @@ describe('roomService', () => {
     expect(sentRequest(adapter)).toMatchObject({ method: 'get', url: '/salas/room-1/professores' });
   });
 
-  it('links and unlinks tutors', async () => {
+  it('links a tutor to the room', async () => {
     const adapter = respondWith({ mensagem: 'ok' });
 
     await roomService.addTutor('room-1', { professorId: 'tutor-2' });
-    await roomService.removeTutor('room-1', 'tutor-2');
 
     expect(adapter.mock.calls[0][0]).toMatchObject({
       method: 'post',
       url: '/salas/room-1/professores',
     });
     expect(JSON.parse(adapter.mock.calls[0][0].data as string)).toEqual({ professorId: 'tutor-2' });
-    expect(adapter.mock.calls[1][0]).toMatchObject({
+  });
+
+  it('unlinks a tutor from the room', async () => {
+    const adapter = respondWith({ mensagem: 'ok' });
+
+    await roomService.removeTutor('room-1', 'tutor-2');
+
+    expect(adapter.mock.calls[0][0]).toMatchObject({
       method: 'delete',
       url: '/salas/room-1/professores/tutor-2',
     });

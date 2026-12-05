@@ -30,7 +30,7 @@ describe('PlanningPoker', () => {
     expect(aPoker(PokerOrder.SEQUENTIAL).isSameQueue(['carla', 'ana', 'bruno'])).toBe(true);
   });
 
-  it('rejects a queue that adds, drops or repeats students', () => {
+  it('rejects a queue whose students differ from the pending ones', () => {
     const poker = aPoker(PokerOrder.SEQUENTIAL);
 
     expect(poker.isSameQueue(['ana', 'bruno'])).toBe(false);

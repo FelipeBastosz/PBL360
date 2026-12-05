@@ -1,3 +1,4 @@
+import { teardown } from './helpers/teardown';
 import type { Server } from 'node:http';
 import { type INestApplication } from '@nestjs/common';
 import { type TestingModule } from '@nestjs/testing';
@@ -66,8 +67,7 @@ describe('Feedbacks (e2e)', () => {
   }, 30000);
 
   afterAll(async () => {
-    if (dataSource) await cleanDatabase(dataSource);
-    if (app) await app.close();
+    await teardown(app, dataSource);
   }, 30000);
 
   beforeEach(async () => {

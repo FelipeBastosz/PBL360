@@ -7,6 +7,7 @@ import { assertSessionExists, freezeSessionConfig } from './session-evaluation-c
 import { persistAdjustments, persistEvaluationItems } from './evaluation-item.persistence';
 import { recordEvaluation } from './evaluation.persistence';
 
+import { stub } from '@/shared/testing/stub';
 jest.mock('@/sessions/infrastructure/database/session-table-lock.persistence', () => ({
   lockSessionPerformanceTable: jest.fn(),
 }));
@@ -59,11 +60,11 @@ describe('recordEvaluation', () => {
     const transaction = jest.fn((work: (tx: typeof manager) => unknown) => work(manager));
     const detail = { config, evaluation, adjustments: [], papel: null, roleScore: null };
     jest.mocked(freezeSessionConfig).mockResolvedValue(config);
-    jest.mocked(readEvaluation).mockResolvedValue(evaluation as never);
-    jest.mocked(readEvaluationDetail).mockResolvedValue(detail as never);
+    jest.mocked(readEvaluation).mockResolvedValue(stub(evaluation));
+    jest.mocked(readEvaluationDetail).mockResolvedValue(stub(detail));
 
     await expect(
-      recordEvaluation({ transaction, query: manager.query } as never, input as never),
+      recordEvaluation(stub({ transaction, query: manager.query }), stub(input)),
     ).resolves.toBe(detail);
     const transactionManager = { ...manager, transaction };
     expect(lockSessionPerformanceTable).toHaveBeenCalledWith(transactionManager, 'session-1');
@@ -104,10 +105,7 @@ describe('recordEvaluation', () => {
     const noProblem = { query: jest.fn().mockResolvedValueOnce([]) };
     const noProblemTx = jest.fn((work: (tx: typeof noProblem) => unknown) => work(noProblem));
     await expect(
-      recordEvaluation(
-        { transaction: noProblemTx, query: noProblem.query } as never,
-        input as never,
-      ),
+      recordEvaluation(stub({ transaction: noProblemTx, query: noProblem.query }), stub(input)),
     ).rejects.toBeInstanceOf(NotFoundError);
 
     const notEnrolled = {
@@ -118,10 +116,7 @@ describe('recordEvaluation', () => {
     };
     const notEnrolledTx = jest.fn((work: (tx: typeof notEnrolled) => unknown) => work(notEnrolled));
     await expect(
-      recordEvaluation(
-        { transaction: notEnrolledTx, query: notEnrolled.query } as never,
-        input as never,
-      ),
+      recordEvaluation(stub({ transaction: notEnrolledTx, query: notEnrolled.query }), stub(input)),
     ).rejects.toBeInstanceOf(UnprocessableEntityError);
     expect(freezeSessionConfig).not.toHaveBeenCalled();
   });
@@ -139,10 +134,10 @@ describe('recordEvaluation', () => {
     };
     const transaction = jest.fn((work: (tx: typeof manager) => unknown) => work(manager));
     jest.mocked(freezeSessionConfig).mockResolvedValue(config);
-    jest.mocked(readEvaluation).mockResolvedValue(submitted as never);
-    jest.mocked(readEvaluationDetail).mockResolvedValue({} as never);
+    jest.mocked(readEvaluation).mockResolvedValue(stub(submitted));
+    jest.mocked(readEvaluationDetail).mockResolvedValue(stub({}));
 
-    await recordEvaluation({ transaction, query: manager.query } as never, {
+    await recordEvaluation(stub({ transaction, query: manager.query }), {
       ...input,
       notaCargo: undefined,
     });
@@ -166,10 +161,10 @@ describe('recordEvaluation', () => {
     };
     const transaction = jest.fn((work: (tx: typeof manager) => unknown) => work(manager));
     jest.mocked(freezeSessionConfig).mockResolvedValue(config);
-    jest.mocked(readEvaluation).mockResolvedValue(draft as never);
-    jest.mocked(readEvaluationDetail).mockResolvedValue({} as never);
+    jest.mocked(readEvaluation).mockResolvedValue(stub(draft));
+    jest.mocked(readEvaluationDetail).mockResolvedValue(stub({}));
 
-    await recordEvaluation({ transaction, query: manager.query } as never, {
+    await recordEvaluation(stub({ transaction, query: manager.query }), {
       ...input,
       notaCargo: undefined,
     });

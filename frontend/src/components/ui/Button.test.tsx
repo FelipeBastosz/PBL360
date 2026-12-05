@@ -10,7 +10,7 @@ describe('Button', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
 
-    expect(onClick).toHaveBeenCalledOnce();
+    expect(onClick.mock.calls).toHaveLength(1);
   });
 
   it('does not call onClick while loading', async () => {

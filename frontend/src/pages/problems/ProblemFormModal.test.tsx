@@ -55,8 +55,8 @@ describe('ProblemFormModal', () => {
       await user.click(screen.getByRole('button', { name: 'Criar Problema' }));
 
       await waitFor(() => {
-        expect(problemService.create).toHaveBeenCalledWith(roomId, { titulo: 'Novo' });
-        expect(mockOnSuccess).toHaveBeenCalledWith(mockResult);
+        expect(vi.mocked(problemService.create).mock.calls).toEqual([[roomId, { titulo: 'Novo' }]]);
+        expect(mockOnSuccess.mock.calls).toEqual([[mockResult]]);
       });
     });
   });
@@ -64,7 +64,7 @@ describe('ProblemFormModal', () => {
   describe('Edition Mode (with initialData)', () => {
     const existingProblem = { id: 'prob-99', titulo: 'Antigo Titulo' } as Problem;
 
-    it('renders edition UI and pre-fills input', () => {
+    it('renders the edition UI pre-filled with the problem title', () => {
       render(
         <ProblemFormModal
           isOpen={true}
@@ -101,16 +101,16 @@ describe('ProblemFormModal', () => {
       await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
 
       await waitFor(() => {
-        expect(problemService.update).toHaveBeenCalledWith(roomId, 'prob-99', {
-          title: 'Titulo Editado',
-        });
-        expect(mockOnSuccess).toHaveBeenCalledWith(mockResult);
+        expect(vi.mocked(problemService.update).mock.calls).toEqual([
+          [roomId, 'prob-99', { title: 'Titulo Editado' }],
+        ]);
+        expect(mockOnSuccess.mock.calls).toEqual([[mockResult]]);
       });
     });
   });
 
   describe('Common Validation and Errors', () => {
-    it('shows validation error and prevents submission if title is empty', async () => {
+    it('blocks submission with a validation error when the title is empty', async () => {
       const user = userEvent.setup();
       render(
         <ProblemFormModal

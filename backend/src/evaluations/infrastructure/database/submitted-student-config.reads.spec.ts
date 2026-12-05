@@ -3,6 +3,7 @@ import { EvaluationStatus } from '../../domain/enums/evaluation-status.enum';
 import type { SessionEvaluationConfig } from '../../domain/entities/session-evaluation-config.entity';
 import { readSubmittedConfig } from './submitted-student-config.reads';
 
+import { stub } from '@/shared/testing/stub';
 describe('readSubmittedConfig', () => {
   const config: SessionEvaluationConfig = {
     tableId: 'pt1',
@@ -15,7 +16,7 @@ describe('readSubmittedConfig', () => {
     'returns the existing config when there is no submitted evaluation',
     async (evaluation) => {
       const query = jest.fn();
-      await expect(readSubmittedConfig({ query } as never, 's1', evaluation, config)).resolves.toBe(
+      await expect(readSubmittedConfig(stub({ query }), 's1', evaluation, config)).resolves.toBe(
         config,
       );
       expect(query).not.toHaveBeenCalled();
@@ -29,9 +30,7 @@ describe('readSubmittedConfig', () => {
       id: 'e1',
       status: EvaluationStatus.SUBMITTED,
     });
-    await expect(
-      readSubmittedConfig({ query } as never, 's1', evaluation, config),
-    ).resolves.toEqual({
+    await expect(readSubmittedConfig(stub({ query }), 's1', evaluation, config)).resolves.toEqual({
       ...config,
       criteria: [{ id: 'c1', name: 'Presença', description: null, orderIndex: 1, weight: 2.5 }],
     });

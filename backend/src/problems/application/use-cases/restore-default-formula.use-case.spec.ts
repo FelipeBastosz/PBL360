@@ -2,6 +2,7 @@ import { Formula, FormulaScope } from '../../domain/entities/formula.entity';
 import { NotFoundError, UnprocessableEntityError } from '@/shared/errors/application.error';
 import { RestoreDefaultFormulaUseCase } from './restore-default-formula.use-case';
 
+import { stub } from '@/shared/testing/stub';
 describe('RestoreDefaultFormulaUseCase', () => {
   const input = { roomId: 'r1', problemId: 'p1', tutorId: 't1', scope: FormulaScope.PROBLEMA };
   const setup = (active: Formula | null) => {
@@ -15,10 +16,10 @@ describe('RestoreDefaultFormulaUseCase', () => {
     const output = { scope: FormulaScope.PROBLEMA };
     const getFormula = { execute: jest.fn().mockResolvedValue(output) };
     const useCase = new RestoreDefaultFormulaUseCase(
-      problems as never,
-      formulas as never,
-      access as never,
-      getFormula as never,
+      stub(problems),
+      stub(formulas),
+      stub(access),
+      stub(getFormula),
     );
     return { useCase, problems, formulas, getFormula, output };
   };

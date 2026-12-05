@@ -56,7 +56,7 @@ describe('ExportSessionReportQueryDto', () => {
     const [error] = await validateQuery(query);
 
     expect(error?.property).toBe(field);
-    expect(Object.values(error?.constraints ?? {})).toEqual([
+    expect(Object.values({ ...error?.constraints })).toEqual([
       `O campo ${field} deve ser um booleano.`,
     ]);
   });

@@ -1,5 +1,6 @@
 import { ProblemsController } from './problems.controller';
 
+import { stub } from '@/shared/testing/stub';
 describe('ProblemsController', () => {
   const problem = {
     id: 'p1',
@@ -19,23 +20,23 @@ describe('ProblemsController', () => {
   };
   const makeController = (mocks: Record<string, { execute: jest.Mock }>) =>
     new ProblemsController(
-      mocks.create as never,
-      mocks.list as never,
-      mocks.get as never,
-      mocks.update as never,
-      mocks.impact as never,
-      mocks.remove as never,
+      stub(mocks.create),
+      stub(mocks.list),
+      stub(mocks.get),
+      stub(mocks.update),
+      stub(mocks.impact),
+      stub(mocks.remove),
     );
 
   it('creates a problem and converts optional dates to ISO input', async () => {
     const create = { execute: jest.fn().mockResolvedValue(problem) };
     const controller = makeController({
       create,
-      list: {} as never,
-      get: {} as never,
-      update: {} as never,
-      impact: {} as never,
-      remove: {} as never,
+      list: stub({}),
+      get: stub({}),
+      update: stub({}),
+      impact: stub({}),
+      remove: stub({}),
     });
 
     await expect(
@@ -62,19 +63,19 @@ describe('ProblemsController', () => {
     const get = { execute: jest.fn().mockResolvedValue(problem) };
     const update = { execute: jest.fn().mockResolvedValue(problem) };
     const controller = makeController({
-      create: {} as never,
+      create: stub({}),
       list,
       get,
       update,
-      impact: {} as never,
-      remove: {} as never,
+      impact: stub({}),
+      remove: stub({}),
     });
 
     await expect(controller.list('r1', member)).resolves.toHaveLength(1);
     expect(list.execute).toHaveBeenCalledWith({ roomId: 'r1', member });
     await expect(controller.getById('r1', 'p1', 't1')).resolves.toMatchObject({ id: 'p1' });
     expect(get.execute).toHaveBeenCalledWith({ roomId: 'r1', problemId: 'p1', tutorId: 't1' });
-    const dto = { titulo: 'Atualizado' } as never;
+    const dto = stub({ titulo: 'Atualizado' });
     await expect(controller.update('r1', 'p1', dto, 't1')).resolves.toBe(problem);
     expect(update.execute).toHaveBeenCalledWith({
       roomId: 'r1',
@@ -92,10 +93,10 @@ describe('ProblemsController', () => {
     };
     const remove = { execute: jest.fn() };
     const controller = makeController({
-      create: {} as never,
-      list: {} as never,
-      get: {} as never,
-      update: {} as never,
+      create: stub({}),
+      list: stub({}),
+      get: stub({}),
+      update: stub({}),
       impact,
       remove,
     });

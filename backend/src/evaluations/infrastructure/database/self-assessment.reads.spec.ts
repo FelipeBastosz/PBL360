@@ -4,6 +4,7 @@ import { readSubmittedConfig } from './submitted-student-config.reads';
 import { readSessionConfig, readSessionTableConfig } from './session-evaluation-config.persistence';
 import { getStudentEvaluationSummary, readSelfAssessmentDetail } from './self-assessment.reads';
 
+import { stub } from '@/shared/testing/stub';
 jest.mock('@/feedbacks/infrastructure/database/received-feedback-grades.reads', () => ({
   readReceivedFeedbackGrades: jest.fn(),
 }));
@@ -20,7 +21,7 @@ describe('self-assessment reads', () => {
     const manager = { query: jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([]) };
 
     await expect(
-      getStudentEvaluationSummary(manager as never, 'session-1', 'student-1'),
+      getStudentEvaluationSummary(stub(manager), 'session-1', 'student-1'),
     ).resolves.toEqual({
       participating: false,
       rollCallDone: false,
@@ -54,7 +55,7 @@ describe('self-assessment reads', () => {
     });
 
     await expect(
-      getStudentEvaluationSummary(manager as never, 'session-1', 'student-1'),
+      getStudentEvaluationSummary(stub(manager), 'session-1', 'student-1'),
     ).resolves.toEqual({
       participating: true,
       rollCallDone: true,
@@ -108,7 +109,7 @@ describe('self-assessment reads', () => {
 
     await expect(
       readSelfAssessmentDetail(
-        manager as never,
+        stub(manager),
         {
           roomId: 'room-1',
           problemId: 'problem-1',
@@ -140,7 +141,7 @@ describe('self-assessment reads', () => {
 
     await expect(
       readSelfAssessmentDetail(
-        manager as never,
+        stub(manager),
         {
           roomId: 'room-1',
           problemId: 'problem-1',

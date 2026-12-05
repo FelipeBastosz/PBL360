@@ -23,7 +23,7 @@ const baseProblem: Problem = {
 };
 
 describe('ProblemCard', () => {
-  it('renders problem title and navigates to problem route', () => {
+  it('links the problem title to the problem route', () => {
     render(
       <MemoryRouter>
         <ProblemCard problem={baseProblem} roomId="room-1" />

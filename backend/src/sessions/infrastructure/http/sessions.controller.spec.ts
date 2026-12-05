@@ -1,5 +1,6 @@
 import { SessionsController } from './sessions.controller';
 
+import { stub } from '@/shared/testing/stub';
 describe('SessionsController', () => {
   const session = {
     id: 'sess1',
@@ -16,12 +17,12 @@ describe('SessionsController', () => {
     const get = { execute: jest.fn().mockResolvedValue(session) };
     const update = { execute: jest.fn().mockResolvedValue(session) };
     const controller = new SessionsController(
-      create as never,
-      list as never,
-      get as never,
-      update as never,
-      {} as never,
-      {} as never,
+      stub(create),
+      stub(list),
+      stub(get),
+      stub(update),
+      stub({}),
+      stub({}),
     );
 
     await expect(
@@ -95,12 +96,12 @@ describe('SessionsController', () => {
     };
     const remove = { execute: jest.fn().mockResolvedValue(undefined) };
     const controller = new SessionsController(
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      impact as never,
-      remove as never,
+      stub({}),
+      stub({}),
+      stub({}),
+      stub({}),
+      stub(impact),
+      stub(remove),
     );
 
     await expect(controller.getImpact('r1', 'p1', 'sess1', 't1')).resolves.toEqual({

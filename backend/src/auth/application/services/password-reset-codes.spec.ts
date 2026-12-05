@@ -3,6 +3,7 @@ import type { CodeSender } from '../../domain/services/code-sender';
 import { buildStudent } from '../../testing/auth-fixtures';
 import { PasswordResetCodes } from './password-reset-codes';
 
+import { stub } from '@/shared/testing/stub';
 describe('PasswordResetCodes', () => {
   let codes: jest.Mocked<PasswordResetCodeRepository>;
   let sender: jest.Mocked<CodeSender>;
@@ -33,7 +34,7 @@ describe('PasswordResetCodes', () => {
       id: 'code-1',
       matches: jest.fn().mockReturnValue(true),
     };
-    codes.findPendingByUserId.mockResolvedValue(code as never);
+    codes.findPendingByUserId.mockResolvedValue(stub(code));
 
     await expect(service.redeem('user-1', '123456')).resolves.toBe(code);
     expect(codes.consumeAttempt).toHaveBeenCalledWith('code-1');

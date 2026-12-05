@@ -61,10 +61,11 @@ describe('Member session use cases', () => {
       problems = { findById: jest.fn().mockResolvedValue(problem) };
     });
 
-    it('answers the session with its problem and room for a member', async () => {
+    it('answers the session context to a room member', async () => {
       const result = await useCase().execute({ sessionId: 'session-1', member: student });
 
       expect(result).toMatchObject({ session, problem, roomId: 'room-1' });
+      expect(problems.findById).toHaveBeenCalledWith(session.problemId);
       expect(roomAccess.assertMemberCanAccessRoom).toHaveBeenCalledWith('room-1', student);
     });
 

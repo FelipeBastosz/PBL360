@@ -18,6 +18,15 @@ interface SessionConfigResponseBody {
   };
 }
 
+const defaultComponents = [
+  { tipo: 'CRITERIOS', peso: 70 },
+  { tipo: 'PAPEL', peso: 30 },
+];
+const editedComponents = [
+  { tipo: 'CRITERIOS', peso: 60 },
+  { tipo: 'PAPEL', peso: 40 },
+];
+
 describe('Teacher Personal Formulas (e2e)', () => {
   let app: INestApplication;
   let db: DataSource;
@@ -58,11 +67,11 @@ describe('Teacher Personal Formulas (e2e)', () => {
       });
     });
 
-    it('requires authentication', async () => {
+    it('requires authentication to read the formula', async () => {
       await api(app).get('/professores/me/formulas').expect(401);
     });
 
-    it('rejects access for students', async () => {
+    it('rejects students reading the formula', async () => {
       await api(app, student).get('/professores/me/formulas').expect(403);
     });
   });
@@ -156,7 +165,7 @@ describe('Teacher Personal Formulas (e2e)', () => {
         .expect(422);
     });
 
-    it('requires authentication', async () => {
+    it('requires authentication to update the formula', async () => {
       await api(app)
         .put('/professores/me/formulas', {
           componentes: [
@@ -167,7 +176,7 @@ describe('Teacher Personal Formulas (e2e)', () => {
         .expect(401);
     });
 
-    it('rejects access for students', async () => {
+    it('rejects students updating the formula', async () => {
       await api(app, student)
         .put('/professores/me/formulas', {
           componentes: [
@@ -180,7 +189,33 @@ describe('Teacher Personal Formulas (e2e)', () => {
   });
 
   describe('Cenário Crítico: Isolamento, Imutabilidade Histórica e Independência', () => {
-    it('edicao de Tutor A nao altera Tutor B nem sessao pre-existente, e serve de template para novas sessoes', async () => {
+    let scenario: { problemId: string; firstSessionId: string };
+
+    const updateFormula = (componentes: Array<{ tipo: string; peso: number }>) =>
+      api(app, tutorA).put('/professores/me/formulas', { componentes }).expect(200);
+
+    const tutorComponents = async (tutor: TestUser) =>
+      (
+        (await api(app, tutor).get('/professores/me/formulas').expect(200))
+          .body as TeacherFormulaResponseBody
+      ).componentes;
+
+    const sessionComponents = async (sessionId: string) =>
+      (
+        (await api(app, tutorA).get(`/sessoes/${sessionId}/configuracao-avaliacao`).expect(200))
+          .body as SessionConfigResponseBody
+      ).formula.componentes;
+
+    const insertSecondSession = async (dataSource: DataSource) => {
+      const [session] = await dataSource.query<[{ id: string }]>(
+        `INSERT INTO sessions (problem_id, title, date, order_index)
+         VALUES ($1, 'Sessão 2', '2026-10-17', 2) RETURNING id;`,
+        [scenario.problemId],
+      );
+      return session.id;
+    };
+
+    beforeEach(async () => {
       const [room] = await db.query<[{ id: string }]>(
         `INSERT INTO rooms (tutor_id, name, course_code, room_code, semester, active)
          VALUES ($1, 'Sala MI', 'EXA123', 'SALA1234', '2026.2', true) RETURNING id;`,
@@ -196,97 +231,61 @@ describe('Teacher Personal Formulas (e2e)', () => {
          VALUES ($1, 'Sessão 1', '2026-10-10', 1) RETURNING id;`,
         [problem.id],
       );
+      scenario = { problemId: problem.id, firstSessionId: session1.id };
+    });
 
-      const session1ConfigBefore = await api(app, tutorA)
-        .get(`/sessoes/${session1.id}/configuracao-avaliacao`)
-        .expect(200);
+    it('starts the pre-existing session with the system default formula', async () => {
+      expect(await sessionComponents(scenario.firstSessionId)).toEqual(defaultComponents);
+    });
 
-      const session1Before = session1ConfigBefore.body as SessionConfigResponseBody;
-      expect(session1Before.formula.componentes).toEqual([
-        { tipo: 'CRITERIOS', peso: 70 },
-        { tipo: 'PAPEL', peso: 30 },
-      ]);
+    it('applies the edit to the formula of tutor A', async () => {
+      await updateFormula(editedComponents);
 
-      await api(app, tutorA)
-        .put('/professores/me/formulas', {
-          componentes: [
-            { tipo: 'CRITERIOS', peso: 60 },
-            { tipo: 'PAPEL', peso: 40 },
-          ],
-        })
-        .expect(200);
+      expect(await tutorComponents(tutorA)).toEqual(editedComponents);
+    });
 
-      const tutorAFormula = await api(app, tutorA).get('/professores/me/formulas').expect(200);
-      const tutorABody = tutorAFormula.body as TeacherFormulaResponseBody;
-      expect(tutorABody.componentes).toEqual([
-        { tipo: 'CRITERIOS', peso: 60 },
-        { tipo: 'PAPEL', peso: 40 },
-      ]);
+    it('keeps tutor B on the default formula after tutor A edits', async () => {
+      await updateFormula(editedComponents);
 
-      const tutorBFormula = await api(app, tutorB).get('/professores/me/formulas').expect(200);
-      const tutorBBody = tutorBFormula.body as TeacherFormulaResponseBody;
-      expect(tutorBBody.componentes).toEqual([
-        { tipo: 'CRITERIOS', peso: 70 },
-        { tipo: 'PAPEL', peso: 30 },
-      ]);
+      expect(await tutorComponents(tutorB)).toEqual(defaultComponents);
+    });
 
-      const session1ConfigAfter = await api(app, tutorA)
-        .get(`/sessoes/${session1.id}/configuracao-avaliacao`)
-        .expect(200);
-      const session1After = session1ConfigAfter.body as SessionConfigResponseBody;
-      expect(session1After.formula.componentes).toEqual([
-        { tipo: 'CRITERIOS', peso: 70 },
-        { tipo: 'PAPEL', peso: 30 },
-      ]);
+    it('keeps the pre-existing session formula after tutor A edits', async () => {
+      await updateFormula(editedComponents);
 
-      const [session2] = await db.query<[{ id: string }]>(
-        `INSERT INTO sessions (problem_id, title, date, order_index)
-         VALUES ($1, 'Sessão 2', '2026-10-17', 2) RETURNING id;`,
-        [problem.id],
-      );
+      expect(await sessionComponents(scenario.firstSessionId)).toEqual(defaultComponents);
+    });
 
-      const session2Config = await api(app, tutorA)
-        .get(`/sessoes/${session2.id}/configuracao-avaliacao`)
-        .expect(200);
-      const session2Body = session2Config.body as SessionConfigResponseBody;
-      expect(session2Body.formula.componentes).toEqual([
-        { tipo: 'CRITERIOS', peso: 60 },
-        { tipo: 'PAPEL', peso: 40 },
-      ]);
+    it('uses the edited formula as template for a new session', async () => {
+      await updateFormula(editedComponents);
+      const secondSessionId = await insertSecondSession(db);
 
-      await api(app, tutorA)
-        .put('/professores/me/formulas', {
-          componentes: [
-            { tipo: 'CRITERIOS', peso: 85 },
-            { tipo: 'PAPEL', peso: 15 },
-          ],
-        })
-        .expect(200);
+      expect(await sessionComponents(secondSessionId)).toEqual(editedComponents);
+    });
 
-      const session1Final = await api(app, tutorA)
-        .get(`/sessoes/${session1.id}/configuracao-avaliacao`)
-        .expect(200);
-      const session1FinalBody = session1Final.body as SessionConfigResponseBody;
-      expect(session1FinalBody.formula.componentes).toEqual([
-        { tipo: 'CRITERIOS', peso: 70 },
-        { tipo: 'PAPEL', peso: 30 },
-      ]);
+    describe('after a later edit by tutor A', () => {
+      let secondSessionId: string;
 
-      const session2Final = await api(app, tutorA)
-        .get(`/sessoes/${session2.id}/configuracao-avaliacao`)
-        .expect(200);
-      const session2FinalBody = session2Final.body as SessionConfigResponseBody;
-      expect(session2FinalBody.formula.componentes).toEqual([
-        { tipo: 'CRITERIOS', peso: 60 },
-        { tipo: 'PAPEL', peso: 40 },
-      ]);
+      beforeEach(async () => {
+        await updateFormula(editedComponents);
+        secondSessionId = await insertSecondSession(db);
+        await updateFormula([
+          { tipo: 'CRITERIOS', peso: 85 },
+          { tipo: 'PAPEL', peso: 15 },
+        ]);
+      });
 
-      const tutorBFinal = await api(app, tutorB).get('/professores/me/formulas').expect(200);
-      const tutorBFinalBody = tutorBFinal.body as TeacherFormulaResponseBody;
-      expect(tutorBFinalBody.componentes).toEqual([
-        { tipo: 'CRITERIOS', peso: 70 },
-        { tipo: 'PAPEL', peso: 30 },
-      ]);
+      it('keeps the pre-existing session on the original formula', async () => {
+        expect(await sessionComponents(scenario.firstSessionId)).toEqual(defaultComponents);
+      });
+
+      it('keeps the second session on the formula it was created with', async () => {
+        expect(await sessionComponents(secondSessionId)).toEqual(editedComponents);
+      });
+
+      it('keeps tutor B on the default formula', async () => {
+        expect(await tutorComponents(tutorB)).toEqual(defaultComponents);
+      });
     });
   });
 });

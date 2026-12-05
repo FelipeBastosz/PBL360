@@ -3,6 +3,7 @@ import { InvalidProblemError } from '../../domain/errors/invalid-problem.error';
 import { NotFoundError, UnprocessableEntityError } from '@/shared/errors/application.error';
 import { CustomizeProblemFormulaUseCase } from './customize-problem-formula.use-case';
 
+import { stub } from '@/shared/testing/stub';
 describe('CustomizeProblemFormulaUseCase', () => {
   const input = {
     roomId: 'r1',
@@ -21,10 +22,10 @@ describe('CustomizeProblemFormulaUseCase', () => {
     const output = { scope: FormulaScope.PROBLEMA, components: [] };
     const getFormula = { execute: jest.fn().mockResolvedValue(output) };
     const useCase = new CustomizeProblemFormulaUseCase(
-      problems as never,
-      formulas as never,
-      access as never,
-      getFormula as never,
+      stub(problems),
+      stub(formulas),
+      stub(access),
+      stub(getFormula),
     );
     return { useCase, access, problems, formulas, getFormula, output };
   };
@@ -101,7 +102,7 @@ describe('CustomizeProblemFormulaUseCase', () => {
         roomId: 'r1',
         problemId: 'p1',
         tutorId: 't1',
-        scope: 'SESSAO' as never,
+        scope: stub('SESSAO'),
         components: [{ type: 'CRITERIOS', weight: 50 }],
       }),
     ).rejects.toThrow(UnprocessableEntityError);

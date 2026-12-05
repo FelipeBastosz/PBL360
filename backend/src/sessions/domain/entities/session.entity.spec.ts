@@ -9,16 +9,47 @@ describe('Session Entity', () => {
   it('resolves its TypeORM relation targets', () => {
     const relations = getMetadataArgsStorage()
       .relations.filter((relation) => relation.target === Session)
-      .map(({ propertyName, type }) => {
-        const target: unknown = typeof type === 'function' ? type() : type;
-        return [propertyName, target] as const;
-      });
+      .map(({ propertyName, type }) => [propertyName, (type as () => unknown)()] as const);
 
     expect(relations).toEqual([
       ['problem', Problem],
       ['performanceTable', PerformanceTable],
       ['releaser', User],
     ]);
+  });
+
+  describe('session data', () => {
+    const createdSession = () =>
+      Session.create({
+        problemId: 'prob-1',
+        createdBy: 'tutor-1',
+        title: '  Abertura  ',
+        description: '  Descrição inicial  ',
+        date: '2026-10-07',
+      });
+
+    it('creates a scheduled session with trimmed text', () => {
+      expect(createdSession()).toMatchObject({
+        title: 'Abertura',
+        description: 'Descrição inicial',
+        createdBy: 'tutor-1',
+        performanceTableId: '',
+        orderIndex: 1,
+        status: 'agendada',
+      });
+    });
+
+    it('updates the session turning a blank description into null', () => {
+      const session = createdSession();
+
+      session.update('  Revisão  ', '   ', '2026-10-08');
+
+      expect(session).toMatchObject({
+        title: 'Revisão',
+        description: null,
+        date: '2026-10-08',
+      });
+    });
   });
 
   describe('evaluation releases', () => {
@@ -41,25 +72,34 @@ describe('Session Entity', () => {
       expect(session.isReleaseOpen('self', now)).toBe(false);
     });
 
-    it('releases self evaluation with a deadline and records author and time', () => {
+    it('releases only the self evaluation with its deadline recording who released it', () => {
       const session = newSession();
 
       session.changeRelease('self', { released: true, deadline: tomorrow }, 'tutor-2', now);
 
-      expect(session.selfEvalReleased).toBe(true);
-      expect(session.selfEvalDeadline).toBe(tomorrow);
-      expect(session.peerEvalReleased).toBe(false);
-      expect(session.releasedAt).toBe(now);
-      expect(session.releasedBy).toBe('tutor-2');
+      expect(session).toMatchObject({
+        selfEvalReleased: true,
+        selfEvalDeadline: tomorrow,
+        peerEvalReleased: false,
+        releasedAt: now,
+        releasedBy: 'tutor-2',
+      });
     });
 
-    it('releases peer evaluation with and without a deadline', () => {
+    it('releases the peer evaluation with a deadline', () => {
       const session = newSession();
 
       session.changeRelease('peer', { released: true, deadline: tomorrow }, 'tutor-1', now);
+
       expect(session.peerEvalDeadline).toBe(tomorrow);
+    });
+
+    it('clears the peer deadline when released again without one', () => {
+      const session = newSession();
+      session.changeRelease('peer', { released: true, deadline: tomorrow }, 'tutor-1', now);
 
       session.changeRelease('peer', { released: true, deadline: null }, 'tutor-1', now);
+
       expect(session.peerEvalDeadline).toBeNull();
       expect(session.releasedBy).toBe('tutor-1');
     });
@@ -73,13 +113,24 @@ describe('Session Entity', () => {
       expect(session.peerEvalReleased).toBe(false);
     });
 
-    it('is open only while released and before the deadline', () => {
-      const session = newSession();
-      session.changeRelease('self', { released: true, deadline: tomorrow }, 'tutor-1', now);
+    describe('when only self evaluation is released until tomorrow', () => {
+      const releasedSession = () => {
+        const session = newSession();
+        session.changeRelease('self', { released: true, deadline: tomorrow }, 'tutor-1', now);
+        return session;
+      };
 
-      expect(session.isReleaseOpen('self', now)).toBe(true);
-      expect(session.isReleaseOpen('self', tomorrow)).toBe(false);
-      expect(session.isReleaseOpen('peer', now)).toBe(false);
+      it('is open before the deadline', () => {
+        expect(releasedSession().isReleaseOpen('self', now)).toBe(true);
+      });
+
+      it('is closed once the deadline is reached', () => {
+        expect(releasedSession().isReleaseOpen('self', tomorrow)).toBe(false);
+      });
+
+      it('keeps the unreleased peer evaluation closed', () => {
+        expect(releasedSession().isReleaseOpen('peer', now)).toBe(false);
+      });
     });
 
     it('closes submissions when released is turned off', () => {
@@ -89,29 +140,6 @@ describe('Session Entity', () => {
       session.changeRelease('self', { released: false, deadline: null }, 'tutor-1', now);
 
       expect(session.isReleaseOpen('self', now)).toBe(false);
-    });
-
-    it('creates and updates session data with trimmed text and null descriptions', () => {
-      const session = Session.create({
-        problemId: 'prob-1',
-        createdBy: 'tutor-1',
-        title: '  Abertura  ',
-        description: '  Descrição inicial  ',
-        date: '2026-10-07',
-      });
-
-      expect(session.title).toBe('Abertura');
-      expect(session.description).toBe('Descrição inicial');
-      expect(session.createdBy).toBe('tutor-1');
-      expect(session.performanceTableId).toBe('');
-      expect(session.orderIndex).toBe(1);
-      expect(session.status).toBe('agendada');
-
-      session.update('  Revisão  ', '   ', '2026-10-08');
-
-      expect(session.title).toBe('Revisão');
-      expect(session.description).toBeNull();
-      expect(session.date).toBe('2026-10-08');
     });
 
     it('rejects a deadline equal to the current time', () => {

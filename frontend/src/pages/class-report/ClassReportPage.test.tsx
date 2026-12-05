@@ -64,7 +64,7 @@ describe('ClassReportPage', () => {
   });
 
   it('renders loading spinner while fetching report', () => {
-    getFinalReportSpy.mockReturnValue(new Promise(() => {}));
+    getFinalReportSpy.mockReturnValue(new Promise(() => undefined));
     renderPage();
     expect(screen.getByText('Carregando relatório final...')).toBeInTheDocument();
   });
@@ -86,7 +86,7 @@ describe('ClassReportPage', () => {
     expect(await screen.findByText('Ana Souza')).toBeInTheDocument();
   });
 
-  it('opens modal and downloads PDF report on confirmation', async () => {
+  it('downloads the PDF report after confirming the export modal', async () => {
     const user = userEvent.setup();
     const fakeBlob = new Blob(['pdf-content'], { type: 'application/pdf' });
     exportFinalReportSpy.mockResolvedValueOnce(fakeBlob);
@@ -119,16 +119,12 @@ describe('ClassReportPage', () => {
 
     renderPage('room-1');
 
-    const excelBtn = await screen.findByRole('button', { name: 'Exportar em Excel' });
-    await user.click(excelBtn);
+    await user.click(await screen.findByRole('button', { name: 'Exportar em Excel' }));
 
     expect(await screen.findByRole('heading', { name: 'Exportar em XLSX' })).toBeInTheDocument();
 
-    const radioOnlyMatricula = screen.getByRole('radio', { name: 'Apenas Matrícula' });
-    await user.click(radioOnlyMatricula);
-
-    const confirmBtn = screen.getByRole('button', { name: 'Confirmar Exportação' });
-    await user.click(confirmBtn);
+    await user.click(screen.getByRole('radio', { name: 'Apenas Matrícula' }));
+    await user.click(screen.getByRole('button', { name: 'Confirmar Exportação' }));
 
     expect(exportFinalReportSpy).toHaveBeenCalledWith('room-1', 'XLSX', {
       ocultarNomes: true,
@@ -168,14 +164,13 @@ describe('ClassReportPage', () => {
     await user.click(confirmBtn);
 
     await waitFor(() => {
-      expect(mockNotify).toHaveBeenCalledWith({
-        tone: 'error',
-        message: 'Ocorreu um erro inesperado. Tente novamente.',
-      });
+      expect(mockNotify.mock.calls).toEqual([
+        [{ tone: 'error', message: 'Ocorreu um erro inesperado. Tente novamente.' }],
+      ]);
     });
   });
 
-  it('toggles name privacy between student name and registration number in table', async () => {
+  it('shows the registration number instead of the name when the privacy toggle is on', async () => {
     const user = userEvent.setup();
     getFinalReportSpy.mockResolvedValue(mockReport);
 

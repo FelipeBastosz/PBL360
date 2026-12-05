@@ -95,9 +95,8 @@ describe('RoomMembersPage', () => {
     expect(within(studentsSection).getByText('João')).toBeInTheDocument();
     expect(within(tutorsSection).getByText('Bruno')).toBeInTheDocument();
     expect(within(tutorsSection).getByText('Responsável')).toBeInTheDocument();
-    expect(
-      studentsSection.compareDocumentPosition(tutorsSection) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    const position = studentsSection.compareDocumentPosition(tutorsSection);
+    expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('marks only the student cards with the details hint', async () => {

@@ -88,14 +88,14 @@ describe('RoomProblemsModals', () => {
     expect(screen.queryByTestId('transfer-room-modal')).not.toBeInTheDocument();
   });
 
-  it('renders RoomInviteSheet when isInviteOpen is true and user is a professor', () => {
+  it('renders RoomInviteSheet for a professor when isInviteOpen is true', () => {
     const modals = createMockModals({ isInviteOpen: true });
     render(<RoomProblemsModals room={mockRoom} user={mockTeacherOwner} modals={modals} />);
 
     expect(screen.getByTestId('room-invite-sheet')).toBeInTheDocument();
   });
 
-  it('renders TransferRoomModal when isTransferOpen is true and user is the owner', () => {
+  it('renders TransferRoomModal for the owner when isTransferOpen is true', () => {
     const modals = createMockModals({ isTransferOpen: true });
     render(<RoomProblemsModals room={mockRoom} user={mockTeacherOwner} modals={modals} />);
 

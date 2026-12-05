@@ -1,6 +1,7 @@
 import { persistTableUpdate } from './performance-table-update.persistence';
 import { PgPerformanceTableRepository } from './pg-performance-table.repository';
 
+import { stub } from '@/shared/testing/stub';
 jest.mock('./performance-table-update.persistence', () => ({ persistTableUpdate: jest.fn() }));
 
 describe('PgPerformanceTableRepository', () => {
@@ -30,7 +31,7 @@ describe('PgPerformanceTableRepository', () => {
         .mockResolvedValueOnce([{ id: 'criterion-1' }]),
     };
     const transaction = jest.fn((work: (tx: typeof manager) => unknown) => work(manager));
-    const repository = new PgPerformanceTableRepository({ manager: { transaction } } as never);
+    const repository = new PgPerformanceTableRepository(stub({ manager: { transaction } }));
     const table = {
       tutorId: 'tutor-1',
       roomId: 'room-1',
@@ -40,27 +41,25 @@ describe('PgPerformanceTableRepository', () => {
       criteria: [{ name: 'Critério', description: null, orderIndex: 1, weight: 10 }],
     };
 
-    await expect(repository.create(table as never)).resolves.toMatchObject({
+    await expect(repository.create(stub(table))).resolves.toMatchObject({
       id: 'table-1',
       criteria: [{ id: 'criterion-1', performanceTableId: 'table-1' }],
     });
     expect(manager.query).toHaveBeenCalledTimes(2);
-    expect(manager.query).toHaveBeenNthCalledWith(2, expect.any(String), [
-      'table-1',
-      'Critério',
-      null,
-      1,
-      10,
-    ]);
+    expect(manager.query).toHaveBeenNthCalledWith(
+      2,
+      expect.stringMatching(/\b(SELECT|INSERT|UPDATE|DELETE|WITH)\b/i),
+      ['table-1', 'Critério', null, 1, 10],
+    );
   });
 
   it('fails if table insertion returns no row', async () => {
     const transaction = jest.fn((work: (tx: { query: jest.Mock }) => unknown) =>
       work({ query: jest.fn().mockResolvedValue([]) }),
     );
-    const repository = new PgPerformanceTableRepository({ manager: { transaction } } as never);
+    const repository = new PgPerformanceTableRepository(stub({ manager: { transaction } }));
 
-    await expect(repository.create({} as never)).rejects.toThrow(
+    await expect(repository.create(stub({}))).rejects.toThrow(
       'Failed to persist performance table.',
     );
   });
@@ -69,10 +68,10 @@ describe('PgPerformanceTableRepository', () => {
     const manager = { query: jest.fn().mockResolvedValue([detail]) };
     const transaction = jest.fn((work: (tx: typeof manager) => unknown) => work(manager));
     jest.mocked(persistTableUpdate).mockResolvedValue(undefined);
-    const repository = new PgPerformanceTableRepository({ manager: { transaction } } as never);
+    const repository = new PgPerformanceTableRepository(stub({ manager: { transaction } }));
 
     await expect(
-      repository.update({ id: 'table-1', tutorId: 'tutor-1' } as never, true, 'tutor-1'),
+      repository.update(stub({ id: 'table-1', tutorId: 'tutor-1' }), true, 'tutor-1'),
     ).resolves.toMatchObject({
       id: 'table-1',
       criteria: [{ id: 'criterion-1', weight: 10 }],
@@ -83,7 +82,7 @@ describe('PgPerformanceTableRepository', () => {
       true,
       'tutor-1',
     );
-    expect(() => repository.update({ id: 'table-1', tutorId: null } as never)).toThrow(
+    expect(() => repository.update(stub({ id: 'table-1', tutorId: null }))).toThrow(
       'O professor responsável é obrigatório.',
     );
   });
@@ -100,14 +99,16 @@ describe('PgPerformanceTableRepository', () => {
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([]);
-    const repository = new PgPerformanceTableRepository({
-      query,
-      manager: { query: jest.fn() },
-    } as never);
+    const repository = new PgPerformanceTableRepository(
+      stub({
+        query,
+        manager: { query: jest.fn() },
+      }),
+    );
     const table = { id: 'table-1', deletedAt: new Date(), tutorId: 'tutor-1' };
 
-    await expect(repository.softDelete(table as never)).resolves.toBe(true);
-    await expect(repository.softDelete(table as never)).resolves.toBe(false);
+    await expect(repository.softDelete(stub(table))).resolves.toBe(true);
+    await expect(repository.softDelete(stub(table))).resolves.toBe(false);
     await repository.findSummariesByTutorId('tutor-1');
     await expect(repository.findUsageById('table-1')).resolves.toEqual({
       problemCount: 2,

@@ -15,10 +15,12 @@ describe('SaveSessionGeneralEvaluationDto', () => {
     await expect(validate(createDto('x'.repeat(2001)))).resolves.not.toHaveLength(0);
   });
 
-  it('accepts empty, whitespace-only, and valid text up to 2000 characters', async () => {
-    await expect(validate(createDto(''))).resolves.toHaveLength(0);
-    await expect(validate(createDto('   '))).resolves.toHaveLength(0);
-    await expect(validate(createDto('Relato válido.'))).resolves.toHaveLength(0);
-    await expect(validate(createDto('x'.repeat(2000)))).resolves.toHaveLength(0);
+  it.each([
+    ['empty text', ''],
+    ['whitespace-only text', '   '],
+    ['regular text', 'Relato válido.'],
+    ['text of exactly 2000 characters', 'x'.repeat(2000)],
+  ])('accepts %s', async (_label, text) => {
+    await expect(validate(createDto(text))).resolves.toHaveLength(0);
   });
 });

@@ -1,6 +1,7 @@
 import { UserType } from '@/users/domain/enums/user-type.enum';
 import { RoomConversationsController } from './room-conversations.controller';
 
+import { stub } from '@/shared/testing/stub';
 describe('RoomConversationsController', () => {
   const user = { id: 's1', type: UserType.STUDENT };
 
@@ -15,7 +16,7 @@ describe('RoomConversationsController', () => {
       ]),
     };
     const create = { execute: jest.fn() };
-    const controller = new RoomConversationsController(list as never, create as never);
+    const controller = new RoomConversationsController(stub(list), stub(create));
     await expect(controller.list('r1', user)).resolves.toEqual([
       {
         id: 'c1',
@@ -36,13 +37,10 @@ describe('RoomConversationsController', () => {
       interlocutor: { id: 't1', name: 'Tutor', type: UserType.TUTOR, hasPhoto: false },
     };
     const create = { execute: jest.fn().mockResolvedValue(result) };
-    const controller = new RoomConversationsController(
-      { execute: jest.fn() } as never,
-      create as never,
-    );
+    const controller = new RoomConversationsController(stub({ execute: jest.fn() }), stub(create));
     const response = { status: jest.fn() };
     await expect(
-      controller.createOrGet('r1', { destinatarioId: 't1' }, user, response as never),
+      controller.createOrGet('r1', { destinatarioId: 't1' }, user, stub(response)),
     ).resolves.toEqual({
       id: 'c1',
       interlocutor: { id: 't1', nome: 'Tutor', tipo: 'PROFESSOR', possuiFoto: false },

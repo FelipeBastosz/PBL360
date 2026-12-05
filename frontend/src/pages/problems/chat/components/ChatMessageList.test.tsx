@@ -20,7 +20,6 @@ const baseProps = {
 
 type Metrics = { scrollHeight: number; clientHeight: number; scrollTop: number };
 
-// jsdom has no layout, so the scroll container reports the sizes each test sets.
 function stubScrollContainer(metrics: Metrics) {
   const container = screen.getByRole('list').parentElement!;
   for (const key of Object.keys(metrics) as (keyof Metrics)[]) {
@@ -60,7 +59,7 @@ describe('ChatMessageList scrolling', () => {
     expect(metrics.scrollTop).toBe(600);
   });
 
-  it('never moves the list for a received message and flags it below, even at the end', async () => {
+  it('flags a message received at the end without moving the list', async () => {
     const { rerenderWith } = renderList([message('1')]);
     const metrics = { scrollHeight: 1000, clientHeight: 300, scrollTop: 700 };
     fireEvent.scroll(stubScrollContainer(metrics));
@@ -72,17 +71,28 @@ describe('ChatMessageList scrolling', () => {
     expect(await screen.findByRole('button', { name: 'Novas mensagens' })).toBeInTheDocument();
   });
 
-  it('jumps to the new message from the shortcut and then hides it', async () => {
+  const receiveMessageAboveTheEnd = () => {
     const { rerenderWith } = renderList([message('1')]);
     const metrics = { scrollHeight: 1000, clientHeight: 300, scrollTop: 100 };
     fireEvent.scroll(stubScrollContainer(metrics));
-
     metrics.scrollHeight = 1200;
     rerenderWith([message('1'), message('2')]);
+    return metrics;
+  };
+
+  it('jumps to the new message from the shortcut', async () => {
+    const metrics = receiveMessageAboveTheEnd();
 
     expect(metrics.scrollTop).toBe(100);
     await userEvent.click(await screen.findByRole('button', { name: 'Novas mensagens' }));
     expect(metrics.scrollTop).toBe(1200);
+  });
+
+  it('hides the shortcut after jumping to the new message', async () => {
+    receiveMessageAboveTheEnd();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Novas mensagens' }));
+
     expect(screen.queryByRole('button', { name: 'Novas mensagens' })).not.toBeInTheDocument();
   });
 
@@ -133,19 +143,25 @@ describe('ChatMessageList history loading', () => {
     const metrics = { scrollHeight: 1000, clientHeight: 300, scrollTop: 400 };
     const container = stubScrollContainer(metrics);
     fireEvent.scroll(container);
-    expect(onLoadOlder).not.toHaveBeenCalled();
+    expect(onLoadOlder.mock.calls).toEqual([]);
 
     metrics.scrollTop = 60;
     fireEvent.scroll(container);
 
-    expect(onLoadOlder).toHaveBeenCalledOnce();
+    expect(onLoadOlder.mock.calls).toEqual([[]]);
   });
 
-  it('does not ask again while a page is loading and shows that it is loading', () => {
+  it('does not ask again while a page is loading', () => {
     const { onLoadOlder } = renderList([message('3')], { hasOlder: true, isLoadingOlder: true });
     fireEvent.scroll(stubScrollContainer({ scrollHeight: 1000, clientHeight: 300, scrollTop: 0 }));
 
-    expect(onLoadOlder).not.toHaveBeenCalled();
+    expect(onLoadOlder.mock.calls).toEqual([]);
+  });
+
+  it('shows that an older page is loading', () => {
+    renderList([message('3')], { hasOlder: true, isLoadingOlder: true });
+    fireEvent.scroll(stubScrollContainer({ scrollHeight: 1000, clientHeight: 300, scrollTop: 0 }));
+
     expect(screen.getByRole('status')).toHaveTextContent('Carregando mensagens anteriores');
   });
 
@@ -153,7 +169,7 @@ describe('ChatMessageList history loading', () => {
     const { onLoadOlder } = renderList([message('1')]);
     fireEvent.scroll(stubScrollContainer({ scrollHeight: 1000, clientHeight: 300, scrollTop: 0 }));
 
-    expect(onLoadOlder).not.toHaveBeenCalled();
+    expect(onLoadOlder.mock.calls).toEqual([]);
   });
 
   it('asks for more on its own when the first page does not fill the view', async () => {
@@ -162,6 +178,6 @@ describe('ChatMessageList history loading', () => {
 
     await nextFrame();
 
-    expect(onLoadOlder).toHaveBeenCalledOnce();
+    expect(onLoadOlder.mock.calls).toEqual([[]]);
   });
 });

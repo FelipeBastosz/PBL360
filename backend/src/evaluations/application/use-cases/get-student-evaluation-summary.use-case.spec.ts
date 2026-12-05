@@ -1,6 +1,7 @@
 import type { SessionAccessService } from '@/sessions/application/services/session-access.service';
 import { GetStudentEvaluationSummaryUseCase } from './get-student-evaluation-summary.use-case';
 
+import { stub } from '@/shared/testing/stub';
 describe('GetStudentEvaluationSummaryUseCase', () => {
   const sessionAccess = { assertMemberCanAccessSession: jest.fn() };
   const evaluations = {
@@ -35,8 +36,8 @@ describe('GetStudentEvaluationSummaryUseCase', () => {
     feedbacks.findStudentSessionFeedback.mockResolvedValue(null);
     useCase = new GetStudentEvaluationSummaryUseCase(
       sessionAccess as unknown as SessionAccessService,
-      evaluations as never,
-      feedbacks as never,
+      stub(evaluations),
+      stub(feedbacks),
     );
   });
 

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SessionGeneralEvaluationTextarea } from './SessionGeneralEvaluationTextarea';
 
 describe('SessionGeneralEvaluationTextarea', () => {
-  it('renders optional label without asterisk, placeholder and counter', () => {
+  it('renders the optional field without a required asterisk', () => {
     render(
       <SessionGeneralEvaluationTextarea
         value="Texto de exemplo"
@@ -39,10 +39,10 @@ describe('SessionGeneralEvaluationTextarea', () => {
     const textarea = screen.getByLabelText(/Comentário Geral/);
     await user.type(textarea, 'a');
 
-    expect(onChange).toHaveBeenCalledWith('a');
+    expect(onChange.mock.calls).toEqual([['a']]);
   });
 
-  it('displays error and sets aria-invalid when error message provided', () => {
+  it('flags the field as invalid with the provided error message', () => {
     render(
       <SessionGeneralEvaluationTextarea
         value=""

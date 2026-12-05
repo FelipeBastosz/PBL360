@@ -9,7 +9,7 @@ const mockCriteria = [
 ];
 
 describe('CriteriaScoresCard', () => {
-  it('renders student name and calculates weighted criteria average when no role is assigned', () => {
+  function renderWithoutRole() {
     render(
       <CriteriaScoresCard
         studentName="João Silva"
@@ -18,14 +18,23 @@ describe('CriteriaScoresCard', () => {
         onScoreChange={vi.fn()}
       />,
     );
+  }
+
+  it('renders the student name in the card title', () => {
+    renderWithoutRole();
 
     expect(screen.getByText('Notas do aluno: João Silva')).toBeInTheDocument();
+  });
+
+  it('computes only the weighted criteria average for a student without a role', () => {
+    renderWithoutRole();
+
     expect(screen.queryByText(/Papel:/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Desempenho como/)).not.toBeInTheDocument();
     expect(screen.getByText('6,8')).toBeInTheDocument();
   });
 
-  it('displays role badge and role score row when student has a role', () => {
+  it('renders the role section for a student with a role', () => {
     render(
       <CriteriaScoresCard
         studentName="Maria Santos"
@@ -44,7 +53,7 @@ describe('CriteriaScoresCard', () => {
     expect(screen.getByText('7,8')).toBeInTheDocument();
   });
 
-  it('applies role formula defaulting role score to 0 when student has role and notaCargo is not set', () => {
+  it('defaults the role score to zero when notaCargo is not set', () => {
     render(
       <CriteriaScoresCard
         studentName="Maria Santos"
@@ -58,7 +67,7 @@ describe('CriteriaScoresCard', () => {
     expect(screen.getByText('7,0')).toBeInTheDocument();
   });
 
-  it('displays custom formula percentage and computes score with custom weights', () => {
+  it('applies a custom formula weighting to the role section', () => {
     render(
       <CriteriaScoresCard
         studentName="Carlos Lima"
@@ -98,7 +107,7 @@ describe('CriteriaScoresCard', () => {
       name: 'Aumentar nota de Desempenho como Coordenador',
     });
     await user.click(increaseBtn);
-    expect(handleCargoChange).toHaveBeenCalledWith(6);
+    expect(handleCargoChange.mock.calls).toEqual([[6]]);
   });
 
   it('calls onCargoScoreChange when role score input is typed', async () => {
@@ -122,6 +131,6 @@ describe('CriteriaScoresCard', () => {
     });
     await user.clear(input);
     await user.type(input, '9');
-    expect(handleCargoChange).toHaveBeenCalledWith(9);
+    expect(handleCargoChange.mock.calls.at(-1)).toEqual([9]);
   });
 });

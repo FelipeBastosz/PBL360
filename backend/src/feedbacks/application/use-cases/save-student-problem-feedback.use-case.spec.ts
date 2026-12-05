@@ -289,24 +289,21 @@ describe('SaveStudentProblemFeedbackUseCase', () => {
   });
 
   it('isolates feedback validation by sessionId without leaking existing score from another session', async () => {
-    // When queried for session-2, return null (session 2 has no previous feedback)
+    const session1Feedback = Feedback.create({
+      authorId: 'tutor-1',
+      problemId: 'problem-1',
+      sessionId: 'session-1',
+      recipientId: 'student-1',
+      scope: FeedbackScope.STUDENT,
+      score: 10.0,
+      text: 'Feedback da Sessão 1.',
+    });
+    const feedbackBySession = new Map([['session-1', session1Feedback]]);
     feedbackRepository.findStudentProblemFeedback.mockImplementation(
-      (_probId, _studentId, sessionId) => {
-        if (sessionId === 'session-2') return Promise.resolve(null);
-        const s1Feedback = Feedback.create({
-          authorId: 'tutor-1',
-          problemId: 'problem-1',
-          sessionId: 'session-1',
-          recipientId: 'student-1',
-          scope: FeedbackScope.STUDENT,
-          score: 10.0,
-          text: 'Feedback da Sessão 1.',
-        });
-        return Promise.resolve(s1Feedback);
-      },
+      (_probId, _studentId, sessionId) =>
+        Promise.resolve(feedbackBySession.get(sessionId ?? '') ?? null),
     );
 
-    // Save for session-2 with score 9.0 (different from session-1's 10.0) without justification
     const result = await useCase.execute({
       roomId: 'room-1',
       problemId: 'problem-1',

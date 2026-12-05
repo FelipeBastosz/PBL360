@@ -1,5 +1,6 @@
 import { PgGradeRecalculationRepository } from './pg-grade-recalculation.repository';
 
+import { stub } from '@/shared/testing/stub';
 describe('PgGradeRecalculationRepository', () => {
   it('lists a student’s recalculation notices in descending order', async () => {
     const notices = [
@@ -14,7 +15,7 @@ describe('PgGradeRecalculationRepository', () => {
       },
     ];
     const query = jest.fn().mockResolvedValue(notices);
-    const repository = new PgGradeRecalculationRepository({ query } as never);
+    const repository = new PgGradeRecalculationRepository(stub({ query }));
 
     await expect(repository.findNoticesByStudentId('s1')).resolves.toBe(notices);
     expect(query).toHaveBeenCalledWith(

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { feedbackService } from '@/services/feedback.service';
 import ProblemFeedbacksPage from './ProblemFeedbacksPage';
 
+import { stub } from '@/testing/stub';
 vi.mock('@/services/feedback.service', () => ({
   feedbackService: {
     getMyProblemFeedbacks: vi.fn(),
@@ -101,7 +102,7 @@ describe('ProblemFeedbacksPage', () => {
       geral: null,
       sessoes: [],
     };
-    vi.mocked(feedbackService.getMyProblemFeedbacks).mockResolvedValueOnce(legacyResponse as never);
+    vi.mocked(feedbackService.getMyProblemFeedbacks).mockResolvedValueOnce(stub(legacyResponse));
 
     renderPage();
 

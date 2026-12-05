@@ -41,8 +41,11 @@ describe('self-assessment session component', () => {
     expect(self({ score: 6, release: open })).toEqual({ grade: 6, situation: 'AVALIADA' });
   });
 
-  it('has no data while the window is open and nothing was sent', () => {
+  it('has no data while the window is open without a submission', () => {
     expect(self({ release: open })).toEqual({ grade: null, situation: 'PENDENTE' });
+  });
+
+  it('has no data when released without a deadline', () => {
     expect(self({ release: { released: true, deadline: null } })).toEqual({
       grade: null,
       situation: 'PENDENTE',
@@ -61,11 +64,14 @@ describe('self-assessment session component', () => {
     expect(self({ release: neverReleased })).toEqual({ grade: null, situation: 'NAO_LIBERADA' });
   });
 
-  it('leaves out absent and excused students, even with a score', () => {
+  it('leaves out absent students even with a score', () => {
     expect(self({ attendance: 'ABSENT', score: 9 })).toEqual({
       grade: null,
       situation: 'AUSENTE',
     });
+  });
+
+  it('leaves out excused students', () => {
     expect(self({ attendance: 'EXCUSED' })).toEqual({ grade: null, situation: 'JUSTIFICADA' });
   });
 
@@ -114,7 +120,7 @@ describe('peer-assessment session component', () => {
     });
   });
 
-  it('has no data while the window is open, even with partial scores', () => {
+  it('has no data while the window is open despite partial scores', () => {
     expect(peer({ release: open, receivedScores: [10] })).toEqual({
       grade: null,
       situation: 'PENDENTE',
@@ -126,15 +132,18 @@ describe('peer-assessment session component', () => {
     expect(peer({ release: switchedOff })).toEqual({ grade: null, situation: 'SEM_AVALIACOES' });
   });
 
-  it('leaves out a session that was never released', () => {
+  it('leaves out a peer session that was never released', () => {
     expect(peer({ release: neverReleased })).toEqual({ grade: null, situation: 'NAO_LIBERADA' });
   });
 
-  it('leaves out absent and excused students', () => {
+  it('leaves out absent students from peer assessment', () => {
     expect(peer({ attendance: 'ABSENT', receivedScores: [9] })).toEqual({
       grade: null,
       situation: 'AUSENTE',
     });
+  });
+
+  it('leaves out excused students from peer assessment', () => {
     expect(peer({ attendance: 'EXCUSED', receivedScores: [9] })).toEqual({
       grade: null,
       situation: 'JUSTIFICADA',
@@ -143,7 +152,7 @@ describe('peer-assessment session component', () => {
 });
 
 describe('problem evaluation component', () => {
-  it('averages only sessions with data, counting zeros: (9 + 0) / 2 = 4.5', () => {
+  it('averages only sessions with data counting zeros: (9 + 0) / 2 = 4.5', () => {
     expect(
       calculateProblemEvaluationComponent([
         { grade: 9, situation: 'AVALIADA' },
@@ -169,7 +178,7 @@ describe('problem evaluation component', () => {
 });
 
 describe('self and peer assessments do not alter the problem grade', () => {
-  it('uses only the session average even when self and peer assessments exist', () => {
+  it('uses only the session average even when self-assessment or peer grades exist', () => {
     const selfGrade = calculateProblemEvaluationComponent([
       self({ score: 9 }),
       self({ release: closed }),

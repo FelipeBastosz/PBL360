@@ -17,8 +17,8 @@ describe('usePolling', () => {
     rerender({ cb: second });
     vi.advanceTimersByTime(1000);
 
-    expect(first).toHaveBeenCalledOnce();
-    expect(second).toHaveBeenCalledOnce();
+    expect(first.mock.calls).toEqual([[]]);
+    expect(second.mock.calls).toEqual([[]]);
   });
 
   it('does not call the callback while disabled', () => {
@@ -27,7 +27,7 @@ describe('usePolling', () => {
 
     vi.advanceTimersByTime(5000);
 
-    expect(callback).not.toHaveBeenCalled();
+    expect(callback.mock.calls).toEqual([]);
   });
 
   it('stops when unmounted', () => {
@@ -37,6 +37,6 @@ describe('usePolling', () => {
     unmount();
     vi.advanceTimersByTime(5000);
 
-    expect(callback).not.toHaveBeenCalled();
+    expect(callback.mock.calls).toEqual([]);
   });
 });

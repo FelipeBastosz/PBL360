@@ -28,10 +28,7 @@ describe('SessionAttachment (Domain)', () => {
   it('resolves its TypeORM relation targets', () => {
     const relations = getMetadataArgsStorage()
       .relations.filter((relation) => relation.target === SessionAttachment)
-      .map(({ propertyName, type }) => {
-        const target: unknown = typeof type === 'function' ? type() : type;
-        return [propertyName, target] as const;
-      });
+      .map(({ propertyName, type }) => [propertyName, (type as () => unknown)()] as const);
 
     expect(relations).toEqual([
       ['session', Session],
@@ -39,7 +36,7 @@ describe('SessionAttachment (Domain)', () => {
     ]);
   });
 
-  it('accepts a PDF and keeps its size, type and category', () => {
+  it('keeps the metadata of an accepted PDF', () => {
     const attachment = upload(pdf(), 'Relatório Final.pdf', AttachmentCategory.TABLE_REPORT);
 
     expect(attachment).toMatchObject({
@@ -74,7 +71,7 @@ describe('SessionAttachment (Domain)', () => {
     expect(attachment.category).toBe(AttachmentCategory.SESSION_ATTACHMENT);
   });
 
-  it('rejects a file that is not a PDF, whatever its name says', () => {
+  it('rejects a non-PDF file even when its name ends with .pdf', () => {
     expect(() => upload(Buffer.from('PK\u0003\u0004 docx'), 'trabalho.pdf')).toThrow(
       new InvalidAttachmentError('Envie um arquivo PDF.'),
     );
@@ -84,26 +81,36 @@ describe('SessionAttachment (Domain)', () => {
     expect(() => upload(Buffer.alloc(0))).toThrow('O arquivo enviado está vazio.');
   });
 
-  it('accepts exactly 10 MB and rejects anything above', () => {
+  describe('size limit', () => {
     const limit = Buffer.concat([pdf(0), Buffer.alloc(MAX_ATTACHMENT_BYTES - pdf(0).length)]);
 
-    expect(upload(limit).sizeBytes).toBe(MAX_ATTACHMENT_BYTES);
-    expect(() => upload(Buffer.concat([limit, Buffer.alloc(1)]))).toThrow(
-      'O arquivo deve ter no máximo 10 MB.',
-    );
+    it('accepts a file of exactly 10 MB', () => {
+      expect(upload(limit).sizeBytes).toBe(MAX_ATTACHMENT_BYTES);
+    });
+
+    it('rejects a file one byte above 10 MB', () => {
+      expect(() => upload(Buffer.concat([limit, Buffer.alloc(1)]))).toThrow(
+        'O arquivo deve ter no máximo 10 MB.',
+      );
+    });
   });
 });
 
 describe('normalizeFileName', () => {
-  it('drops folders, quotes and control characters', () => {
+  it('removes unsafe path characters from the name', () => {
     expect(normalizeFileName('C:\\Users\\ana\\"Pesquisa"\u0007 base.pdf')).toBe(
       'Pesquisa base.pdf',
     );
   });
 
-  it('always ends with .pdf and falls back to a default name', () => {
-    expect(normalizeFileName('relatorio')).toBe('relatorio.pdf');
-    expect(normalizeFileName('RELATORIO.PDF')).toBe('RELATORIO.pdf');
+  it.each([
+    ['relatorio', 'relatorio.pdf'],
+    ['RELATORIO.PDF', 'RELATORIO.pdf'],
+  ])('normalizes the extension of %j to lowercase .pdf', (input, expected) => {
+    expect(normalizeFileName(input)).toBe(expected);
+  });
+
+  it('falls back to a default name when none is given', () => {
     expect(normalizeFileName(undefined)).toBe('documento.pdf');
   });
 

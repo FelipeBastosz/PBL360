@@ -22,6 +22,6 @@ describe('JustificationModal', () => {
     render(<JustificationModal isOpen isLoading onConfirm={vi.fn()} onCancel={onCancel} />);
 
     await user.keyboard('{Escape}');
-    expect(onCancel).not.toHaveBeenCalled();
+    expect(onCancel.mock.calls).toEqual([]);
   });
 });

@@ -1,3 +1,4 @@
+import { resolveRelationType } from '@/shared/testing/typeorm-metadata';
 import { getMetadataArgsStorage } from 'typeorm';
 import { Room } from '@/rooms/domain/entities/room.entity';
 import { UserType } from '../enums/user-type.enum';
@@ -220,9 +221,7 @@ describe('User (Domain)', () => {
       const relations = getMetadataArgsStorage().relations.filter(
         (relation) => relation.target === User,
       );
-      const targets = relations.map((relation) =>
-        typeof relation.type === 'function' ? (relation.type() as unknown) : relation.type,
-      );
+      const targets = relations.map(resolveRelationType);
       const rooms = relations.find((relation) => relation.propertyName === 'rooms');
       const inverse = rooms?.inverseSideProperty as
         ((room: { tutors: string[] }) => string[]) | undefined;

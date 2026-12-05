@@ -43,7 +43,8 @@ describe('SessionReportController', () => {
 
     const headers = result.getHeaders();
     expect(headers.type).toBe('application/pdf');
-    expect(headers.length).toBe(pdfFile.content.length);
+    const pdfSize = pdfFile.content.length;
+    expect(headers.length).toBe(pdfSize);
     expect(headers.disposition).toContain('filename="relatorio-sessao-1.pdf"');
   });
 
@@ -62,7 +63,8 @@ describe('SessionReportController', () => {
 
     const headers = result.getHeaders();
     expect(headers.type).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    expect(headers.length).toBe(xlsxFile.content.length);
+    const xlsxSize = xlsxFile.content.length;
+    expect(headers.length).toBe(xlsxSize);
     expect(headers.disposition).toContain('filename="relatorio-sessao-1.xlsx"');
   });
 

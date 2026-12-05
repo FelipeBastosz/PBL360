@@ -57,13 +57,16 @@ const session: MemberSession = {
   problemaTitulo: 'Problema 1',
 };
 
-function openAs(user = studentUser, found: boolean = true) {
+const memberFound = () => vi.mocked(sessionService.getForMember).mockResolvedValue(session);
+
+const memberForbidden = () =>
+  vi
+    .mocked(sessionService.getForMember)
+    .mockRejectedValue(new ApiError(403, ['Você não participa desta sala.']));
+
+function openAs(user = studentUser, arrangeMemberSession = memberFound) {
   vi.mocked(userService.getPhoto).mockRejectedValue(new ApiError(404, ['sem foto']));
-  if (found) vi.mocked(sessionService.getForMember).mockResolvedValue(session);
-  else
-    vi.mocked(sessionService.getForMember).mockRejectedValue(
-      new ApiError(403, ['Você não participa desta sala.']),
-    );
+  arrangeMemberSession();
   vi.mocked(sessionService.listAttachments).mockResolvedValue([]);
   vi.mocked(sessionService.getById).mockResolvedValue(session);
   vi.mocked(sessionService.getReleases).mockResolvedValue({
@@ -111,7 +114,7 @@ describe('MemberSessionPage', () => {
     localStorage.clear();
   });
 
-  it('sends a student to the session screen inside the room and problem', async () => {
+  it('opens the student session screen nested under its problem', async () => {
     openAs();
 
     expect(
@@ -124,7 +127,7 @@ describe('MemberSessionPage', () => {
   });
 
   it('explains when the student cannot open the session', async () => {
-    openAs(studentUser, false);
+    openAs(studentUser, memberForbidden);
 
     expect(await screen.findByText('Você não participa desta sala.')).toBeInTheDocument();
   });

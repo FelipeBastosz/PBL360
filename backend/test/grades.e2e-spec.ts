@@ -33,6 +33,13 @@ interface GradesResponseBody {
   versoesFormula: { sessao: number | null; problema: number | null };
 }
 
+const expectedPerformanceModality = (
+  session: { modalidade: string; pares: { origem?: string } } | undefined,
+): string | undefined =>
+  session?.modalidade === 'PARES' && session.pares.origem === 'PLANNING_POKER'
+    ? 'PLANNING_POKER'
+    : session?.modalidade;
+
 describe('Grades (e2e)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
@@ -522,7 +529,6 @@ describe('Grades (e2e)', () => {
     const peer1Id = await insertPeer('Bruno Pares', 'bruno.perf@discente.uefs.br', '20260011');
     const peer2Id = await insertPeer('Carla Pares', 'carla.perf@discente.uefs.br', '20260012');
 
-    // S1 (sessionId): TUTOR (8.5) + role_score (5.5) -> (8.5 * 7 + 5.5 * 3) / 10 = 7.6
     await dataSource.query(
       `INSERT INTO attendances (session_id, student_id, recorded_by, status)
        VALUES ($1, $2, $3, 'PRESENT');`,
@@ -562,7 +568,6 @@ describe('Grades (e2e)', () => {
       return row.id;
     };
 
-    // S2: AUTOAVALIACAO with tutor grade adjustment
     const selfSessionId = await createSession('Sessão Auto', '2026-10-03', 2, {
       self: true,
       peer: false,
@@ -586,7 +591,6 @@ describe('Grades (e2e)', () => {
       [selfEval.id, tutorId],
     );
 
-    // S3: PARES (form)
     const peerSessionId = await createSession('Sessão Pares', '2026-10-04', 3, {
       self: false,
       peer: true,
@@ -609,7 +613,6 @@ describe('Grades (e2e)', () => {
       );
     }
 
-    // S4: PLANNING_POKER (decided)
     const pokerSessionId = await createSession('Sessão Poker', '2026-10-05', 4);
     await dataSource.query(
       `INSERT INTO attendances (session_id, student_id, recorded_by, status)
@@ -627,7 +630,6 @@ describe('Grades (e2e)', () => {
       [poker.id, studentId, tutorId],
     );
 
-    // S5: DRAFT tutor evaluation must NOT become final grade
     const draftSessionId = await createSession('Sessão Rascunho Tutor', '2026-10-06', 5);
     await dataSource.query(
       `INSERT INTO attendances (session_id, student_id, recorded_by, status)
@@ -652,7 +654,6 @@ describe('Grades (e2e)', () => {
       [draftTutorEval.id, criterionId],
     );
 
-    // S6: DRAFT self-assessment must NOT become final grade
     const selfDraftSessionId = await createSession('Sessão Rascunho Auto', '2026-10-07', 6, {
       self: true,
       peer: false,
@@ -676,7 +677,6 @@ describe('Grades (e2e)', () => {
       [draftSelfEval.id, criterionId],
     );
 
-    // S7: Feedback grade override
     const feedbackSessionId = await createSession('Sessão Feedback', '2026-10-08', 7);
     await dataSource.query(
       `INSERT INTO attendances (session_id, student_id, recorded_by, status)
@@ -689,7 +689,6 @@ describe('Grades (e2e)', () => {
       [tutorId, problemId, studentId, feedbackSessionId],
     );
 
-    // S8: ABSENT & S9: EXCUSED
     const absentSessionId = await createSession('Sessão Ausente', '2026-10-09', 8);
     await dataSource.query(
       `INSERT INTO attendances (session_id, student_id, recorded_by, status)
@@ -739,10 +738,7 @@ describe('Grades (e2e)', () => {
     for (const perfSession of perfBody.sessoes) {
       const gradeSession = anaGrades.sessoes.find((s) => s.sessaoId === perfSession.sessaoId);
       expect(gradeSession).toBeDefined();
-      const expectedModality =
-        gradeSession?.modalidade === 'PARES' && gradeSession.pares.origem === 'PLANNING_POKER'
-          ? 'PLANNING_POKER'
-          : gradeSession?.modalidade;
+      const expectedModality = expectedPerformanceModality(gradeSession);
       expect(perfSession.nota).toBe(gradeSession?.nota);
       expect(perfSession.situacao).toBe(gradeSession?.situacao);
       expect(perfSession.modalidade).toBe(expectedModality);

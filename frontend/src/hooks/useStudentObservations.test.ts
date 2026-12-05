@@ -43,7 +43,7 @@ describe('useStudentObservations', () => {
     expect(r2.current.isLoading).toBe(false);
   });
 
-  it('skips listTags when includeCatalog is false and resolves names from observations', async () => {
+  it('resolves tag names from observations without the tag catalog', async () => {
     vi.mocked(observationService.listStudentObservations).mockResolvedValue({
       observacoes: [
         {
@@ -68,7 +68,7 @@ describe('useStudentObservations', () => {
     ]);
   });
 
-  it('rolls back incrementTag and sets actionError on API failure', async () => {
+  it('rolls back a failed incrementTag with an actionError', async () => {
     vi.mocked(observationService.listTags).mockResolvedValue(mockTags);
     vi.mocked(observationService.listStudentObservations).mockResolvedValue({
       observacoes: [],
@@ -81,91 +81,128 @@ describe('useStudentObservations', () => {
     const { result } = renderHook(() => useStudentObservations('s1', 'st1'));
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
+    let res: { ok: boolean } | undefined;
     await act(async () => {
-      const res = await result.current.incrementTag('t1');
-      expect(res.ok).toBe(false);
+      res = await result.current.incrementTag('t1');
     });
 
+    expect(res?.ok).toBe(false);
     expect(result.current.totalCount).toBe(0);
     expect(result.current.recordedEntries).toEqual([]);
     expect(result.current.actionError?.message).toBe('Erro de rede.');
   });
 
-  it('undoes newest-first observation and rolls back on 403 co-tutor error', async () => {
-    vi.mocked(observationService.listTags).mockResolvedValue(mockTags);
-    vi.mocked(observationService.listStudentObservations).mockResolvedValue({
-      observacoes: [
-        {
-          id: 'obs-new',
-          marcacoes: [{ id: 't1', nome: 'Atraso' }],
-          texto: null,
-          criadaEm: '2026-11-29T11:00:00.000Z',
-        },
-        {
-          id: 'obs-old',
-          marcacoes: [{ id: 't1', nome: 'Atraso' }],
-          texto: null,
-          criadaEm: '2026-11-29T10:00:00.000Z',
-        },
-      ],
-      contagem: { t1: 2 },
+  describe('decrementTag rejected with a 403 co-tutor error', () => {
+    async function renderAndDecrement() {
+      vi.mocked(observationService.listTags).mockResolvedValue(mockTags);
+      vi.mocked(observationService.listStudentObservations).mockResolvedValue({
+        observacoes: [
+          {
+            id: 'obs-new',
+            marcacoes: [{ id: 't1', nome: 'Atraso' }],
+            texto: null,
+            criadaEm: '2026-11-29T11:00:00.000Z',
+          },
+          {
+            id: 'obs-old',
+            marcacoes: [{ id: 't1', nome: 'Atraso' }],
+            texto: null,
+            criadaEm: '2026-11-29T10:00:00.000Z',
+          },
+        ],
+        contagem: { t1: 2 },
+      });
+      vi.mocked(observationService.undoObservation).mockRejectedValueOnce(
+        new ApiError(403, ['Só quem registrou a observação pode desfazê-la.']),
+      );
+
+      const { result } = renderHook(() => useStudentObservations('s1', 'st1'));
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      let res: { ok: boolean } | undefined;
+      await act(async () => {
+        res = await result.current.decrementTag('t1');
+      });
+      return { result, res };
+    }
+
+    it('undoes the newest observation first', async () => {
+      const { res } = await renderAndDecrement();
+
+      expect(vi.mocked(observationService.undoObservation).mock.calls).toEqual([['obs-new']]);
+      expect(res?.ok).toBe(false);
     });
-    vi.mocked(observationService.undoObservation).mockRejectedValueOnce(
-      new ApiError(403, ['Só quem registrou a observação pode desfazê-la.']),
-    );
 
-    const { result } = renderHook(() => useStudentObservations('s1', 'st1'));
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    it('rolls back the count with the observation list', async () => {
+      const { result } = await renderAndDecrement();
 
-    await act(async () => {
-      const res = await result.current.decrementTag('t1');
-      expect(res.ok).toBe(false);
+      expect(result.current.counts.t1).toBe(2);
+      expect(result.current.observations.map((o) => o.id)).toEqual(['obs-new', 'obs-old']);
     });
 
-    expect(observationService.undoObservation).toHaveBeenCalledWith('obs-new');
-    expect(result.current.counts.t1).toBe(2);
-    expect(result.current.observations.map((o) => o.id)).toEqual(['obs-new', 'obs-old']);
-    expect(result.current.actionError?.message).toBe(
-      'Só quem registrou a observação pode desfazê-la.',
-    );
+    it('exposes the co-tutor actionError', async () => {
+      const { result } = await renderAndDecrement();
+
+      expect(result.current.actionError?.message).toBe(
+        'Só quem registrou a observação pode desfazê-la.',
+      );
+    });
   });
 
-  it('handles createAndMarkTag success and 409 duplicate tag error', async () => {
-    vi.mocked(observationService.listTags).mockResolvedValue(mockTags);
-    vi.mocked(observationService.listStudentObservations).mockResolvedValue({
-      observacoes: [],
-      contagem: {},
-    });
-    vi.mocked(observationService.createTag)
-      .mockRejectedValueOnce(new ApiError(409, ['Você já tem uma marcação com esse nome.']))
-      .mockResolvedValueOnce({ id: 't3', nome: 'Iniciativa' });
-    vi.mocked(observationService.registerObservation).mockResolvedValue({
-      id: 'obs-3',
-      marcacoes: [{ id: 't3', nome: 'Iniciativa' }],
-      texto: null,
-      criadaEm: '2026-11-29T12:00:00.000Z',
+  describe('createAndMarkTag', () => {
+    async function renderLoaded() {
+      vi.mocked(observationService.listTags).mockResolvedValue(mockTags);
+      vi.mocked(observationService.listStudentObservations).mockResolvedValue({
+        observacoes: [],
+        contagem: {},
+      });
+      const { result } = renderHook(() => useStudentObservations('s1', 'st1'));
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      return result;
+    }
+
+    it('reports a 409 duplicate tag error', async () => {
+      vi.mocked(observationService.createTag).mockRejectedValueOnce(
+        new ApiError(409, ['Você já tem uma marcação com esse nome.']),
+      );
+      const result = await renderLoaded();
+
+      let res: { ok: boolean } | undefined;
+      await act(async () => {
+        res = await result.current.createAndMarkTag('Atraso');
+      });
+
+      expect(res?.ok).toBe(false);
+      expect(result.current.actionError?.message).toBe('Você já tem uma marcação com esse nome.');
     });
 
-    const { result } = renderHook(() => useStudentObservations('s1', 'st1'));
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    it('creates the tag before recording it for the student', async () => {
+      vi.mocked(observationService.createTag)
+        .mockRejectedValueOnce(new ApiError(409, ['Você já tem uma marcação com esse nome.']))
+        .mockResolvedValueOnce({ id: 't3', nome: 'Iniciativa' });
+      vi.mocked(observationService.registerObservation).mockResolvedValue({
+        id: 'obs-3',
+        marcacoes: [{ id: 't3', nome: 'Iniciativa' }],
+        texto: null,
+        criadaEm: '2026-11-29T12:00:00.000Z',
+      });
+      const result = await renderLoaded();
 
-    await act(async () => {
-      const fail = await result.current.createAndMarkTag('Atraso');
-      expect(fail.ok).toBe(false);
-    });
-    expect(result.current.actionError?.message).toBe('Você já tem uma marcação com esse nome.');
+      let res: { ok: boolean } | undefined;
+      await act(async () => {
+        await result.current.createAndMarkTag('Atraso');
+        res = await result.current.createAndMarkTag('Iniciativa');
+      });
 
-    await act(async () => {
-      const ok = await result.current.createAndMarkTag('Iniciativa');
-      expect(ok.ok).toBe(true);
-    });
-    expect(result.current.actionError).toBeNull();
-    expect(result.current.totalCount).toBe(1);
-    expect(result.current.recordedEntries[0]).toEqual({
-      id: 't3',
-      nome: 'Iniciativa',
-      count: 1,
-      canIncrement: true,
+      expect(res?.ok).toBe(true);
+      expect(result.current.actionError).toBeNull();
+      expect(result.current.totalCount).toBe(1);
+      expect(result.current.recordedEntries[0]).toEqual({
+        id: 't3',
+        nome: 'Iniciativa',
+        count: 1,
+        canIncrement: true,
+      });
     });
   });
 

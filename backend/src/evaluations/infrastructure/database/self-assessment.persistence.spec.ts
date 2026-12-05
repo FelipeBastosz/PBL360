@@ -8,6 +8,7 @@ import { UPDATE_SELF_SUBMISSION } from './self-assessment.queries';
 import { SESSION_CALCULATION_VERSION } from '../../domain/services/session-grade-calculator';
 import { recordSelfAssessment } from './self-assessment.persistence';
 
+import { stub } from '@/shared/testing/stub';
 jest.mock('@/sessions/infrastructure/database/session-table-lock.persistence', () => ({
   lockSessionPerformanceTable: jest.fn(),
 }));
@@ -50,9 +51,7 @@ describe('recordSelfAssessment', () => {
     jest.mocked(freezeSessionConfig).mockResolvedValue(config);
     jest.mocked(readSelfAssessmentDetail).mockResolvedValue(detail);
 
-    await expect(recordSelfAssessment({ transaction } as never, input as never)).resolves.toBe(
-      detail,
-    );
+    await expect(recordSelfAssessment(stub({ transaction }), stub(input))).resolves.toBe(detail);
     expect(lockSessionPerformanceTable).toHaveBeenCalledWith(tx, 'session-1');
     expect(validateEvaluationRules).toHaveBeenCalled();
     expect(tx.query).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO evaluations'), [
@@ -97,9 +96,7 @@ describe('recordSelfAssessment', () => {
     };
     const transaction = jest.fn((work: (manager: typeof tx) => unknown) => work(tx));
 
-    await expect(recordSelfAssessment({ transaction } as never, input as never)).rejects.toThrow(
-      error,
-    );
+    await expect(recordSelfAssessment(stub({ transaction }), stub(input))).rejects.toThrow(error);
     expect(freezeSessionConfig).not.toHaveBeenCalled();
   });
 
@@ -113,7 +110,7 @@ describe('recordSelfAssessment', () => {
     };
     const transaction = jest.fn((work: (manager: typeof tx) => unknown) => work(tx));
     jest.mocked(freezeSessionConfig).mockResolvedValue(config);
-    await expect(recordSelfAssessment({ transaction } as never, input as never)).rejects.toThrow(
+    await expect(recordSelfAssessment(stub({ transaction }), stub(input))).rejects.toThrow(
       'A autoavaliação já foi enviada e não pode ser alterada.',
     );
 
@@ -133,7 +130,7 @@ describe('recordSelfAssessment', () => {
       roleScore: null,
     });
     await expect(
-      recordSelfAssessment({ transaction } as never, { ...input, submit: true }),
+      recordSelfAssessment(stub({ transaction }), { ...input, submit: true }),
     ).rejects.toThrow('A nota de cargo é obrigatória para estudantes com papel atribuído.');
   });
 
@@ -155,9 +152,7 @@ describe('recordSelfAssessment', () => {
     const detail = { config, evaluation: null, adjustments: [], papel: null, roleScore: null };
     jest.mocked(readSelfAssessmentDetail).mockResolvedValue(detail);
 
-    await expect(recordSelfAssessment({ transaction } as never, input as never)).resolves.toBe(
-      detail,
-    );
+    await expect(recordSelfAssessment(stub({ transaction }), stub(input))).resolves.toBe(detail);
     expect(tx.query).toHaveBeenCalledWith(FIND_SELF_EVALUATION, ['session-1', 'student-1']);
     expect(tx.query).toHaveBeenCalledWith(expect.stringContaining('UPDATE evaluations'), [
       null,
@@ -189,7 +184,7 @@ describe('recordSelfAssessment', () => {
       roleScore: null,
     });
 
-    await recordSelfAssessment({ transaction } as never, { ...input, submit: true });
+    await recordSelfAssessment(stub({ transaction }), { ...input, submit: true });
 
     expect(tx.query).toHaveBeenCalledWith(UPDATE_SELF_SUBMISSION, [
       expect.any(Date),
@@ -223,7 +218,7 @@ describe('recordSelfAssessment', () => {
       roleScore: null,
     });
 
-    await recordSelfAssessment({ transaction } as never, { ...input, submit: true, notaCargo: 9 });
+    await recordSelfAssessment(stub({ transaction }), { ...input, submit: true, notaCargo: 9 });
 
     expect(tx.query).toHaveBeenCalledWith(UPDATE_SELF_SUBMISSION, [
       expect.any(Date),
@@ -257,7 +252,7 @@ describe('recordSelfAssessment', () => {
       roleScore: null,
     });
 
-    await recordSelfAssessment({ transaction } as never, { ...input, submit: true });
+    await recordSelfAssessment(stub({ transaction }), { ...input, submit: true });
 
     expect(tx.query).toHaveBeenCalledWith(UPDATE_SELF_SUBMISSION, [
       expect.any(Date),

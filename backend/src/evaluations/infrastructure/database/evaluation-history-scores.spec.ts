@@ -12,7 +12,7 @@ describe('evaluation-history-scores', () => {
   const formula = { criteriaWeight: 70, roleWeight: 30 };
 
   describe('calculateCriteriaScore', () => {
-    it('returns null when items array is empty', () => {
+    it('returns null when items array is empty (calculateCriteriaScore)', () => {
       expect(calculateCriteriaScore([], criteria)).toBeNull();
     });
 
@@ -36,7 +36,7 @@ describe('evaluation-history-scores', () => {
   });
 
   describe('calculateTutorScore', () => {
-    it('returns null when items array is empty', () => {
+    it('returns null when items array is empty (calculateTutorScore)', () => {
       expect(calculateTutorScore([], { criteria, formula }, 10)).toBeNull();
     });
 

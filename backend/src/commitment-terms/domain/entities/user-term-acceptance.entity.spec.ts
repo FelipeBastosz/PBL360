@@ -1,3 +1,4 @@
+import { resolveRelationType } from '@/shared/testing/typeorm-metadata';
 import { getMetadataArgsStorage } from 'typeorm';
 import { CommitmentTerm } from './commitment-term.entity';
 import { UserTermAcceptance } from './user-term-acceptance.entity';
@@ -33,18 +34,15 @@ describe('UserTermAcceptance', () => {
     const relations = getMetadataArgsStorage().relations.filter(
       ({ target }) => target === UserTermAcceptance,
     );
-    const relatedTypes: unknown[] = relations.map(({ type }): unknown => {
-      if (typeof type !== 'function') return type;
-      return Reflect.apply(type as (...args: never[]) => unknown, undefined, []);
-    });
+    const relatedTypes = relations.map(resolveRelationType);
 
     expect(relatedTypes).toEqual([User, CommitmentTerm]);
   });
 
   it('declares a database generated acceptance timestamp default', () => {
-    const acceptedAt = getMetadataArgsStorage().columns.find(
-      ({ target, propertyName }) => target === UserTermAcceptance && propertyName === 'acceptedAt',
-    );
+    const acceptedAt = getMetadataArgsStorage()
+      .columns.filter(({ target }) => target === UserTermAcceptance)
+      .find(({ propertyName }) => propertyName === 'acceptedAt');
 
     expect(typeof acceptedAt?.options.default).toBe('function');
     expect(

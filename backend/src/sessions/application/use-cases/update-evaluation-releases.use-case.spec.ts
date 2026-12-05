@@ -74,7 +74,7 @@ describe('UpdateEvaluationReleasesUseCase', () => {
       peer: { released: false, deadline: null },
     });
 
-    const [saved] = repository.save.mock.calls[0] ?? [];
+    const saved = repository.save.mock.calls[0]?.[0];
     expect(saved?.selfEvalReleased).toBe(true);
     expect(saved?.peerEvalReleased).toBe(false);
     expect(saved?.releasedBy).toBe('tutor-1');

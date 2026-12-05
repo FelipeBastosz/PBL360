@@ -8,6 +8,7 @@ import type { PokerStateService } from '../services/poker-state.service';
 import { StartPlanningPokerUseCase } from './start-planning-poker.use-case';
 
 const SUBMISSIONS = { rollCallSaved: true, presentStudents: 3, selfSubmitted: 0, peerSubmitted: 0 };
+const TUTOR_STATE = { current: null };
 const INPUT = {
   sessionId: 'session-1',
   tutorId: 'tutor-1',
@@ -30,7 +31,7 @@ describe('StartPlanningPokerUseCase', () => {
     const access = {
       assertTutorCanAccessSessionById: jest.fn().mockResolvedValue({ session, roomId: 'room' }),
     };
-    const state = { forTutor: jest.fn().mockResolvedValue({}) };
+    const state = { forTutor: jest.fn().mockResolvedValue(TUTOR_STATE) };
     useCase = new StartPlanningPokerUseCase(
       access as unknown as SessionAccessService,
       sessions as unknown as SessionRepository,
@@ -40,7 +41,7 @@ describe('StartPlanningPokerUseCase', () => {
   });
 
   it('queues the present students in table order', async () => {
-    await useCase.execute(INPUT);
+    await expect(useCase.execute(INPUT)).resolves.toBe(TUTOR_STATE);
 
     expect(pokers.create).toHaveBeenCalledWith(
       expect.objectContaining({ queue: ['ana', 'bruno', 'carla'], anonymous: true }),

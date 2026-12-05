@@ -4,6 +4,7 @@ import { SessionRole } from '@/sessions/domain/enums/session-role.enum';
 import type { SessionReportRawData } from './session-report.types';
 import { buildSessionReportData } from './session-report.mapper';
 
+import { stub } from '@/shared/testing/stub';
 const rawReport = (): SessionReportRawData => ({
   header: {
     sessionId: 'session-1',
@@ -39,7 +40,7 @@ const rawReport = (): SessionReportRawData => ({
     { id: 'feedback-1', recipientId: 'student-1', text: 'Boa participação', authorName: 'Tutor' },
     { id: 'feedback-general', recipientId: null, text: 'Discussão produtiva', authorName: 'Tutor' },
   ],
-  summaries: [{ studentId: 'student-1', status: EvaluationStatus.SUBMITTED } as never],
+  summaries: [stub({ studentId: 'student-1', status: EvaluationStatus.SUBMITTED })],
 });
 
 describe('buildSessionReportData', () => {
@@ -98,7 +99,7 @@ describe('buildSessionReportData', () => {
 
   it('prefers a session summary null status over the underlying evaluation status', () => {
     const raw = rawReport();
-    raw.summaries = [{ studentId: 'student-1', status: null } as never];
+    raw.summaries = [stub({ studentId: 'student-1', status: null })];
 
     expect(buildSessionReportData(raw).students[0]?.evaluationStatus).toBe(EvaluationStatus.DRAFT);
   });

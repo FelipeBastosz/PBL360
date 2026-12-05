@@ -13,7 +13,7 @@ const mockEvaluation: SessionGeneralEvaluation = {
 };
 
 describe('ProfessorEvaluationSummary', () => {
-  it('renders author, date, and text preview', () => {
+  it('renders the evaluation summary by its author', () => {
     render(
       <ProfessorEvaluationSummary
         evaluation={mockEvaluation}
@@ -28,25 +28,34 @@ describe('ProfessorEvaluationSummary', () => {
     expect(screen.getByText('Bom progresso geral na sessão.')).toBeInTheDocument();
   });
 
-  it('triggers onOpenModal when clicking edit button or text preview when canEdit is true', async () => {
-    const user = userEvent.setup();
-    const onOpenModal = vi.fn();
-    render(
-      <ProfessorEvaluationSummary
-        evaluation={mockEvaluation}
-        isAuthor={true}
-        canEdit={true}
-        onOpenModal={onOpenModal}
-      />,
-    );
+  describe('when canEdit is true', () => {
+    const renderEditable = (onOpenModal = vi.fn()) =>
+      render(
+        <ProfessorEvaluationSummary
+          evaluation={mockEvaluation}
+          isAuthor={true}
+          canEdit={true}
+          onOpenModal={onOpenModal}
+        />,
+      );
 
-    const editBtn = screen.getByRole('button', { name: 'Editar feedback geral' });
-    await user.click(editBtn);
-    expect(onOpenModal).toHaveBeenCalledTimes(1);
+    it('opens the modal from the edit button', async () => {
+      const user = userEvent.setup();
+      const onOpenModal = vi.fn();
+      renderEditable(onOpenModal);
 
-    const textPreview = screen.getByText('Bom progresso geral na sessão.');
-    await user.click(textPreview);
-    expect(onOpenModal).toHaveBeenCalledTimes(2);
+      await user.click(screen.getByRole('button', { name: 'Editar feedback geral' }));
+      expect(onOpenModal.mock.calls).toEqual([[expect.objectContaining({ type: 'click' })]]);
+    });
+
+    it('opens the modal from the text preview', async () => {
+      const user = userEvent.setup();
+      const onOpenModal = vi.fn();
+      renderEditable(onOpenModal);
+
+      await user.click(screen.getByText('Bom progresso geral na sessão.'));
+      expect(onOpenModal.mock.calls).toEqual([[expect.objectContaining({ type: 'click' })]]);
+    });
   });
 
   it('does not render edit button when canEdit is false', () => {

@@ -1,5 +1,6 @@
 import { SessionTableEditingController } from './session-table-editing.controller';
 
+import { stub } from '@/shared/testing/stub';
 describe('SessionTableEditingController', () => {
   it('returns edit permission details', async () => {
     const permissions = {
@@ -9,7 +10,7 @@ describe('SessionTableEditingController', () => {
         sessions: [{ sessionId: 'sess1', label: 'Sessão 1', hasOccurred: false }],
       }),
     };
-    const controller = new SessionTableEditingController(permissions as never, {} as never);
+    const controller = new SessionTableEditingController(stub(permissions), stub({}));
 
     await expect(controller.get('sess1', 't1')).resolves.toEqual({
       podeEditarCriterios: true,
@@ -26,7 +27,7 @@ describe('SessionTableEditingController', () => {
         sessions: [{ sessionId: 'sess1', label: 'Sessão 1' }],
       }),
     };
-    const controller = new SessionTableEditingController({} as never, edit as never);
+    const controller = new SessionTableEditingController(stub({}), stub(edit));
     const dto = {
       escopo: 'TODAS',
       nome: 'Barema',
