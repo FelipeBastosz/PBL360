@@ -1,6 +1,9 @@
 import { useState } from 'react';
+import { StarIcon as StarIconOutline } from '@heroicons/react/24/outline';
+import { StarIcon as StarIconSolid } from '@heroicons/react/24/solid';
+import { cn } from '@/utils/cn';
 import { hexToHsv, hsvToHex, type HsvColor } from '@/utils/colorMath';
-import { normalizeHexColor } from '@/utils/themePalette';
+import { getColorDisplayName, MAX_FAVORITE_COLORS, normalizeHexColor } from '@/utils/themePalette';
 import { ColorSpectrumArea, HueSlider } from './ColorPickerControls';
 import { HexRgbInputs } from './ColorPickerInputs';
 import { EyedropperButton } from './EyedropperButton';
@@ -71,27 +74,111 @@ function useColorPickerHsv({
   };
 }
 
+function FavoriteColorToggleButton({
+  colorHex,
+  isFavorite,
+  isLimitReached,
+  onToggle,
+}: {
+  colorHex: string;
+  isFavorite: boolean;
+  isLimitReached: boolean;
+  onToggle: () => void;
+}) {
+  const colorName = getColorDisplayName(colorHex);
+  const isDisabled = !isFavorite && isLimitReached;
+  const ariaLabel = isFavorite
+    ? `Desfavoritar cor ${colorName}`
+    : isDisabled
+      ? `Favoritar cor ${colorName} (limite de ${MAX_FAVORITE_COLORS} cores favoritas atingido)`
+      : `Favoritar cor ${colorName}`;
+  const title = isFavorite
+    ? 'Remover dos favoritos'
+    : isDisabled
+      ? `Limite de ${MAX_FAVORITE_COLORS} cores favoritas atingido`
+      : 'Favoritar cor atual';
+
+  return (
+    <button
+      type="button"
+      disabled={isDisabled}
+      aria-pressed={isFavorite}
+      aria-label={ariaLabel}
+      aria-describedby={isDisabled ? 'favorite-colors-limit-message' : undefined}
+      title={title}
+      onClick={onToggle}
+      className={cn(
+        'inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent',
+        isFavorite
+          ? 'border-brand-border bg-brand-soft text-brand-accent hover:bg-brand-soft-hover'
+          : isDisabled
+            ? 'cursor-not-allowed border-border-subtle bg-subtle/40 text-muted opacity-65'
+            : 'border-border bg-subtle/60 text-ink hover:border-brand-border hover:bg-brand-soft hover:text-brand-accent',
+      )}
+    >
+      {isFavorite ? (
+        <StarIconSolid className="size-3.5 shrink-0" aria-hidden />
+      ) : (
+        <StarIconOutline className="size-3.5 shrink-0" aria-hidden />
+      )}
+      <span>{isFavorite ? 'Favorita' : 'Favoritar'}</span>
+    </button>
+  );
+}
+
+function ColorPickerHeader({
+  currentHex,
+  favoriteColors,
+  onToggleFavorite,
+}: {
+  currentHex: string;
+  favoriteColors: readonly string[];
+  onToggleFavorite?: (hex: string) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <p id="appearance-color-label" className="text-xs font-semibold text-muted">
+        Cor do sistema
+      </p>
+      {onToggleFavorite && (
+        <FavoriteColorToggleButton
+          colorHex={currentHex}
+          isFavorite={favoriteColors.includes(currentHex)}
+          isLimitReached={favoriteColors.length >= MAX_FAVORITE_COLORS}
+          onToggle={() => onToggleFavorite(currentHex)}
+        />
+      )}
+    </div>
+  );
+}
+
 type ColorPickerProps = {
   selectedHex: string;
+  favoriteColors?: readonly string[];
   onPreview: (hex: string) => void;
   onCommit: (hex: string) => void;
   onCancelPreview: () => void;
+  onToggleFavorite?: (hex: string) => void;
 };
 
 export function ColorPicker({
   selectedHex,
+  favoriteColors = [],
   onPreview,
   onCommit,
   onCancelPreview,
+  onToggleFavorite,
 }: ColorPickerProps) {
   const normalized = normalizeHexColor(selectedHex);
   const state = useColorPickerHsv({ normalized, onPreview, onCommit, onCancelPreview });
 
   return (
     <div className="mt-4">
-      <p id="appearance-color-label" className="text-xs font-semibold text-muted">
-        Cor do sistema
-      </p>
+      <ColorPickerHeader
+        currentHex={state.currentHex}
+        favoriteColors={favoriteColors}
+        onToggleFavorite={onToggleFavorite}
+      />
       <div
         role="group"
         aria-labelledby="appearance-color-label"

@@ -26,7 +26,11 @@ export const preferencesStore = {
     try {
       const stored = parseStored(localStorage.getItem(STORAGE_KEY));
       if (!stored || stored.userId !== userId) return null;
-      return { tema: stored.tema, cor: stored.cor };
+      return {
+        tema: stored.tema,
+        cor: stored.cor,
+        coresFavoritas: stored.coresFavoritas,
+      };
     } catch {
       return null;
     }

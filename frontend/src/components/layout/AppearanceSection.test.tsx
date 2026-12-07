@@ -18,6 +18,8 @@ function renderSection(overrides: Partial<PreferencesContextValue> = {}) {
     setTheme: vi.fn().mockResolvedValue(true),
     setColor: vi.fn().mockResolvedValue(true),
     resetColor: vi.fn().mockResolvedValue(true),
+    toggleFavoriteColor: vi.fn().mockResolvedValue(true),
+    removeFavoriteColor: vi.fn().mockResolvedValue(true),
     ...overrides,
   };
   const result = render(
@@ -29,7 +31,7 @@ function renderSection(overrides: Partial<PreferencesContextValue> = {}) {
 }
 
 function StatefulAppearanceHarness({
-  initial = { tema: 'CLARO', cor: DEFAULT_SYSTEM_COLOR },
+  initial = { tema: 'CLARO', cor: DEFAULT_SYSTEM_COLOR, coresFavoritas: [] },
   failColor,
 }: {
   initial?: UserPreferences;
@@ -48,6 +50,25 @@ function StatefulAppearanceHarness({
 
   const resetColor = vi.fn(() => setColor(DEFAULT_SYSTEM_COLOR));
 
+  const toggleFavoriteColor = vi.fn(async (hex: string) => {
+    setPreferences((prev) => {
+      const exists = prev.coresFavoritas.includes(hex);
+      const coresFavoritas = exists
+        ? prev.coresFavoritas.filter((c) => c !== hex)
+        : [...prev.coresFavoritas, hex];
+      return { ...prev, coresFavoritas };
+    });
+    return true;
+  });
+
+  const removeFavoriteColor = vi.fn(async (hex: string) => {
+    setPreferences((prev) => ({
+      ...prev,
+      coresFavoritas: prev.coresFavoritas.filter((c) => c !== hex),
+    }));
+    return true;
+  });
+
   return (
     <PreferencesContext.Provider
       value={{
@@ -55,6 +76,8 @@ function StatefulAppearanceHarness({
         preferences,
         setColor,
         resetColor,
+        toggleFavoriteColor,
+        removeFavoriteColor,
       }}
     >
       <AppearanceSection />
@@ -70,7 +93,7 @@ afterEach(() => {
 
 describe('AppearanceSection', () => {
   it('renders spectrum slider, hue slider, and synced HEX and RGB inputs', () => {
-    renderSection({ preferences: { tema: 'CLARO', cor: '#9751F2' } });
+    renderSection({ preferences: { tema: 'CLARO', cor: '#9751F2', coresFavoritas: [] } });
 
     expect(screen.getByRole('slider', { name: 'Saturação e brilho' })).toBeInTheDocument();
     expect(screen.getByRole('slider', { name: 'Matiz' })).toBeInTheDocument();
@@ -107,7 +130,9 @@ describe('AppearanceSection', () => {
 
   it('adjusts hue and spectrum via keyboard arrows and commits on blur', async () => {
     const user = userEvent.setup();
-    const { value } = renderSection({ preferences: { tema: 'CLARO', cor: '#9751F2' } });
+    const { value } = renderSection({
+      preferences: { tema: 'CLARO', cor: '#9751F2', coresFavoritas: [] },
+    });
 
     const hueSlider = screen.getByRole('slider', { name: 'Matiz' });
     act(() => {
@@ -143,7 +168,10 @@ describe('AppearanceSection', () => {
 
     // Rollback scenario: PUT fails for #FF0000 and reverts to #166534
     render(
-      <StatefulAppearanceHarness initial={{ tema: 'CLARO', cor: '#166534' }} failColor="#FF0000" />,
+      <StatefulAppearanceHarness
+        initial={{ tema: 'CLARO', cor: '#166534', coresFavoritas: [] }}
+        failColor="#FF0000"
+      />,
     );
     const rollbackHexInput = screen.getByLabelText('Código hexadecimal da cor');
     await user.clear(rollbackHexInput);
@@ -153,7 +181,9 @@ describe('AppearanceSection', () => {
 
   it('reverts DOM preview on pointerCancel and on unmount during drag', () => {
     applyPreferencesToDom({ tema: 'CLARO', cor: '#0F766E' });
-    const { unmount } = renderSection({ preferences: { tema: 'CLARO', cor: '#0F766E' } });
+    const { unmount } = renderSection({
+      preferences: { tema: 'CLARO', cor: '#0F766E', coresFavoritas: [] },
+    });
 
     const spectrum = screen.getByRole('slider', { name: 'Saturação e brilho' });
     vi.spyOn(spectrum, 'getBoundingClientRect').mockReturnValue({
@@ -192,7 +222,9 @@ describe('AppearanceSection', () => {
   it('restores confirmed DOM tokens when selecting already-confirmed color or theme during active preview', async () => {
     const user = userEvent.setup();
     applyPreferencesToDom({ tema: 'CLARO', cor: '#0F766E' });
-    const { unmount } = renderSection({ preferences: { tema: 'CLARO', cor: '#0F766E' } });
+    const { unmount } = renderSection({
+      preferences: { tema: 'CLARO', cor: '#0F766E', coresFavoritas: [] },
+    });
 
     const spectrum = screen.getByRole('slider', { name: 'Saturação e brilho' });
     vi.spyOn(spectrum, 'getBoundingClientRect').mockReturnValue({
@@ -261,14 +293,14 @@ describe('AppearanceSection', () => {
   it('disables Restaurar cor padrão when default color is active and calls resetColor otherwise', async () => {
     const user = userEvent.setup();
     const { unmount } = renderSection({
-      preferences: { tema: 'CLARO', cor: '#000077' },
+      preferences: { tema: 'CLARO', cor: '#000077', coresFavoritas: [] },
     });
 
     expect(screen.getByRole('button', { name: /restaurar cor padrão/i })).toBeDisabled();
     unmount();
 
     const { value } = renderSection({
-      preferences: { tema: 'ESCURO', cor: '#0F766E' },
+      preferences: { tema: 'ESCURO', cor: '#0F766E', coresFavoritas: [] },
     });
 
     const resetButton = screen.getByRole('button', { name: /restaurar cor padrão/i });
@@ -288,5 +320,114 @@ describe('AppearanceSection', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Não foi possível salvar suas preferências.',
     );
+  });
+
+  it('favorites preset and custom colors, applies a favorite on click, and removes without applying', async () => {
+    const user = userEvent.setup();
+    render(<StatefulAppearanceHarness />);
+
+    expect(screen.getByText(/nenhuma cor favorita salva/i)).toBeInTheDocument();
+
+    // Favorite a preset color
+    await user.click(screen.getByRole('radio', { name: 'Verde Petróleo' }));
+    const favButton = screen.getByRole('button', { name: 'Favoritar cor Verde Petróleo' });
+    expect(favButton).toHaveAttribute('aria-pressed', 'false');
+    await user.click(favButton);
+
+    expect(screen.getByRole('button', { name: 'Desfavoritar cor Verde Petróleo' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    // Favorite a custom color via HEX input
+    const hexInput = screen.getByLabelText('Código hexadecimal da cor');
+    await user.clear(hexInput);
+    await user.type(hexInput, '#1E88E5');
+    await user.click(screen.getByRole('button', { name: 'Favoritar cor #1E88E5' }));
+
+    const favoritesGroup = screen.getByRole('radiogroup', { name: 'Cores favoritas' });
+    expect(within(favoritesGroup).getAllByRole('radio')).toHaveLength(2);
+    expect(screen.getByText('2/10')).toBeInTheDocument();
+
+    // Apply previously saved favorite color with 1 click
+    await user.click(
+      within(favoritesGroup).getByRole('radio', { name: 'Aplicar cor favorita Verde Petróleo' }),
+    );
+    expect(hexInput).toHaveValue('#0F766E');
+
+    // Remove #1E88E5 without changing the active color (#0F766E)
+    await user.click(screen.getByRole('button', { name: 'Remover #1E88E5 das cores favoritas' }));
+    expect(within(favoritesGroup).getAllByRole('radio')).toHaveLength(1);
+    expect(hexInput).toHaveValue('#0F766E');
+  });
+
+  it('supports keyboard navigation inside favorite colors grid and keyboard removal', async () => {
+    const user = userEvent.setup();
+    const { value } = renderSection({
+      preferences: {
+        tema: 'CLARO',
+        cor: '#000077',
+        coresFavoritas: ['#0F766E', '#1E88E5', '#FFFF00'],
+      },
+    });
+
+    const favoritesGroup = screen.getByRole('radiogroup', { name: 'Cores favoritas' });
+    const firstFav = within(favoritesGroup).getByRole('radio', {
+      name: 'Aplicar cor favorita Verde Petróleo',
+    });
+    const secondFav = within(favoritesGroup).getByRole('radio', {
+      name: 'Aplicar cor favorita #1E88E5',
+    });
+
+    firstFav.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(secondFav).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(value.setColor).toHaveBeenCalledWith('#1E88E5');
+
+    // Tab to the remove button of the second favorite and press Enter
+    await user.tab();
+    const removeSecond = screen.getByRole('button', {
+      name: 'Remover #1E88E5 das cores favoritas',
+    });
+    expect(removeSecond).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(value.removeFavoriteColor).toHaveBeenCalledWith('#1E88E5');
+    expect(value.setColor).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows limit warning and disables favoriting a new color at 10 favorites while allowing unfavoriting', () => {
+    const tenColors = [
+      '#111111',
+      '#222222',
+      '#333333',
+      '#444444',
+      '#555555',
+      '#666666',
+      '#777777',
+      '#888888',
+      '#999999',
+      '#FFFF00',
+    ];
+    const { unmount } = renderSection({
+      preferences: { tema: 'CLARO', cor: '#000077', coresFavoritas: tenColors },
+    });
+
+    expect(screen.getByText('10/10')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/limite de 10 cores favoritas atingido/i);
+    expect(screen.getByRole('button', { name: /favoritar cor azul padrão/i })).toBeDisabled();
+    unmount();
+
+    // When active color is already one of the 10 favorites (#FFFF00), unfavoriting stays enabled
+    renderSection({
+      preferences: { tema: 'CLARO', cor: '#FFFF00', coresFavoritas: tenColors },
+    });
+    const unfavoriteBtn = screen.getByRole('button', { name: 'Desfavoritar cor #FFFF00' });
+    expect(unfavoriteBtn).toBeEnabled();
+    expect(unfavoriteBtn).toHaveAttribute('aria-pressed', 'true');
+    const selectedLightSwatch = screen.getByRole('radio', {
+      name: 'Aplicar cor favorita #FFFF00',
+    });
+    expect(selectedLightSwatch).toHaveStyle({ color: 'rgb(15, 23, 42)' });
   });
 });

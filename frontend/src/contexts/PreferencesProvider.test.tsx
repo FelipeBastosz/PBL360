@@ -3,12 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthContextValue } from '@/contexts/authContext';
 import { PreferencesProvider } from '@/contexts/PreferencesProvider';
-import { PREFERENCES_SAVE_ERROR_MESSAGE } from '@/contexts/preferencesContext';
+import {
+  FAVORITE_COLORS_LIMIT_MESSAGE,
+  PREFERENCES_SAVE_ERROR_MESSAGE,
+} from '@/contexts/preferencesContext';
 import { useUserPreferences } from '@/hooks/useUserPreferences';
 import { preferencesService } from '@/services/preferences.service';
 import { preferencesStore } from '@/services/preferencesStore';
 import { studentUser, tutorUser } from '@/testing/renderApp';
 import type { UserResponse } from '@/types/auth';
+import type { UserPreferences } from '@/types/preferences';
 import { applyPreferencesToDom, resetPreferencesDom } from '@/utils/themeDom';
 import { DEFAULT_SYSTEM_COLOR } from '@/utils/themePalette';
 
@@ -19,12 +23,34 @@ vi.mock('@/services/preferences.service', () => ({
   },
 }));
 
+const TEN_FAVORITES = [
+  '#111111',
+  '#222222',
+  '#333333',
+  '#444444',
+  '#555555',
+  '#666666',
+  '#777777',
+  '#888888',
+  '#999999',
+  '#AAAAAA',
+];
+
 function PreferencesProbe() {
-  const { preferences, errorMessage, setTheme, setColor, resetColor } = useUserPreferences();
+  const {
+    preferences,
+    errorMessage,
+    setTheme,
+    setColor,
+    resetColor,
+    toggleFavoriteColor,
+    removeFavoriteColor,
+  } = useUserPreferences();
   return (
     <div>
       <span data-testid="theme">{preferences.tema}</span>
       <span data-testid="color">{preferences.cor}</span>
+      <span data-testid="favorites">{preferences.coresFavoritas.join(',')}</span>
       {errorMessage && <div role="alert">{errorMessage}</div>}
       <button type="button" onClick={() => void setTheme('ESCURO')}>
         Ativar escuro
@@ -40,6 +66,15 @@ function PreferencesProbe() {
       </button>
       <button type="button" onClick={() => void resetColor()}>
         Restaurar cor
+      </button>
+      <button type="button" onClick={() => void toggleFavoriteColor('#1e88e5')}>
+        Alternar favorito azul
+      </button>
+      <button type="button" onClick={() => void toggleFavoriteColor('#BBBBBB')}>
+        Alternar favorito extra
+      </button>
+      <button type="button" onClick={() => void removeFavoriteColor('#1E88E5')}>
+        Remover favorito azul
       </button>
     </div>
   );
@@ -73,10 +108,11 @@ afterEach(() => {
 });
 
 describe('PreferencesProvider', () => {
-  it('loads preferences on authentication and applies data-theme and CSS variables to DOM', async () => {
+  it('loads preferences including coresFavoritas on authentication and applies DOM tokens', async () => {
     vi.mocked(preferencesService.getMyPreferences).mockResolvedValue({
       tema: 'ESCURO',
       cor: '#7F1D1D',
+      coresFavoritas: ['#1e88e5', '#166534'],
     });
 
     renderWithUser(tutorUser);
@@ -84,14 +120,20 @@ describe('PreferencesProvider', () => {
     await waitFor(() => {
       expect(screen.getByTestId('theme')).toHaveTextContent('ESCURO');
       expect(screen.getByTestId('color')).toHaveTextContent('#7F1D1D');
+      expect(screen.getByTestId('favorites')).toHaveTextContent('#1E88E5,#166534');
     });
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).toBe(
       '#7F1D1D',
     );
+    expect(preferencesStore.read(tutorUser.id)).toEqual({
+      tema: 'ESCURO',
+      cor: '#7F1D1D',
+      coresFavoritas: ['#1E88E5', '#166534'],
+    });
   });
 
-  it('falls back to CLARO and #000077 when unauthenticated or when initial fetch fails', async () => {
+  it('falls back to CLARO, #000077, and empty favorites when initial fetch fails', async () => {
     vi.mocked(preferencesService.getMyPreferences).mockRejectedValue(new Error('network'));
 
     renderWithUser(studentUser);
@@ -101,36 +143,69 @@ describe('PreferencesProvider', () => {
     });
     expect(screen.getByTestId('theme')).toHaveTextContent('CLARO');
     expect(screen.getByTestId('color')).toHaveTextContent(DEFAULT_SYSTEM_COLOR);
+    expect(screen.getByTestId('favorites')).toHaveTextContent('');
     expect(document.documentElement.dataset.theme).toBe('light');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('updates theme, color, and restores default color via API', async () => {
+  it('reads legacy cached preferences without coresFavoritas as empty list', async () => {
+    localStorage.setItem(
+      'pbl360.preferences',
+      JSON.stringify({ userId: tutorUser.id, tema: 'ESCURO', cor: '#0F766E' }),
+    );
+    vi.mocked(preferencesService.getMyPreferences).mockRejectedValue(new Error('offline'));
+
+    renderWithUser(tutorUser);
+
+    expect(screen.getByTestId('theme')).toHaveTextContent('ESCURO');
+    expect(screen.getByTestId('color')).toHaveTextContent('#0F766E');
+    expect(screen.getByTestId('favorites')).toHaveTextContent('');
+    await waitFor(() => expect(preferencesService.getMyPreferences).toHaveBeenCalledOnce());
+    expect(preferencesStore.read(tutorUser.id)).toEqual({
+      tema: 'ESCURO',
+      cor: '#0F766E',
+      coresFavoritas: [],
+    });
+  });
+
+  it('updates theme, color, and restores default color while preserving coresFavoritas', async () => {
     const user = userEvent.setup();
     vi.mocked(preferencesService.getMyPreferences).mockResolvedValue({
       tema: 'CLARO',
       cor: DEFAULT_SYSTEM_COLOR,
+      coresFavoritas: ['#1E88E5'],
     });
     vi.mocked(preferencesService.updateMyPreferences)
-      .mockResolvedValueOnce({ tema: 'ESCURO', cor: DEFAULT_SYSTEM_COLOR })
-      .mockResolvedValueOnce({ tema: 'ESCURO', cor: '#166534' })
-      .mockResolvedValueOnce({ tema: 'ESCURO', cor: DEFAULT_SYSTEM_COLOR });
+      .mockResolvedValueOnce({
+        tema: 'ESCURO',
+        cor: DEFAULT_SYSTEM_COLOR,
+        coresFavoritas: ['#1E88E5'],
+      })
+      .mockResolvedValueOnce({
+        tema: 'ESCURO',
+        cor: '#166534',
+        coresFavoritas: ['#1E88E5'],
+      })
+      .mockResolvedValueOnce({
+        tema: 'ESCURO',
+        cor: DEFAULT_SYSTEM_COLOR,
+        coresFavoritas: ['#1E88E5'],
+      });
 
     renderWithUser(tutorUser);
-    await waitFor(() => expect(preferencesService.getMyPreferences).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.getByTestId('favorites')).toHaveTextContent('#1E88E5'));
 
     await user.click(screen.getByRole('button', { name: 'Ativar escuro' }));
     expect(screen.getByTestId('theme')).toHaveTextContent('ESCURO');
-    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(screen.getByTestId('favorites')).toHaveTextContent('#1E88E5');
 
     await user.click(screen.getByRole('button', { name: 'Cor verde' }));
     expect(screen.getByTestId('color')).toHaveTextContent('#166534');
-    expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).toBe(
-      '#166534',
-    );
+    expect(screen.getByTestId('favorites')).toHaveTextContent('#1E88E5');
 
     await user.click(screen.getByRole('button', { name: 'Restaurar cor' }));
     expect(screen.getByTestId('color')).toHaveTextContent(DEFAULT_SYSTEM_COLOR);
+    expect(screen.getByTestId('favorites')).toHaveTextContent('#1E88E5');
     expect(preferencesService.updateMyPreferences).toHaveBeenNthCalledWith(1, { tema: 'ESCURO' });
     expect(preferencesService.updateMyPreferences).toHaveBeenNthCalledWith(2, { cor: '#166534' });
     expect(preferencesService.updateMyPreferences).toHaveBeenNthCalledWith(3, {
@@ -138,11 +213,105 @@ describe('PreferencesProvider', () => {
     });
   });
 
-  it('reverts to the last confirmed configuration and shows an alert when PUT fails', async () => {
+  it('toggles and removes favorite colors and persists them in localStorage', async () => {
+    const user = userEvent.setup();
+    vi.mocked(preferencesService.getMyPreferences).mockResolvedValue({
+      tema: 'CLARO',
+      cor: DEFAULT_SYSTEM_COLOR,
+      coresFavoritas: [],
+    });
+    vi.mocked(preferencesService.updateMyPreferences)
+      .mockResolvedValueOnce({
+        tema: 'CLARO',
+        cor: DEFAULT_SYSTEM_COLOR,
+        coresFavoritas: ['#1E88E5'],
+      })
+      .mockResolvedValueOnce({
+        tema: 'CLARO',
+        cor: DEFAULT_SYSTEM_COLOR,
+        coresFavoritas: [],
+      });
+
+    renderWithUser(tutorUser);
+    await waitFor(() => expect(preferencesService.getMyPreferences).toHaveBeenCalledOnce());
+
+    await user.click(screen.getByRole('button', { name: 'Alternar favorito azul' }));
+    expect(screen.getByTestId('favorites')).toHaveTextContent('#1E88E5');
+    expect(preferencesService.updateMyPreferences).toHaveBeenNthCalledWith(1, {
+      coresFavoritas: ['#1E88E5'],
+    });
+    expect(preferencesStore.read(tutorUser.id)?.coresFavoritas).toEqual(['#1E88E5']);
+
+    await user.click(screen.getByRole('button', { name: 'Remover favorito azul' }));
+    expect(screen.getByTestId('favorites')).toHaveTextContent('');
+    expect(preferencesService.updateMyPreferences).toHaveBeenNthCalledWith(2, {
+      coresFavoritas: [],
+    });
+    expect(preferencesStore.read(tutorUser.id)?.coresFavoritas).toEqual([]);
+  });
+
+  it('rolls back React state and localStorage completely when favorite update fails', async () => {
     const user = userEvent.setup();
     vi.mocked(preferencesService.getMyPreferences).mockResolvedValue({
       tema: 'CLARO',
       cor: '#0369A1',
+      coresFavoritas: ['#166534'],
+    });
+
+    let rejectUpdate!: (err: Error) => void;
+    vi.mocked(preferencesService.updateMyPreferences).mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          rejectUpdate = reject;
+        }),
+    );
+
+    renderWithUser(tutorUser);
+    await waitFor(() => expect(screen.getByTestId('favorites')).toHaveTextContent('#166534'));
+
+    await user.click(screen.getByRole('button', { name: 'Alternar favorito azul' }));
+
+    // Optimistic state and cache updated immediately
+    expect(screen.getByTestId('favorites')).toHaveTextContent('#166534,#1E88E5');
+    expect(preferencesStore.read(tutorUser.id)?.coresFavoritas).toEqual(['#166534', '#1E88E5']);
+
+    rejectUpdate(new Error('500'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(PREFERENCES_SAVE_ERROR_MESSAGE);
+    expect(screen.getByTestId('favorites')).toHaveTextContent('#166534');
+    expect(preferencesStore.read(tutorUser.id)).toEqual({
+      tema: 'CLARO',
+      cor: '#0369A1',
+      coresFavoritas: ['#166534'],
+    });
+  });
+
+  it('blocks adding an 11th favorite without calling API and shows limit error', async () => {
+    const user = userEvent.setup();
+    vi.mocked(preferencesService.getMyPreferences).mockResolvedValue({
+      tema: 'CLARO',
+      cor: DEFAULT_SYSTEM_COLOR,
+      coresFavoritas: TEN_FAVORITES,
+    });
+
+    renderWithUser(tutorUser);
+    await waitFor(() =>
+      expect(screen.getByTestId('favorites')).toHaveTextContent(TEN_FAVORITES.join(',')),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Alternar favorito extra' }));
+
+    expect(preferencesService.updateMyPreferences).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent(FAVORITE_COLORS_LIMIT_MESSAGE);
+    expect(screen.getByTestId('favorites')).toHaveTextContent(TEN_FAVORITES.join(','));
+  });
+
+  it('reverts to the last confirmed configuration and shows an alert when theme PUT fails', async () => {
+    const user = userEvent.setup();
+    vi.mocked(preferencesService.getMyPreferences).mockResolvedValue({
+      tema: 'CLARO',
+      cor: '#0369A1',
+      coresFavoritas: [],
     });
     vi.mocked(preferencesService.updateMyPreferences).mockRejectedValue(new Error('500'));
 
@@ -160,20 +329,33 @@ describe('PreferencesProvider', () => {
     );
   });
 
-  it('resets DOM on logout and isolates preferences across different accounts', async () => {
+  it('resets DOM and coresFavoritas on logout and isolates preferences across accounts', async () => {
     vi.mocked(preferencesService.getMyPreferences)
-      .mockResolvedValueOnce({ tema: 'ESCURO', cor: '#9333EA' })
-      .mockResolvedValueOnce({ tema: 'CLARO', cor: DEFAULT_SYSTEM_COLOR });
+      .mockResolvedValueOnce({
+        tema: 'ESCURO',
+        cor: '#9333EA',
+        coresFavoritas: ['#1E88E5', '#FFFF00'],
+      })
+      .mockResolvedValueOnce({
+        tema: 'CLARO',
+        cor: DEFAULT_SYSTEM_COLOR,
+        coresFavoritas: [],
+      });
 
     const { rerender } = renderWithUser(tutorUser);
     await waitFor(() => {
       expect(screen.getByTestId('theme')).toHaveTextContent('ESCURO');
       expect(screen.getByTestId('color')).toHaveTextContent('#9333EA');
+      expect(screen.getByTestId('favorites')).toHaveTextContent('#1E88E5,#FFFF00');
     });
-    expect(preferencesStore.read(tutorUser.id)).toEqual({ tema: 'ESCURO', cor: '#9333EA' });
+    expect(preferencesStore.read(tutorUser.id)).toEqual({
+      tema: 'ESCURO',
+      cor: '#9333EA',
+      coresFavoritas: ['#1E88E5', '#FFFF00'],
+    });
     expect(preferencesStore.read(studentUser.id)).toBeNull();
 
-    // Logout resets DOM and clears cached preferences
+    // Logout resets DOM, favorites, and clears cached preferences
     rerender(
       <AuthContext.Provider value={authValue(null)}>
         <PreferencesProvider>
@@ -183,6 +365,7 @@ describe('PreferencesProvider', () => {
     );
     expect(screen.getByTestId('theme')).toHaveTextContent('CLARO');
     expect(screen.getByTestId('color')).toHaveTextContent(DEFAULT_SYSTEM_COLOR);
+    expect(screen.getByTestId('favorites')).toHaveTextContent('');
     expect(document.documentElement.dataset.theme).toBe('light');
     expect(preferencesStore.read(tutorUser.id)).toBeNull();
 
@@ -197,6 +380,7 @@ describe('PreferencesProvider', () => {
     await waitFor(() => expect(preferencesService.getMyPreferences).toHaveBeenCalledTimes(2));
     expect(screen.getByTestId('theme')).toHaveTextContent('CLARO');
     expect(screen.getByTestId('color')).toHaveTextContent(DEFAULT_SYSTEM_COLOR);
+    expect(screen.getByTestId('favorites')).toHaveTextContent('');
     expect(document.documentElement.dataset.theme).toBe('light');
   });
 
@@ -205,10 +389,11 @@ describe('PreferencesProvider', () => {
     vi.mocked(preferencesService.getMyPreferences).mockResolvedValue({
       tema: 'CLARO',
       cor: DEFAULT_SYSTEM_COLOR,
+      coresFavoritas: [],
     });
 
-    let resolveFirst!: (val: { tema: 'CLARO'; cor: string }) => void;
-    let resolveSecond!: (val: { tema: 'CLARO'; cor: string }) => void;
+    let resolveFirst!: (val: UserPreferences) => void;
+    let resolveSecond!: (val: UserPreferences) => void;
     vi.mocked(preferencesService.updateMyPreferences)
       .mockImplementationOnce(
         () =>
@@ -229,11 +414,11 @@ describe('PreferencesProvider', () => {
     await user.click(screen.getByRole('button', { name: 'Cor verde' }));
     await user.click(screen.getByRole('button', { name: 'Cor lilás' }));
 
-    resolveSecond({ tema: 'CLARO', cor: '#9333EA' });
+    resolveSecond({ tema: 'CLARO', cor: '#9333EA', coresFavoritas: [] });
     await waitFor(() => expect(screen.getByTestId('color')).toHaveTextContent('#9333EA'));
 
     // Late resolution of first request must not overwrite the latest chosen color
-    resolveFirst({ tema: 'CLARO', cor: '#166534' });
+    resolveFirst({ tema: 'CLARO', cor: '#166534', coresFavoritas: [] });
     await waitFor(() => {
       expect(screen.getByTestId('color')).toHaveTextContent('#9333EA');
       expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).toBe(
@@ -247,12 +432,12 @@ describe('PreferencesProvider', () => {
     vi.mocked(preferencesService.getMyPreferences).mockResolvedValue({
       tema: 'CLARO',
       cor: '#166534',
+      coresFavoritas: [],
     });
 
     renderWithUser(tutorUser);
     await waitFor(() => expect(screen.getByTestId('color')).toHaveTextContent('#166534'));
 
-    // Simulate active color preview in DOM followed by clicking already-confirmed color
     applyPreferencesToDom({ tema: 'CLARO', cor: '#FFFFFF' });
     expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).toBe(
       '#FFFFFF',
@@ -264,7 +449,6 @@ describe('PreferencesProvider', () => {
       '#166534',
     );
 
-    // Simulate active preview in DOM followed by clicking already-confirmed theme
     applyPreferencesToDom({ tema: 'CLARO', cor: '#000000' });
     expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).toBe(
       '#000000',

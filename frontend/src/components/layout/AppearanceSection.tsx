@@ -17,6 +17,7 @@ import { applyPreferencesToDom } from '@/utils/themeDom';
 import { DEFAULT_SYSTEM_COLOR, normalizeHexColor } from '@/utils/themePalette';
 import { ColorPicker } from './ColorPicker';
 import { ColorSwatchGrid } from './ColorSwatchGrid';
+import { FavoriteColorsGrid } from './FavoriteColorsGrid';
 
 type ThemeOption = {
   value: ThemePreference;
@@ -184,24 +185,24 @@ function useColorPreviewSync(preferences: { tema: ThemePreference; cor: string }
 }
 
 export function AppearanceSection({ showHeader = true }: { showHeader?: boolean }) {
-  const { preferences, isSaving, errorMessage, setTheme, setColor, resetColor } =
-    useUserPreferences();
+  const prefs = useUserPreferences();
+  const { preferences, isSaving, errorMessage } = prefs;
   const { previewColor, cancelPreview, clearPreview } = useColorPreviewSync(preferences);
   const isDefaultColor = preferences.cor === DEFAULT_SYSTEM_COLOR;
 
   const handleSelectTheme = (next: ThemePreference) => {
     clearPreview(next === preferences.tema);
-    void setTheme(next);
+    void prefs.setTheme(next);
   };
 
   const handleCommitColor = (hex: string) => {
     clearPreview(normalizeHexColor(hex) === preferences.cor);
-    void setColor(hex);
+    void prefs.setColor(hex);
   };
 
   const handleResetColor = () => {
     clearPreview(isDefaultColor);
-    void resetColor();
+    void prefs.resetColor();
   };
 
   return (
@@ -214,11 +215,19 @@ export function AppearanceSection({ showHeader = true }: { showHeader?: boolean 
       <ThemeSelector theme={preferences.tema} onSelect={handleSelectTheme} />
       <ColorPicker
         selectedHex={preferences.cor}
+        favoriteColors={preferences.coresFavoritas}
         onPreview={previewColor}
         onCommit={handleCommitColor}
         onCancelPreview={cancelPreview}
+        onToggleFavorite={(hex) => void prefs.toggleFavoriteColor(hex)}
       />
       <ColorSwatchGrid selectedHex={preferences.cor} onSelect={handleCommitColor} />
+      <FavoriteColorsGrid
+        favorites={preferences.coresFavoritas}
+        selectedHex={preferences.cor}
+        onSelect={handleCommitColor}
+        onRemove={(hex) => void prefs.removeFavoriteColor(hex)}
+      />
       <ResetColorButton disabled={isDefaultColor} onClick={handleResetColor} />
       {errorMessage && (
         <Alert tone="error" className="mt-3 py-2 text-xs">

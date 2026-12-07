@@ -19,6 +19,8 @@ function renderModal(
     setTheme: vi.fn().mockResolvedValue(true),
     setColor: vi.fn().mockResolvedValue(true),
     resetColor: vi.fn().mockResolvedValue(true),
+    toggleFavoriteColor: vi.fn().mockResolvedValue(true),
+    removeFavoriteColor: vi.fn().mockResolvedValue(true),
     clearError: vi.fn(),
     ...contextOverrides,
   };
@@ -71,7 +73,7 @@ describe('AppearanceModal', () => {
     applyPreferencesToDom({ tema: 'CLARO', cor: '#166534' });
     const { rerender, value } = renderModal(
       { isOpen: true },
-      { preferences: { tema: 'CLARO', cor: '#166534' } },
+      { preferences: { tema: 'CLARO', cor: '#166534', coresFavoritas: [] } },
     );
 
     const spectrum = screen.getByRole('slider', { name: 'Saturação e brilho' });
@@ -102,5 +104,28 @@ describe('AppearanceModal', () => {
     expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).toBe(
       '#166534',
     );
+  });
+
+  it('allows favoriting, applying, and removing favorite colors inside the modal', async () => {
+    const user = userEvent.setup();
+    const { value } = renderModal(
+      { isOpen: true },
+      {
+        preferences: {
+          tema: 'ESCURO',
+          cor: '#0F766E',
+          coresFavoritas: ['#1E88E5'],
+        },
+      },
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Favoritar cor Verde Petróleo' }));
+    expect(value.toggleFavoriteColor).toHaveBeenCalledWith('#0F766E');
+
+    await user.click(screen.getByRole('radio', { name: 'Aplicar cor favorita #1E88E5' }));
+    expect(value.setColor).toHaveBeenCalledWith('#1E88E5');
+
+    await user.click(screen.getByRole('button', { name: 'Remover #1E88E5 das cores favoritas' }));
+    expect(value.removeFavoriteColor).toHaveBeenCalledWith('#1E88E5');
   });
 });
