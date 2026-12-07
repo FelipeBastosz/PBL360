@@ -396,7 +396,8 @@ describe('AppearanceSection', () => {
     expect(value.setColor).toHaveBeenCalledTimes(1);
   });
 
-  it('shows limit warning and disables favoriting a new color at 10 favorites while allowing unfavoriting', () => {
+  it('shows limit notice only on demand at 10 favorites without calling API, and clears on remove or favorite selection', async () => {
+    const user = userEvent.setup();
     const tenColors = [
       '#111111',
       '#222222',
@@ -409,25 +410,50 @@ describe('AppearanceSection', () => {
       '#999999',
       '#FFFF00',
     ];
-    const { unmount } = renderSection({
+
+    const { value, unmount } = renderSection({
       preferences: { tema: 'CLARO', cor: '#000077', coresFavoritas: tenColors },
     });
 
+    // Passive 10/10 counter is shown, but no permanent banner appears initially
     expect(screen.getByText('10/10')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    // Favoritar stays clickable and displays warning on demand without triggering API
+    const favButton = screen.getByRole('button', { name: 'Favoritar cor Azul Padrão' });
+    expect(favButton).toBeEnabled();
+    await user.click(favButton);
+
+    expect(value.toggleFavoriteColor).not.toHaveBeenCalled();
     expect(screen.getByRole('status')).toHaveTextContent(/limite de 10 cores favoritas atingido/i);
-    expect(screen.getByRole('button', { name: /favoritar cor azul padrão/i })).toBeDisabled();
+
+    // Selecting an already-favorited color clears the notice automatically
+    await user.click(screen.getByRole('radio', { name: 'Aplicar cor favorita #FFFF00' }));
+    expect(value.setColor).toHaveBeenCalledWith('#FFFF00');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
     unmount();
 
-    // When active color is already one of the 10 favorites (#FFFF00), unfavoriting stays enabled
-    renderSection({
-      preferences: { tema: 'CLARO', cor: '#FFFF00', coresFavoritas: tenColors },
-    });
+    // Stateful flow: trigger notice, remove a favorite, verify notice clears and stays cleared
+    render(
+      <StatefulAppearanceHarness
+        initial={{ tema: 'CLARO', cor: '#000077', coresFavoritas: tenColors }}
+      />,
+    );
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Favoritar cor Azul Padrão' }));
+    expect(screen.getByRole('status')).toHaveTextContent(/limite de 10 cores favoritas atingido/i);
+
+    await user.click(screen.getByRole('button', { name: 'Remover #111111 das cores favoritas' }));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByText('9/10')).toBeInTheDocument();
+
+    // High-contrast dark check icon remains applied on light favorite swatches like #FFFF00
+    await user.click(screen.getByRole('radio', { name: 'Aplicar cor favorita #FFFF00' }));
     const unfavoriteBtn = screen.getByRole('button', { name: 'Desfavoritar cor #FFFF00' });
     expect(unfavoriteBtn).toBeEnabled();
     expect(unfavoriteBtn).toHaveAttribute('aria-pressed', 'true');
-    const selectedLightSwatch = screen.getByRole('radio', {
-      name: 'Aplicar cor favorita #FFFF00',
+    expect(screen.getByRole('radio', { name: 'Aplicar cor favorita #FFFF00' })).toHaveStyle({
+      color: 'rgb(15, 23, 42)',
     });
-    expect(selectedLightSwatch).toHaveStyle({ color: 'rgb(15, 23, 42)' });
   });
 });

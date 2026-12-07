@@ -72,13 +72,21 @@ function FavoriteColorSwatch({
   );
 }
 
-function FavoriteColorsHeader({ count, isAtLimit }: { count: number; isAtLimit: boolean }) {
+function FavoriteColorsHeader({
+  count,
+  highlightLimit,
+}: {
+  count: number;
+  highlightLimit: boolean;
+}) {
   return (
     <div className="flex items-baseline justify-between gap-2">
       <p id="appearance-favorite-colors-label" className="text-xs font-semibold text-muted">
         Cores favoritas
       </p>
-      <span className={cn('text-[11px] font-semibold', isAtLimit ? 'text-warning' : 'text-muted')}>
+      <span
+        className={cn('text-[11px] font-semibold', highlightLimit ? 'text-warning' : 'text-muted')}
+      >
         {count}/{MAX_FAVORITE_COLORS}
       </span>
     </div>
@@ -105,20 +113,24 @@ function FavoriteColorsLimitNotice() {
   );
 }
 
+type FavoriteColorsGridProps = {
+  favorites: readonly string[];
+  selectedHex: string;
+  showLimitNotice?: boolean;
+  onSelect: (hex: string) => void;
+  onRemove: (hex: string) => void;
+};
+
 export function FavoriteColorsGrid({
   favorites,
   selectedHex,
+  showLimitNotice = false,
   onSelect,
   onRemove,
-}: {
-  favorites: readonly string[];
-  selectedHex: string;
-  onSelect: (hex: string) => void;
-  onRemove: (hex: string) => void;
-}) {
+}: FavoriteColorsGridProps) {
   const buttonsRef = useRef<Array<HTMLButtonElement | null>>([]);
   const normalizedSelected = normalizeHexColor(selectedHex);
-  const isAtLimit = favorites.length >= MAX_FAVORITE_COLORS;
+  const isLimitNoticeActive = showLimitNotice && favorites.length >= MAX_FAVORITE_COLORS;
 
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const nextIndex = getNextGridIndex(event.key, index, favorites.length, FAVORITE_SWATCH_COLUMNS);
@@ -129,7 +141,7 @@ export function FavoriteColorsGrid({
 
   return (
     <div className="mt-4">
-      <FavoriteColorsHeader count={favorites.length} isAtLimit={isAtLimit} />
+      <FavoriteColorsHeader count={favorites.length} highlightLimit={isLimitNoticeActive} />
       {favorites.length === 0 ? (
         <FavoriteColorsEmptyState />
       ) : (
@@ -153,7 +165,7 @@ export function FavoriteColorsGrid({
           ))}
         </div>
       )}
-      {isAtLimit && <FavoriteColorsLimitNotice />}
+      {isLimitNoticeActive && <FavoriteColorsLimitNotice />}
     </div>
   );
 }

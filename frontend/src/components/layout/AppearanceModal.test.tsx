@@ -128,4 +128,45 @@ describe('AppearanceModal', () => {
     await user.click(screen.getByRole('button', { name: 'Remover #1E88E5 das cores favoritas' }));
     expect(value.removeFavoriteColor).toHaveBeenCalledWith('#1E88E5');
   });
+
+  it('shows favorite limit notice on demand and clears it when the modal closes and reopens', async () => {
+    const user = userEvent.setup();
+    const tenColors = [
+      '#111111',
+      '#222222',
+      '#333333',
+      '#444444',
+      '#555555',
+      '#666666',
+      '#777777',
+      '#888888',
+      '#999999',
+      '#AAAAAA',
+    ];
+    const { rerender, value, onClose } = renderModal(
+      { isOpen: true },
+      { preferences: { tema: 'CLARO', cor: '#000077', coresFavoritas: tenColors } },
+    );
+
+    expect(screen.getByText('10/10')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Favoritar cor Azul Padrão' }));
+    expect(value.toggleFavoriteColor).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent(/limite de 10 cores favoritas atingido/i);
+
+    // Close and reopen the modal: notice must be cleared
+    rerender(
+      <PreferencesContext.Provider value={value}>
+        <AppearanceModal isOpen={false} onClose={onClose} />
+      </PreferencesContext.Provider>,
+    );
+    rerender(
+      <PreferencesContext.Provider value={value}>
+        <AppearanceModal isOpen={true} onClose={onClose} />
+      </PreferencesContext.Provider>,
+    );
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
 });
