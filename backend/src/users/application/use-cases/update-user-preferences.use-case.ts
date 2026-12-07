@@ -11,6 +11,7 @@ export interface UpdateUserPreferencesInput {
   userId: string;
   theme?: UserTheme;
   color?: string;
+  favoriteColors?: string[];
 }
 
 @Injectable()
@@ -23,7 +24,11 @@ export class UpdateUserPreferencesUseCase {
   async execute(input: UpdateUserPreferencesInput): Promise<UserPreferences> {
     const patch = this.buildPatch(input);
 
-    if (patch.theme === undefined && patch.color === undefined) {
+    if (
+      patch.theme === undefined &&
+      patch.color === undefined &&
+      patch.favoriteColors === undefined
+    ) {
       const saved = await this.preferences.findByUserId(input.userId);
       return saved ?? UserPreferences.defaults(input.userId);
     }
@@ -35,6 +40,9 @@ export class UpdateUserPreferencesUseCase {
     return {
       ...(input.theme !== undefined && { theme: UserPreferences.parseTheme(input.theme) }),
       ...(input.color !== undefined && { color: UserPreferences.normalizeColor(input.color) }),
+      ...(input.favoriteColors !== undefined && {
+        favoriteColors: UserPreferences.normalizeFavoriteColors(input.favoriteColors),
+      }),
     };
   }
 }

@@ -20,4 +20,5 @@ export const toUserPreferencesResponse = (
 ): UserPreferencesResponseDto => ({
   tema: PAYLOAD_THEME[preferences.theme],
   cor: preferences.color,
+  coresFavoritas: [...(preferences.favoriteColors ?? [])],
 });

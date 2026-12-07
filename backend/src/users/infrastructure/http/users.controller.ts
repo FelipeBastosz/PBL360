@@ -126,6 +126,7 @@ export class UsersController {
       userId,
       theme: dto.tema === undefined ? undefined : toDomainTheme(dto.tema),
       color: dto.cor,
+      favoriteColors: dto.coresFavoritas,
     });
     return toUserPreferencesResponse(preferences);
   }

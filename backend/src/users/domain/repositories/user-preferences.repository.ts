@@ -4,6 +4,7 @@ import type { UserTheme } from '../enums/user-theme.enum';
 export interface UserPreferencesPatch {
   theme?: UserTheme;
   color?: string;
+  favoriteColors?: string[];
 }
 
 export interface UserPreferencesRepository {
