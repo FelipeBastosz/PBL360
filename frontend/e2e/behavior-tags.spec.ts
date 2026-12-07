@@ -554,8 +554,10 @@ test.describe('E2E Full-Stack: Tags de Comportamento na Avaliação', () => {
     await startModal.getByRole('radio', { name: /Sequencial/i }).click();
     await startModal.getByRole('button', { name: 'Iniciar' }).click();
     await expect(page).toHaveURL(`${sessionHubUrl}/planning-poker`);
+    await expect(startModal).toBeHidden();
+    await expect(page.getByText('Pronto para a rodada 1')).toBeVisible({ timeout: 10000 });
 
-    await page.getByRole('button', { name: 'Próximo aluno' }).click();
+    await page.getByRole('button', { name: 'Iniciar' }).click();
     const accordionButton = page.getByRole('button', { name: /Observações da sessão/i });
     await expect(accordionButton).toBeVisible({ timeout: 10000 });
     await accordionButton.click();
