@@ -113,6 +113,34 @@ test.describe('E2E Full-Stack: cadastro, verificação de conta e recuperação 
     await expect(page).toHaveURL(/\/entrar/);
   });
 
+  test('bloqueia cadastro de aluno quando o e-mail não corresponde à matrícula e limpa o erro ao corrigir', async ({
+    page,
+  }) => {
+    await page.goto('/cadastro?perfil=aluno');
+
+    await page.getByLabel('Nome completo').fill('Aluno Divergente E2E');
+    await page.getByLabel('Email Institucional').fill('20249999@discente.uefs.br');
+    await page.getByLabel('Matrícula').fill('20240001');
+    await page.getByPlaceholder('Crie uma senha').fill('SenhaForte123');
+    await page.getByPlaceholder('Repita a senha').fill('SenhaForte123');
+    await page.getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'Criar conta' }).click();
+
+    await expect(
+      page.getByText(
+        'O e-mail do aluno deve corresponder à matrícula informada (<matrícula>@discente.uefs.br).',
+      ),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/cadastro\?perfil=aluno/);
+
+    await page.getByLabel('Matrícula').fill('20249999');
+    await expect(
+      page.getByText(
+        'O e-mail do aluno deve corresponder à matrícula informada (<matrícula>@discente.uefs.br).',
+      ),
+    ).toHaveCount(0);
+  });
+
   test('redireciona acesso direto às etapas protegidas de verificação e redefinição sem state', async ({
     page,
   }) => {

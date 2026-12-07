@@ -11,12 +11,33 @@ import {
   Matches,
   MaxLength,
   MinLength,
+  ValidateBy,
   ValidateIf,
+  type ValidationArguments,
+  type ValidationOptions,
 } from 'class-validator';
 import { UserTypePayload } from './user-type-payload.enum';
 
 const INSTITUTIONAL_EMAIL = /^[^@\s]+@(discente\.)?uefs\.br$/i;
 const REGISTRATION_NUMBER = /^\d{8}$/;
+
+const StudentEmailMatchesRegistration = (options?: ValidationOptions): PropertyDecorator =>
+  ValidateBy(
+    {
+      name: 'studentEmailMatchesRegistration',
+      validator: {
+        validate: (value: unknown, args?: ValidationArguments) => {
+          const dto = args?.object as Partial<RegisterUserDto> | undefined;
+          if (dto?.tipo !== UserTypePayload.ALUNO) return true;
+          if (typeof value !== 'string' || typeof dto.matricula !== 'string') return true;
+          const registration = dto.matricula.trim();
+          if (!REGISTRATION_NUMBER.test(registration)) return true;
+          return value.trim().toLowerCase() === `${registration}@discente.uefs.br`;
+        },
+      },
+    },
+    options,
+  );
 
 export class RegisterUserDto {
   @ApiProperty({ minLength: 3, maxLength: 120, example: 'Ana Souza' })
@@ -27,13 +48,17 @@ export class RegisterUserDto {
   @ApiProperty({
     format: 'email',
     maxLength: 160,
-    description: 'Professores usam @uefs.br e alunos usam @discente.uefs.br.',
-    example: 'ana@discente.uefs.br',
+    description: 'Professores usam @uefs.br e alunos usam <matrícula>@discente.uefs.br.',
+    example: '20240001@discente.uefs.br',
   })
   @IsEmail({}, { message: 'Informe um e-mail válido.' })
   @MaxLength(160, { message: 'O e-mail deve ter no máximo 160 caracteres.' })
   @Matches(INSTITUTIONAL_EMAIL, {
     message: 'O e-mail deve ser institucional (@uefs.br ou @discente.uefs.br).',
+  })
+  @StudentEmailMatchesRegistration({
+    message:
+      'O e-mail do aluno deve corresponder à matrícula informada (<matrícula>@discente.uefs.br).',
   })
   email!: string;
 

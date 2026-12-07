@@ -41,7 +41,7 @@ describe('OneTimeCodeService', () => {
       expect(code).toMatch(/^\d{6}$/);
       expect(stored.codeHash).not.toContain(code);
       expect(stored.matches(code)).toBe(true);
-      expect(stored).toMatchObject({ userId: 'user-1', email: 'ana@discente.uefs.br' });
+      expect(stored).toMatchObject({ userId: 'user-1', email: '20240001@discente.uefs.br' });
     });
 
     it('expires the code after the configured window', async () => {
@@ -94,7 +94,7 @@ describe('OneTimeCodeService', () => {
     const pending = (code = '123456') =>
       EmailVerificationCode.issue({
         userId: 'user-1',
-        email: 'ana@discente.uefs.br',
+        email: '20240001@discente.uefs.br',
         code,
         expiresInMinutes: 10,
       });

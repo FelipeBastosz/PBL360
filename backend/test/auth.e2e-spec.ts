@@ -65,7 +65,7 @@ interface ErrorResponse {
 
 const studentPayload = () => ({
   nome: 'Ana Souza',
-  email: 'ana@discente.uefs.br',
+  email: '20240001@discente.uefs.br',
   senha: 'senha-secreta',
   tipo: 'ALUNO',
   versaoTermo: '1.2',
@@ -243,7 +243,7 @@ describe('Auth (e2e)', () => {
 
       expect(body.usuario).toMatchObject({
         nome: 'Ana Souza',
-        email: 'ana@discente.uefs.br',
+        email: '20240001@discente.uefs.br',
         tipo: 'ALUNO',
         matricula: '20240001',
         possuiFoto: true,
@@ -344,6 +344,38 @@ describe('Auth (e2e)', () => {
       expect(body.message).toContain('A matrícula deve conter exatamente 8 dígitos.');
     });
 
+    it('rejects a student whose e-mail prefix does not match the registration number', async () => {
+      const body = await errorOf(
+        REGISTER,
+        { ...studentPayload(), email: '20249999@discente.uefs.br', matricula: '20240001' },
+        400,
+      );
+
+      expect(body.message).toContain(
+        'O e-mail do aluno deve corresponder à matrícula informada (<matrícula>@discente.uefs.br).',
+      );
+    });
+
+    it('accepts a student with uppercase e-mail matching the registration number', async () => {
+      const body = await register({
+        ...studentPayload(),
+        email: '20240001@DISCENTE.UEFS.BR',
+        matricula: '20240001',
+      });
+
+      expect(body.usuario.email).toBe('20240001@discente.uefs.br');
+    });
+
+    it('registers a tutor with an optional registration number and @uefs.br e-mail', async () => {
+      const body = await register({ ...tutorPayload(), matricula: '19990001' });
+
+      expect(body.usuario).toMatchObject({
+        tipo: 'PROFESSOR',
+        email: 'carlos@uefs.br',
+        matricula: '19990001',
+      });
+    });
+
     it('rejects an unknown field (Auth (e2e))', async () => {
       const body = await errorOf(REGISTER, { ...tutorPayload(), campoInexistente: 1 }, 400);
 
@@ -366,17 +398,17 @@ describe('Auth (e2e)', () => {
 
     it('answers 200 with a token for valid credentials', async () => {
       const response = await post(LOGIN, {
-        email: 'ANA@discente.uefs.br',
+        email: '20240001@DISCENTE.UEFS.BR',
         senha: 'senha-secreta',
       }).expect(200);
       const body = response.body as SessionResponse;
 
       expect(body.token).toEqual(expect.stringMatching(JWT_PATTERN));
-      expect(body.usuario.email).toBe('ana@discente.uefs.br');
+      expect(body.usuario.email).toBe('20240001@discente.uefs.br');
     });
 
     it('rejects a wrong password', async () => {
-      const credentials = { email: 'ana@discente.uefs.br', senha: 'senha-errada' };
+      const credentials = { email: '20240001@discente.uefs.br', senha: 'senha-errada' };
 
       const body = await errorOf(LOGIN, credentials, 401);
 
@@ -392,7 +424,7 @@ describe('Auth (e2e)', () => {
     });
 
     it('rejects a payload missing the password', async () => {
-      const body = await errorOf(LOGIN, { email: 'ana@discente.uefs.br' }, 400);
+      const body = await errorOf(LOGIN, { email: '20240001@discente.uefs.br' }, 400);
 
       expect(body.error).toBe('Bad Request');
     });
@@ -485,7 +517,7 @@ describe('Auth (e2e)', () => {
     it('lets the activated account log in', async () => {
       await verify().expect(200);
 
-      await post(LOGIN, { email: 'ana@discente.uefs.br', senha: 'senha-secreta' }).expect(200);
+      await post(LOGIN, { email: '20240001@discente.uefs.br', senha: 'senha-secreta' }).expect(200);
     });
 
     it('burns the code so it cannot be replayed', async () => {
@@ -568,7 +600,7 @@ describe('Auth (e2e)', () => {
     it('sends a fresh code and burns the previous one', async () => {
       const previous = await pendingCodeOf(registered.usuarioId);
 
-      const response = await resend('ana@discente.uefs.br').expect(200);
+      const response = await resend('20240001@discente.uefs.br').expect(200);
 
       expect((response.body as { mensagem: string }).mensagem).toBe(CODE_RESENT);
       expect(await countPendingCodes(registered.usuarioId)).toBe(1);
@@ -578,40 +610,40 @@ describe('Auth (e2e)', () => {
     it('refuses the code it just replaced', async () => {
       const previous = await pendingCodeOf(registered.usuarioId);
 
-      await resend('ana@discente.uefs.br').expect(200);
+      await resend('20240001@discente.uefs.br').expect(200);
 
       await post(VERIFY, {
         usuarioId: registered.usuarioId,
-        email: 'ana@discente.uefs.br',
+        email: '20240001@discente.uefs.br',
         codigo: previous,
       }).expect(400);
     });
 
     it('activates the account with the resent code', async () => {
-      await resend('ana@discente.uefs.br').expect(200);
+      await resend('20240001@discente.uefs.br').expect(200);
 
       await post(VERIFY, {
         usuarioId: registered.usuarioId,
-        email: 'ana@discente.uefs.br',
+        email: '20240001@discente.uefs.br',
         codigo: await pendingCodeOf(registered.usuarioId),
       }).expect(200);
 
-      await post(LOGIN, { email: 'ana@discente.uefs.br', senha: 'senha-secreta' }).expect(200);
+      await post(LOGIN, { email: '20240001@discente.uefs.br', senha: 'senha-secreta' }).expect(200);
     });
 
     it('accepts the e-mail in any casing (Auth (e2e))', async () => {
       const previous = await pendingCodeOf(registered.usuarioId);
 
-      await resend('ANA@Discente.UEFS.br').expect(200);
+      await resend('20240001@Discente.UEFS.br').expect(200);
 
       expect(await pendingCodeOf(registered.usuarioId)).not.toBe(previous);
     });
 
     it('stays inside the cooldown without sending a second code', async () => {
-      await resend('ana@discente.uefs.br').expect(200);
+      await resend('20240001@discente.uefs.br').expect(200);
       const fresh = await pendingCodeOf(registered.usuarioId);
 
-      const response = await resend('ana@discente.uefs.br').expect(200);
+      const response = await resend('20240001@discente.uefs.br').expect(200);
 
       expect((response.body as { mensagem: string }).mensagem).toBe(CODE_RESENT);
       expect(await pendingCodeOf(registered.usuarioId)).toBe(fresh);
@@ -627,11 +659,11 @@ describe('Auth (e2e)', () => {
     it('answers the same way for an account already verified', async () => {
       await post(VERIFY, {
         usuarioId: registered.usuarioId,
-        email: 'ana@discente.uefs.br',
+        email: '20240001@discente.uefs.br',
         codigo: await pendingCodeOf(registered.usuarioId),
       }).expect(200);
 
-      const response = await resend('ana@discente.uefs.br').expect(200);
+      const response = await resend('20240001@discente.uefs.br').expect(200);
 
       expect((response.body as { mensagem: string }).mensagem).toBe(CODE_RESENT);
       expect(await countPendingCodes(registered.usuarioId)).toBe(0);
@@ -644,7 +676,7 @@ describe('Auth (e2e)', () => {
     });
 
     it('rejects an unknown field (Auth (e2e)) #2', async () => {
-      const body = await errorOf(RESEND, { email: 'ana@discente.uefs.br', extra: 1 }, 400);
+      const body = await errorOf(RESEND, { email: '20240001@discente.uefs.br', extra: 1 }, 400);
 
       expect(body.error).toBe('Bad Request');
     });
@@ -660,34 +692,34 @@ describe('Auth (e2e)', () => {
     });
 
     it('issues a reset code for a registered account', async () => {
-      const response = await requestReset('ana@discente.uefs.br').expect(200);
+      const response = await requestReset('20240001@discente.uefs.br').expect(200);
 
       expect((response.body as { mensagem: string }).mensagem).toBe(PASSWORD_RESET_REQUESTED);
       expect(await countPendingResetCodes(registered.usuarioId)).toBe(1);
     });
 
     it('accepts the e-mail in any casing (Auth (e2e)) #2', async () => {
-      await requestReset('ANA@Discente.UEFS.br').expect(200);
+      await requestReset('20240001@Discente.UEFS.br').expect(200);
 
       expect(await countPendingResetCodes(registered.usuarioId)).toBe(1);
     });
 
     it('stays inside the cooldown without issuing a second code', async () => {
-      await requestReset('ana@discente.uefs.br').expect(200);
+      await requestReset('20240001@discente.uefs.br').expect(200);
       const fresh = await pendingResetCodeOf(registered.usuarioId);
 
-      await requestReset('ana@discente.uefs.br').expect(200);
+      await requestReset('20240001@discente.uefs.br').expect(200);
 
       expect(await pendingResetCodeOf(registered.usuarioId)).toBe(fresh);
       expect(await countPendingResetCodes(registered.usuarioId)).toBe(1);
     });
 
     it('issues a fresh code once the cooldown has elapsed', async () => {
-      await requestReset('ana@discente.uefs.br').expect(200);
+      await requestReset('20240001@discente.uefs.br').expect(200);
       const previous = await pendingResetCodeOf(registered.usuarioId);
       await ageResetCodesOf(registered.usuarioId, 120);
 
-      await requestReset('ana@discente.uefs.br').expect(200);
+      await requestReset('20240001@discente.uefs.br').expect(200);
 
       expect(await pendingResetCodeOf(registered.usuarioId)).not.toBe(previous);
       expect(await countPendingResetCodes(registered.usuarioId)).toBe(1);
@@ -706,7 +738,11 @@ describe('Auth (e2e)', () => {
     });
 
     it('rejects an unknown field (Auth (e2e)) #3', async () => {
-      const body = await errorOf(RESET_REQUEST, { email: 'ana@discente.uefs.br', extra: 1 }, 400);
+      const body = await errorOf(
+        RESET_REQUEST,
+        { email: '20240001@discente.uefs.br', extra: 1 },
+        400,
+      );
 
       expect(body.error).toBe('Bad Request');
     });
@@ -720,13 +756,13 @@ describe('Auth (e2e)', () => {
 
     beforeEach(async () => {
       registered = await registerAndActivate(studentPayload());
-      await requestReset('ana@discente.uefs.br').expect(200);
+      await requestReset('20240001@discente.uefs.br').expect(200);
     });
 
     it('issues a reset token for a valid code', async () => {
       const code = await pendingResetCodeOf(registered.usuarioId);
 
-      const response = await validateCode('ana@discente.uefs.br', code).expect(200);
+      const response = await validateCode('20240001@discente.uefs.br', code).expect(200);
 
       expect((response.body as { token: string }).token).toEqual(
         expect.stringMatching(JWT_PATTERN),
@@ -735,20 +771,20 @@ describe('Auth (e2e)', () => {
 
     it('refuses the code it just consumed', async () => {
       const code = await pendingResetCodeOf(registered.usuarioId);
-      await validateCode('ana@discente.uefs.br', code).expect(200);
+      await validateCode('20240001@discente.uefs.br', code).expect(200);
 
-      await validateCode('ana@discente.uefs.br', code).expect(400);
+      await validateCode('20240001@discente.uefs.br', code).expect(400);
     });
 
     it('rejects a wrong code', async () => {
-      await validateCode('ana@discente.uefs.br', '000000').expect(400);
+      await validateCode('20240001@discente.uefs.br', '000000').expect(400);
     });
 
     it('rejects an expired code (Auth (e2e)) #2', async () => {
       const code = await pendingResetCodeOf(registered.usuarioId);
       await expireResetCodesOf(registered.usuarioId);
 
-      await validateCode('ana@discente.uefs.br', code).expect(400);
+      await validateCode('20240001@discente.uefs.br', code).expect(400);
     });
 
     it('rejects an e-mail nobody registered', async () => {
@@ -758,7 +794,7 @@ describe('Auth (e2e)', () => {
     it('rejects a code that is not 6 digits', async () => {
       const body = await errorOf(
         RESET_VALIDATE,
-        { email: 'ana@discente.uefs.br', codigo: '12' },
+        { email: '20240001@discente.uefs.br', codigo: '12' },
         400,
       );
 
@@ -774,9 +810,9 @@ describe('Auth (e2e)', () => {
 
     const issueResetToken = async (): Promise<{ registered: RegisterResponse; token: string }> => {
       const registered = await registerAndActivate(studentPayload());
-      await requestReset('ana@discente.uefs.br').expect(200);
+      await requestReset('20240001@discente.uefs.br').expect(200);
       const code = await pendingResetCodeOf(registered.usuarioId);
-      const response = await validateCode('ana@discente.uefs.br', code).expect(200);
+      const response = await validateCode('20240001@discente.uefs.br', code).expect(200);
 
       return { registered, token: (response.body as { token: string }).token };
     };
@@ -786,8 +822,10 @@ describe('Auth (e2e)', () => {
 
       await resetPassword(token, 'nova-senha-123').expect(200);
 
-      await post(LOGIN, { email: 'ana@discente.uefs.br', senha: 'nova-senha-123' }).expect(200);
-      await post(LOGIN, { email: 'ana@discente.uefs.br', senha: 'senha-secreta' }).expect(401);
+      await post(LOGIN, { email: '20240001@discente.uefs.br', senha: 'nova-senha-123' }).expect(
+        200,
+      );
+      await post(LOGIN, { email: '20240001@discente.uefs.br', senha: 'senha-secreta' }).expect(401);
     });
 
     it('rejects a garbage token', async () => {
@@ -849,7 +887,11 @@ describe('Auth (e2e)', () => {
     it('burns the verification code after five wrong attempts', async () => {
       const registered = await register(studentPayload());
       const attempt = (codigo: string) =>
-        post(VERIFY, { usuarioId: registered.usuarioId, email: 'ana@discente.uefs.br', codigo });
+        post(VERIFY, {
+          usuarioId: registered.usuarioId,
+          email: '20240001@discente.uefs.br',
+          codigo,
+        });
       const rightCode = await pendingCodeOf(registered.usuarioId);
       const wrongCode = otherCodeThan(rightCode);
 

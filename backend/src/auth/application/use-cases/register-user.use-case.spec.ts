@@ -25,7 +25,7 @@ const tutorInput = {
 
 const studentInput = {
   name: 'Ana Souza',
-  email: 'ana@discente.uefs.br',
+  email: '20240001@discente.uefs.br',
   password: 'senha-secreta',
   type: UserType.STUDENT,
   acceptedTermVersion: '1.2',
@@ -103,7 +103,9 @@ describe('RegisterUserUseCase', () => {
   });
 
   it('does not let a student e-mail register as tutor', async () => {
-    await expect(useCase.execute({ ...tutorInput, email: 'ana@discente.uefs.br' })).rejects.toThrow(
+    await expect(
+      useCase.execute({ ...tutorInput, email: '20240001@discente.uefs.br' }),
+    ).rejects.toThrow(
       new InvalidUserError('Professores devem usar o e-mail institucional @uefs.br.'),
     );
     expect(users.saveWithTermAcceptance).not.toHaveBeenCalled();

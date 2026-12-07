@@ -15,7 +15,7 @@ describe('JWT token issuers', () => {
 
     await expect(
       jwt.verifyAsync(token.value, { audience: ACCESS_TOKEN_AUDIENCE }),
-    ).resolves.toMatchObject({ sub: 'user-1', email: 'ana@discente.uefs.br', ver: 4 });
+    ).resolves.toMatchObject({ sub: 'user-1', email: '20240001@discente.uefs.br', ver: 4 });
     expect(token.expiresAt.getTime()).toBeGreaterThan(Date.now());
   });
 

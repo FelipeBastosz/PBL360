@@ -83,7 +83,7 @@ describe('User (Domain)', () => {
   describe('create', () => {
     const newStudent = (overrides: Partial<NewUser> = {}): NewUser => ({
       name: 'Ana Souza',
-      email: 'ana@discente.uefs.br',
+      email: '20240001@discente.uefs.br',
       passwordHash: 'hashed_password_123',
       type: UserType.STUDENT,
       registrationNumber: '20240001',
@@ -103,8 +103,22 @@ describe('User (Domain)', () => {
       expect(User.create(newTutor()).email).toBe('carlos@uefs.br');
     });
 
-    it('accepts a student address on @discente.uefs.br', () => {
-      expect(User.create(newStudent()).email).toBe('ana@discente.uefs.br');
+    it('accepts a student address on @discente.uefs.br matching the registration number', () => {
+      expect(User.create(newStudent()).email).toBe('20240001@discente.uefs.br');
+    });
+
+    it('accepts a student address with uppercase and surrounding spaces matching the registration number', () => {
+      expect(User.create(newStudent({ email: '  20240001@DISCENTE.UEFS.BR  ' })).email).toBe(
+        '20240001@discente.uefs.br',
+      );
+    });
+
+    it('rejects a student whose e-mail prefix does not match the registration number', () => {
+      expect(() =>
+        User.create(newStudent({ email: 'ana@discente.uefs.br', registrationNumber: '20240001' })),
+      ).toThrow(
+        'O e-mail do aluno deve corresponder à matrícula informada (<matrícula>@discente.uefs.br).',
+      );
     });
 
     it('lowercases and trims the e-mail so lookups always match', () => {

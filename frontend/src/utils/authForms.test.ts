@@ -12,7 +12,7 @@ const photo = new File(['png'], 'ana.png', { type: 'image/png' });
 const student: RegisterFormValues = {
   tipo: 'ALUNO',
   nome: '  Ana Souza ',
-  email: ' Ana@Discente.uefs.br ',
+  email: ' 20240001@Discente.uefs.br ',
   matricula: '20240001',
   foto: photo,
   senha: 'senha-secreta',
@@ -75,6 +75,28 @@ describe('validateRegisterForm', () => {
     expect(Object.values(errors).filter(Boolean)).toEqual([]);
   });
 
+  it('rejects a student whose e-mail prefix does not match the registration number', () => {
+    const errors = validateRegisterForm({
+      ...student,
+      email: 'ana@discente.uefs.br',
+      matricula: '20240001',
+    });
+
+    expect(errors.email).toBe(
+      'O e-mail do aluno deve corresponder à matrícula informada (<matrícula>@discente.uefs.br).',
+    );
+  });
+
+  it('rejects a student using a professor e-mail domain', () => {
+    const errors = validateRegisterForm({
+      ...student,
+      email: '20240001@uefs.br',
+      matricula: '20240001',
+    });
+
+    expect(errors.email).toBe('Alunos devem usar o e-mail institucional @discente.uefs.br.');
+  });
+
   it('requires accepting terms of use and privacy policy', () => {
     const errors = validateRegisterForm({
       ...student,
@@ -91,7 +113,7 @@ describe('toRegisterPayload', () => {
   it('normalizes the student payload', () => {
     expect(toRegisterPayload(student, '1.2')).toEqual({
       nome: 'Ana Souza',
-      email: 'ana@discente.uefs.br',
+      email: '20240001@discente.uefs.br',
       senha: 'senha-secreta',
       tipo: 'ALUNO',
       versaoTermo: '1.2',
@@ -106,7 +128,7 @@ describe('toRegisterPayload', () => {
       toRegisterPayload({ ...student, tipo: 'PROFESSOR', matricula: '', foto: null }, '1.2'),
     ).toEqual({
       nome: 'Ana Souza',
-      email: 'ana@discente.uefs.br',
+      email: '20240001@discente.uefs.br',
       senha: 'senha-secreta',
       tipo: 'PROFESSOR',
       versaoTermo: '1.2',
