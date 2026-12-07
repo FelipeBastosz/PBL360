@@ -9,7 +9,7 @@ import {
 } from '../../testing/auth-fixtures';
 import { VerifyEmailCodeUseCase } from './verify-email-code.use-case';
 
-const input = { userId: 'user-1', email: ' ANA@discente.uefs.br ', code: '123456' };
+const input = { userId: 'user-1', email: ' 20240001@DISCENTE.UEFS.BR ', code: '123456' };
 const accessToken = { value: 'jwt', expiresAt: new Date('2026-01-02') };
 
 describe('VerifyEmailCodeUseCase', () => {

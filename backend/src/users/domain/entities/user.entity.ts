@@ -96,6 +96,12 @@ export class User {
       throw new InvalidUserError('A matrícula é obrigatória para alunos.');
     }
 
+    if (this.email !== `${this.registrationNumber}@discente.uefs.br`) {
+      throw new InvalidUserError(
+        'O e-mail do aluno deve corresponder à matrícula informada (<matrícula>@discente.uefs.br).',
+      );
+    }
+
     if (!this.hasPhoto) {
       throw new InvalidUserError('A foto é obrigatória para alunos.');
     }

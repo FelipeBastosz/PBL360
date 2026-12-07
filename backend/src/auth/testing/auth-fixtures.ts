@@ -17,7 +17,7 @@ export const userRepositoryStub = (): jest.Mocked<UserRepository> => ({
 export const buildStudent = (overrides: Partial<User> = {}): User => {
   const user = User.create({
     name: 'Ana Souza',
-    email: 'ana@discente.uefs.br',
+    email: '20240001@discente.uefs.br',
     passwordHash: 'stored-hash',
     type: UserType.STUDENT,
     registrationNumber: '20240001',

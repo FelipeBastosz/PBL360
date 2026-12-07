@@ -25,7 +25,7 @@ describe('PasswordResetCodes', () => {
     await expect(service.issueFor(buildStudent())).resolves.toBe(true);
 
     expect(codes.replacePendingFor).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 'user-1', email: 'ana@discente.uefs.br' }),
+      expect.objectContaining({ userId: 'user-1', email: '20240001@discente.uefs.br' }),
     );
   });
 
