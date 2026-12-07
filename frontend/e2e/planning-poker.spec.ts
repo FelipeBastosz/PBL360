@@ -221,7 +221,7 @@ test.describe('Planning Poker - Fluxo E2E Multi-Usuário e Persistente', () => {
         await queueDialog.getByRole('button', { name: 'Salvar fila' }).click();
         await expect(queueDialog).not.toBeVisible();
 
-        await tutorPage.getByRole('button', { name: 'Próximo aluno' }).click();
+        await tutorPage.getByRole('button', { name: 'Iniciar' }).click();
 
         await expect(tutorPage.getByText(/Rodada 1 de \d+/)).toBeVisible();
         await expect(tutorialTable.getByText('Em avaliação')).toBeVisible();
@@ -299,7 +299,7 @@ test.describe('Planning Poker - Fluxo E2E Multi-Usuário e Persistente', () => {
 
         await expect(tutorPage.getByText('Pronto para a rodada 2')).toBeVisible();
         await expect(tutorPage.getByText('Próximo: Ana')).toBeVisible();
-        await tutorPage.getByRole('button', { name: 'Próximo aluno' }).click();
+        await tutorPage.getByRole('button', { name: 'Iniciar' }).click();
 
         await expect(tutorialTable.getByText(STUDENT_CREDENTIALS.name)).toBeVisible();
         await expect(tutorialTable.getByText('Em avaliação')).toBeVisible();

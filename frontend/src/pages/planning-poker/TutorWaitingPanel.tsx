@@ -112,7 +112,7 @@ export function TutorWaitingPanel(props: TutorWaitingPanelProps) {
         <>
           <NextStudentCard {...props} round={props.doneCount + 1} />
           <Button onClick={props.onNext} isLoading={props.isBusy}>
-            Próximo aluno
+            Iniciar
           </Button>
         </>
       )}

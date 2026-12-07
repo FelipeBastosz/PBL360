@@ -72,7 +72,7 @@ describe('TutorPokerScreen', () => {
     renderTutor(aState(), actions);
 
     expect(screen.getByText('Pronto para a rodada 1')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Próximo aluno' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Iniciar' }));
 
     expect(actions.openRound).toHaveBeenCalledWith();
   });
