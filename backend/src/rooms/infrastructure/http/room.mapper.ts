@@ -2,8 +2,10 @@ import type {
   RoomResponseDto,
   RoomSummaryResponseDto,
 } from '../../application/dtos/room-response.dto';
+import type { RoomStudentResponseDto } from '../../application/dtos/room-student-response.dto';
 import type { StudentRoomResponseDto } from '../../application/dtos/student-room-response.dto';
 import type { UpdateRoomDto } from '../../application/dtos/update-room.dto';
+import type { ListedRoomStudent } from '../../application/use-cases/list-room-students.use-case';
 import type { Room, RoomChanges } from '../../domain/entities/room.entity';
 import type {
   RoomTutor,
@@ -57,6 +59,14 @@ export const toRoomTutorResponse = (tutor: RoomTutor): RoomTutorResponseDto => (
   nome: tutor.name,
   email: tutor.email,
   responsavel: tutor.isResponsible,
+});
+
+export const toRoomStudentResponse = (student: ListedRoomStudent): RoomStudentResponseDto => ({
+  id: student.id,
+  nome: student.name,
+  ...(student.email !== undefined ? { email: student.email } : {}),
+  ...(student.registrationNumber !== undefined ? { matricula: student.registrationNumber } : {}),
+  dataEntrada: student.joinedAt,
 });
 
 export const toRoomChanges = (dto: UpdateRoomDto): RoomChanges => ({

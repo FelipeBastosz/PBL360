@@ -25,7 +25,11 @@ export const ListStudentRoomsSwaggerDocs = applyDecorators(
 
 export const ListRoomStudentsSwaggerDocs = applyDecorators(
   ApiBearerAuth(JWT_SECURITY_SCHEME),
-  ApiOperation({ summary: 'Lista os alunos de uma sala' }),
+  ApiOperation({
+    summary: 'Lista os alunos de uma sala',
+    description:
+      'Professores recebem os dados completos dos alunos; discentes não recebem os campos email e matricula dos colegas.',
+  }),
   ApiOkResponse({ type: RoomStudentResponseDto, isArray: true }),
   ApiBadRequestResponse({ description: 'Identificador da sala inválido.', type: ErrorResponseDto }),
   ApiUnauthorizedResponse({ description: 'JWT não informado, inválido ou expirado.' }),

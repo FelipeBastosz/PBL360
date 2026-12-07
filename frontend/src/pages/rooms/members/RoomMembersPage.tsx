@@ -95,6 +95,7 @@ function RoomMembers({ roomId }: { roomId: string }) {
       <MemberDetailsSheet
         member={selected}
         onClose={() => setSelected(null)}
+        showSensitiveData={isProfessor}
         performanceHref={
           isProfessor ? (studentId) => studentPerformancePath(roomId, studentId) : undefined
         }

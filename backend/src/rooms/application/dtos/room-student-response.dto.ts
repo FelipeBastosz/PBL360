@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class RoomStudentResponseDto {
   @ApiProperty({ format: 'uuid' })
@@ -7,11 +7,11 @@ export class RoomStudentResponseDto {
   @ApiProperty()
   nome!: string;
 
-  @ApiProperty({ format: 'email' })
-  email!: string;
+  @ApiPropertyOptional({ format: 'email', description: 'Retornado apenas para professores.' })
+  email?: string;
 
-  @ApiProperty({ nullable: true })
-  matricula!: string | null;
+  @ApiPropertyOptional({ nullable: true, description: 'Retornado apenas para professores.' })
+  matricula?: string | null;
 
   @ApiProperty({ type: String, format: 'date-time' })
   dataEntrada!: Date;

@@ -32,8 +32,8 @@ interface StudentRoomBody {
 interface RoomStudentBody {
   id: string;
   nome: string;
-  email: string;
-  matricula: string | null;
+  email?: string;
+  matricula?: string | null;
   dataEntrada: string;
 }
 
@@ -274,7 +274,15 @@ describe('Rooms (e2e)', () => {
         ]),
       );
 
-      await api(app, student).get(`/salas/${room.id}/alunos`).expect(200, listedStudents);
+      const studentResponse = await api(app, student).get(`/salas/${room.id}/alunos`).expect(200);
+      const studentView = studentResponse.body as RoomStudentBody[];
+
+      expect(studentView).toEqual(
+        listedStudents.map(({ id, nome, dataEntrada }) => ({ id, nome, dataEntrada })),
+      );
+      expect(studentView.every((entry) => !('email' in entry) && !('matricula' in entry))).toBe(
+        true,
+      );
     });
 
     it('is forbidden to a tutor not linked to the room (GET /salas/:id/alunos)', async () => {
