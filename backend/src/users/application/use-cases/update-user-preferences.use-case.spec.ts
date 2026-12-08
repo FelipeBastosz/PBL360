@@ -35,41 +35,83 @@ describe('UpdateUserPreferencesUseCase', () => {
     useCase = new UpdateUserPreferencesUseCase(repository);
   });
 
-  it('updates theme only on first save and defaults color to system color', async () => {
+  it('updates theme only on first save and defaults color and favorites', async () => {
     const result = await useCase.execute({ userId: 'user-1', theme: UserTheme.DARK });
 
     expect(result.theme).toBe(UserTheme.DARK);
     expect(result.color).toBe(DEFAULT_SYSTEM_COLOR);
+    expect(result.favoriteColors).toEqual([]);
   });
 
-  it('updates color only on first save and defaults theme to LIGHT', async () => {
+  it('updates color only on first save and defaults theme and favorites', async () => {
     const result = await useCase.execute({ userId: 'user-1', color: '#1E88E5' });
 
     expect(result.theme).toBe(DEFAULT_USER_THEME);
     expect(result.color).toBe('#1E88E5');
+    expect(result.favoriteColors).toEqual([]);
   });
 
-  it('updates both theme and color together', async () => {
+  it('updates theme, color and favorite colors together', async () => {
     const result = await useCase.execute({
       userId: 'user-1',
       theme: UserTheme.DARK,
       color: '#2E7D32',
+      favoriteColors: ['#1e88e5', '#2e7d32'],
     });
 
     expect(result.theme).toBe(UserTheme.DARK);
     expect(result.color).toBe('#2E7D32');
+    expect(result.favoriteColors).toEqual(['#1E88E5', '#2E7D32']);
   });
 
-  it('preserves unsent field across subsequent partial updates', async () => {
-    await useCase.execute({ userId: 'user-1', theme: UserTheme.DARK, color: '#2E7D32' });
+  it('preserves unsent fields across subsequent partial updates', async () => {
+    await useCase.execute({
+      userId: 'user-1',
+      theme: UserTheme.DARK,
+      color: '#2E7D32',
+      favoriteColors: ['#1E88E5', '#AA1122'],
+    });
 
     const afterThemeChange = await useCase.execute({ userId: 'user-1', theme: UserTheme.LIGHT });
     expect(afterThemeChange.theme).toBe(UserTheme.LIGHT);
     expect(afterThemeChange.color).toBe('#2E7D32');
+    expect(afterThemeChange.favoriteColors).toEqual(['#1E88E5', '#AA1122']);
 
     const afterColorChange = await useCase.execute({ userId: 'user-1', color: '#D32F2F' });
     expect(afterColorChange.theme).toBe(UserTheme.LIGHT);
     expect(afterColorChange.color).toBe('#D32F2F');
+    expect(afterColorChange.favoriteColors).toEqual(['#1E88E5', '#AA1122']);
+  });
+
+  it('normalizes lowercase and duplicate favorite colors before persisting', async () => {
+    const upsertSpy = jest.spyOn(repository, 'upsert');
+
+    const result = await useCase.execute({
+      userId: 'user-1',
+      favoriteColors: ['#ff00aa', '#1e88e5', '#FF00AA', '#2e7d32', '#1E88E5'],
+    });
+
+    expect(upsertSpy).toHaveBeenCalledWith('user-1', {
+      favoriteColors: ['#FF00AA', '#1E88E5', '#2E7D32'],
+    });
+    expect(result.favoriteColors).toEqual(['#FF00AA', '#1E88E5', '#2E7D32']);
+  });
+
+  it('clears saved favorite colors when an empty list is sent', async () => {
+    await useCase.execute({
+      userId: 'user-1',
+      theme: UserTheme.DARK,
+      color: '#112233',
+      favoriteColors: ['#1E88E5'],
+    });
+    const upsertSpy = jest.spyOn(repository, 'upsert');
+
+    const cleared = await useCase.execute({ userId: 'user-1', favoriteColors: [] });
+
+    expect(upsertSpy).toHaveBeenCalledWith('user-1', { favoriteColors: [] });
+    expect(cleared.theme).toBe(UserTheme.DARK);
+    expect(cleared.color).toBe('#112233');
+    expect(cleared.favoriteColors).toEqual([]);
   });
 
   it('restores the default system color while preserving theme', async () => {
@@ -91,7 +133,12 @@ describe('UpdateUserPreferencesUseCase', () => {
   });
 
   it('returns current preferences without writing when patch is empty', async () => {
-    await useCase.execute({ userId: 'user-1', theme: UserTheme.DARK, color: '#ABCDEF' });
+    await useCase.execute({
+      userId: 'user-1',
+      theme: UserTheme.DARK,
+      color: '#ABCDEF',
+      favoriteColors: ['#1E88E5'],
+    });
     const upsertSpy = jest.spyOn(repository, 'upsert');
 
     const result = await useCase.execute({ userId: 'user-1' });
@@ -99,9 +146,10 @@ describe('UpdateUserPreferencesUseCase', () => {
     expect(upsertSpy).not.toHaveBeenCalled();
     expect(result.theme).toBe(UserTheme.DARK);
     expect(result.color).toBe('#ABCDEF');
+    expect(result.favoriteColors).toEqual(['#1E88E5']);
   });
 
-  it('rejects invalid theme or color without calling repository upsert', async () => {
+  it('rejects invalid theme, color or favorite colors without calling repository upsert', async () => {
     const upsertSpy = jest.spyOn(repository, 'upsert');
 
     await expect(
@@ -110,6 +158,15 @@ describe('UpdateUserPreferencesUseCase', () => {
     await expect(useCase.execute({ userId: 'user-1', color: '#fff' })).rejects.toThrow(
       InvalidUserError,
     );
+    await expect(useCase.execute({ userId: 'user-1', favoriteColors: ['#fff'] })).rejects.toThrow(
+      InvalidUserError,
+    );
+    await expect(
+      useCase.execute({
+        userId: 'user-1',
+        favoriteColors: Array.from({ length: 11 }, (_, i) => `#00000${i.toString(16)}`),
+      }),
+    ).rejects.toThrow(InvalidUserError);
 
     expect(upsertSpy).not.toHaveBeenCalled();
   });

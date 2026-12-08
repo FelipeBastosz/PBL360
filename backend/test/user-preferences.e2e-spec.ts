@@ -4,7 +4,10 @@ import { hash } from 'bcrypt';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { UserThemePayload } from '@/users/application/dtos/user-theme-payload.enum';
-import { DEFAULT_SYSTEM_COLOR } from '@/users/domain/entities/user-preferences.entity';
+import {
+  DEFAULT_SYSTEM_COLOR,
+  MAX_FAVORITE_COLORS,
+} from '@/users/domain/entities/user-preferences.entity';
 import { UserType } from '@/users/domain/enums/user-type.enum';
 import { createTestApp } from './helpers/create-test-app';
 import { api, cleanDatabase, insertUser, signAccessToken, type TestUser } from './helpers/fixtures';
@@ -35,6 +38,11 @@ interface RawUserRow {
   active: boolean;
   tokenVersion: number;
 }
+
+const TEN_FAVORITE_COLORS = Array.from(
+  { length: MAX_FAVORITE_COLORS },
+  (_, index) => `#00000${index.toString(16)}`,
+);
 
 describe('User preferences (e2e)', () => {
   let app: INestApplication;
@@ -92,10 +100,12 @@ describe('User preferences (e2e)', () => {
       expect(tutorRes.body).toEqual({
         tema: UserThemePayload.CLARO,
         cor: DEFAULT_SYSTEM_COLOR,
+        coresFavoritas: [],
       });
       expect(studentRes.body).toEqual({
         tema: UserThemePayload.CLARO,
         cor: DEFAULT_SYSTEM_COLOR,
+        coresFavoritas: [],
       });
     });
   });
@@ -109,6 +119,7 @@ describe('User preferences (e2e)', () => {
       expect(first.body).toEqual({
         tema: UserThemePayload.ESCURO,
         cor: DEFAULT_SYSTEM_COLOR,
+        coresFavoritas: [],
       });
 
       const second = await api(app, tutor)
@@ -118,12 +129,14 @@ describe('User preferences (e2e)', () => {
       expect(second.body).toEqual({
         tema: UserThemePayload.ESCURO,
         cor: '#FF00AA',
+        coresFavoritas: [],
       });
 
       const fetched = await api(app, tutor).get('/usuarios/minhas-preferencias').expect(200);
       expect(fetched.body).toEqual({
         tema: UserThemePayload.ESCURO,
         cor: '#FF00AA',
+        coresFavoritas: [],
       });
     });
 
@@ -135,6 +148,7 @@ describe('User preferences (e2e)', () => {
       expect(first.body).toEqual({
         tema: UserThemePayload.CLARO,
         cor: '#1E88E5',
+        coresFavoritas: [],
       });
 
       const both = await api(app, student)
@@ -147,6 +161,7 @@ describe('User preferences (e2e)', () => {
       expect(both.body).toEqual({
         tema: UserThemePayload.ESCURO,
         cor: '#2E7D32',
+        coresFavoritas: [],
       });
 
       const restored = await api(app, student)
@@ -156,6 +171,58 @@ describe('User preferences (e2e)', () => {
       expect(restored.body).toEqual({
         tema: UserThemePayload.ESCURO,
         cor: DEFAULT_SYSTEM_COLOR,
+        coresFavoritas: [],
+      });
+    });
+
+    it('persists, normalizes, deduplicates preserving order, preserves on partial updates, and clears favorite colors', async () => {
+      const saved = await api(app, tutor)
+        .put('/usuarios/minhas-preferencias', {
+          coresFavoritas: ['#ff00aa', '#1e88e5', '#FF00AA', '#2e7d32', '#1E88E5'],
+        })
+        .expect(200);
+
+      expect(saved.body).toEqual({
+        tema: UserThemePayload.CLARO,
+        cor: DEFAULT_SYSTEM_COLOR,
+        coresFavoritas: ['#FF00AA', '#1E88E5', '#2E7D32'],
+      });
+
+      const afterThemeUpdate = await api(app, tutor)
+        .put('/usuarios/minhas-preferencias', { tema: UserThemePayload.ESCURO })
+        .expect(200);
+
+      expect(afterThemeUpdate.body).toEqual({
+        tema: UserThemePayload.ESCURO,
+        cor: DEFAULT_SYSTEM_COLOR,
+        coresFavoritas: ['#FF00AA', '#1E88E5', '#2E7D32'],
+      });
+
+      const afterColorUpdate = await api(app, tutor)
+        .put('/usuarios/minhas-preferencias', { cor: '#aa1122' })
+        .expect(200);
+
+      expect(afterColorUpdate.body).toEqual({
+        tema: UserThemePayload.ESCURO,
+        cor: '#AA1122',
+        coresFavoritas: ['#FF00AA', '#1E88E5', '#2E7D32'],
+      });
+
+      const cleared = await api(app, tutor)
+        .put('/usuarios/minhas-preferencias', { coresFavoritas: [] })
+        .expect(200);
+
+      expect(cleared.body).toEqual({
+        tema: UserThemePayload.ESCURO,
+        cor: '#AA1122',
+        coresFavoritas: [],
+      });
+
+      const fetched = await api(app, tutor).get('/usuarios/minhas-preferencias').expect(200);
+      expect(fetched.body).toEqual({
+        tema: UserThemePayload.ESCURO,
+        cor: '#AA1122',
+        coresFavoritas: [],
       });
     });
 
@@ -170,6 +237,12 @@ describe('User preferences (e2e)', () => {
       ['color name', { cor: 'blue' }],
       ['color with spaces', { cor: ' #112233' }],
       ['explicit null color', { cor: null }],
+      ['explicit null favorite colors', { coresFavoritas: null }],
+      ['non-array favorite colors', { coresFavoritas: '#112233' }],
+      ['non-string item in favorite colors', { coresFavoritas: [123] }],
+      ['invalid hex in favorite colors', { coresFavoritas: ['#112233', '#fff'] }],
+      ['favorite color with spaces', { coresFavoritas: [' #112233'] }],
+      ['more than 10 favorite colors', { coresFavoritas: [...TEN_FAVORITE_COLORS, '#00000a'] }],
       ['extra usuarioId field', { tema: UserThemePayload.ESCURO, usuarioId: 'other-id' }],
       ['extra userId field', { cor: '#112233', userId: 'other-id' }],
       ['extra id field', { id: 'other-id' }],
@@ -178,6 +251,7 @@ describe('User preferences (e2e)', () => {
         .put('/usuarios/minhas-preferencias', {
           tema: UserThemePayload.ESCURO,
           cor: '#112233',
+          coresFavoritas: ['#1E88E5', '#2E7D32'],
         })
         .expect(200);
 
@@ -187,6 +261,7 @@ describe('User preferences (e2e)', () => {
       expect(current.body).toEqual({
         tema: UserThemePayload.ESCURO,
         cor: '#112233',
+        coresFavoritas: ['#1E88E5', '#2E7D32'],
       });
     });
   });
@@ -203,6 +278,7 @@ describe('User preferences (e2e)', () => {
         .put('/usuarios/minhas-preferencias', {
           tema: UserThemePayload.ESCURO,
           cor: '#00a86b',
+          coresFavoritas: ['#00a86b', '#1e88e5'],
         })
         .expect(200);
 
@@ -218,6 +294,7 @@ describe('User preferences (e2e)', () => {
       expect(afterRealLogin.body).toEqual({
         tema: UserThemePayload.ESCURO,
         cor: '#00A86B',
+        coresFavoritas: ['#00A86B', '#1E88E5'],
       });
 
       const freshToken = signAccessToken(app, student.id, student.email, student.type);
@@ -228,6 +305,7 @@ describe('User preferences (e2e)', () => {
       expect(afterFreshToken.body).toEqual({
         tema: UserThemePayload.ESCURO,
         cor: '#00A86B',
+        coresFavoritas: ['#00A86B', '#1E88E5'],
       });
     });
 
@@ -236,6 +314,7 @@ describe('User preferences (e2e)', () => {
         .put('/usuarios/minhas-preferencias', {
           tema: UserThemePayload.ESCURO,
           cor: '#AA1122',
+          coresFavoritas: ['#AA1122', '#1122AA'],
         })
         .expect(200);
 
@@ -247,10 +326,12 @@ describe('User preferences (e2e)', () => {
       expect(studentPrefs.body).toEqual({
         tema: UserThemePayload.CLARO,
         cor: DEFAULT_SYSTEM_COLOR,
+        coresFavoritas: [],
       });
       expect(otherTutorPrefs.body).toEqual({
         tema: UserThemePayload.CLARO,
         cor: DEFAULT_SYSTEM_COLOR,
+        coresFavoritas: [],
       });
 
       await api(app, tutor)
@@ -258,6 +339,7 @@ describe('User preferences (e2e)', () => {
           usuarioId: student.id,
           tema: UserThemePayload.ESCURO,
           cor: '#990000',
+          coresFavoritas: ['#990000'],
         })
         .expect(400);
 
@@ -268,6 +350,7 @@ describe('User preferences (e2e)', () => {
       expect(studentAfterAttempt.body).toEqual({
         tema: UserThemePayload.CLARO,
         cor: DEFAULT_SYSTEM_COLOR,
+        coresFavoritas: [],
       });
     });
 
@@ -285,6 +368,7 @@ describe('User preferences (e2e)', () => {
         .put('/usuarios/minhas-preferencias', {
           tema: UserThemePayload.ESCURO,
           cor: '#334455',
+          coresFavoritas: ['#334455'],
         })
         .expect(200);
 
@@ -332,15 +416,16 @@ describe('User preferences (e2e)', () => {
         message: [
           'O tema deve ser CLARO ou ESCURO.',
           'A cor deve estar no formato hexadecimal completo #RRGGBB.',
+          'Cada cor favorita deve estar no formato hexadecimal completo #RRGGBB.',
         ],
         error: 'Bad Request',
       });
       expect(Object.keys(document.components.schemas.UpdateUserPreferencesDto!.properties)).toEqual(
-        ['tema', 'cor'],
+        ['tema', 'cor', 'coresFavoritas'],
       );
       expect(
         Object.keys(document.components.schemas.UserPreferencesResponseDto!.properties),
-      ).toEqual(['tema', 'cor']);
+      ).toEqual(['tema', 'cor', 'coresFavoritas']);
     });
   });
 });

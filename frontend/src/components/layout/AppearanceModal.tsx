@@ -73,7 +73,7 @@ export function AppearanceModal({ isOpen, onClose }: AppearanceModalProps) {
         onClick={onClose}
         className="absolute inset-0 cursor-default bg-black/50 backdrop-blur-xs animate-fade-in"
       />
-      <div className="relative flex max-h-[90vh] w-full max-w-sm flex-col overflow-y-auto rounded-3xl border border-border-subtle bg-elevated p-5 shadow-2xl animate-pop-in">
+      <div className="relative flex max-h-[90dvh] w-full max-w-sm flex-col overflow-y-auto rounded-3xl border border-border-subtle bg-elevated p-5 shadow-2xl animate-pop-in md:max-w-2xl md:p-6">
         <AppearanceModalHeader isSaving={isSaving} onClose={onClose} />
         <div className="mt-4">
           <AppearanceSection showHeader={false} />

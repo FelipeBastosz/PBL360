@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_PREFERENCES_CONTEXT,
+  FAVORITE_COLORS_LIMIT_MESSAGE,
   PreferencesContext,
   type PreferencesContextValue,
 } from '@/contexts/preferencesContext';
@@ -19,6 +20,8 @@ function renderModal(
     setTheme: vi.fn().mockResolvedValue(true),
     setColor: vi.fn().mockResolvedValue(true),
     resetColor: vi.fn().mockResolvedValue(true),
+    toggleFavoriteColor: vi.fn().mockResolvedValue(true),
+    removeFavoriteColor: vi.fn().mockResolvedValue(true),
     clearError: vi.fn(),
     ...contextOverrides,
   };
@@ -71,7 +74,7 @@ describe('AppearanceModal', () => {
     applyPreferencesToDom({ tema: 'CLARO', cor: '#166534' });
     const { rerender, value } = renderModal(
       { isOpen: true },
-      { preferences: { tema: 'CLARO', cor: '#166534' } },
+      { preferences: { tema: 'CLARO', cor: '#166534', coresFavoritas: [] } },
     );
 
     const spectrum = screen.getByRole('slider', { name: 'Saturação e brilho' });
@@ -102,5 +105,88 @@ describe('AppearanceModal', () => {
     expect(document.documentElement.style.getPropertyValue('--color-brand-primary')).toBe(
       '#166534',
     );
+  });
+
+  it('allows favoriting, applying, and removing favorite colors inside the modal', async () => {
+    const user = userEvent.setup();
+    const { value } = renderModal(
+      { isOpen: true },
+      {
+        preferences: {
+          tema: 'ESCURO',
+          cor: '#0F766E',
+          coresFavoritas: ['#1E88E5'],
+        },
+      },
+    );
+
+    const favoriteToggle = screen.getByRole('button', { name: 'Favoritar cor Verde Petróleo' });
+    expect(favoriteToggle).toHaveAttribute('aria-pressed', 'false');
+    await user.click(favoriteToggle);
+    expect(value.toggleFavoriteColor).toHaveBeenCalledWith('#0F766E');
+
+    await user.click(screen.getByRole('radio', { name: 'Aplicar cor favorita #1E88E5' }));
+    expect(value.setColor).toHaveBeenCalledWith('#1E88E5');
+
+    await user.click(screen.getByRole('button', { name: 'Remover #1E88E5 das cores favoritas' }));
+    expect(value.removeFavoriteColor).toHaveBeenCalledWith('#1E88E5');
+  });
+
+  it('keeps constant aria-label with aria-pressed="true" when active color is already favorited', () => {
+    renderModal(
+      { isOpen: true },
+      {
+        preferences: {
+          tema: 'ESCURO',
+          cor: '#1E88E5',
+          coresFavoritas: ['#1E88E5'],
+        },
+      },
+    );
+
+    const favoriteToggle = screen.getByRole('button', { name: 'Favoritar cor #1E88E5' });
+    expect(favoriteToggle).toHaveAttribute('aria-pressed', 'true');
+    expect(favoriteToggle).toHaveAttribute('title', 'Remover dos favoritos');
+  });
+
+  it('shows favorite limit notice on demand and clears it when the modal closes and reopens', async () => {
+    const user = userEvent.setup();
+    const tenColors = [
+      '#111111',
+      '#222222',
+      '#333333',
+      '#444444',
+      '#555555',
+      '#666666',
+      '#777777',
+      '#888888',
+      '#999999',
+      '#AAAAAA',
+    ];
+    const { rerender, value, onClose } = renderModal(
+      { isOpen: true },
+      { preferences: { tema: 'CLARO', cor: '#000077', coresFavoritas: tenColors } },
+    );
+
+    expect(screen.getByText('10/10')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Favoritar cor Azul Padrão' }));
+    expect(value.toggleFavoriteColor).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent(FAVORITE_COLORS_LIMIT_MESSAGE);
+
+    // Close and reopen the modal: notice must be cleared
+    rerender(
+      <PreferencesContext.Provider value={value}>
+        <AppearanceModal isOpen={false} onClose={onClose} />
+      </PreferencesContext.Provider>,
+    );
+    rerender(
+      <PreferencesContext.Provider value={value}>
+        <AppearanceModal isOpen={true} onClose={onClose} />
+      </PreferencesContext.Provider>,
+    );
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });

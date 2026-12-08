@@ -14,10 +14,12 @@ import {
 
 export const DEFAULT_SYSTEM_COLOR = '#000077';
 export const DEFAULT_THEME: ThemePreference = 'CLARO';
+export const MAX_FAVORITE_COLORS = 10;
 
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   tema: DEFAULT_THEME,
   cor: DEFAULT_SYSTEM_COLOR,
+  coresFavoritas: [],
 };
 
 export const LIGHT_SURFACE_HEX = '#FFFFFF';
@@ -78,10 +80,28 @@ export function normalizeThemePreference(value: string | null | undefined): Them
   return value === 'ESCURO' ? 'ESCURO' : 'CLARO';
 }
 
+export function normalizeFavoriteColors(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim().toUpperCase();
+    if (!isValidHexColor(trimmed) || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    result.push(trimmed);
+    if (result.length >= MAX_FAVORITE_COLORS) break;
+  }
+
+  return result;
+}
+
 export function normalizeUserPreferences(input?: Partial<UserPreferences> | null): UserPreferences {
   return {
     tema: normalizeThemePreference(input?.tema),
     cor: normalizeHexColor(input?.cor),
+    coresFavoritas: normalizeFavoriteColors(input?.coresFavoritas),
   };
 }
 

@@ -437,4 +437,43 @@ describe('EyedropperButton and ColorSwatchGrid', () => {
     );
     expect(screen.getByText('Verde Petróleo')).toBeInTheDocument();
   });
+
+  it('keeps constant aria-label on the favorite toggle button across pressed states', async () => {
+    const user = userEvent.setup();
+    const onToggleFavorite = vi.fn();
+
+    const { rerender } = render(
+      <ColorPicker
+        selectedHex="#0F766E"
+        favoriteColors={[]}
+        onPreview={vi.fn()}
+        onCommit={vi.fn()}
+        onCancelPreview={vi.fn()}
+        onToggleFavorite={onToggleFavorite}
+      />,
+    );
+
+    const toggleButton = screen.getByRole('button', { name: 'Favoritar cor Verde Petróleo' });
+    expect(toggleButton).toHaveAttribute('aria-pressed', 'false');
+    expect(toggleButton).toHaveAttribute('title', 'Favoritar cor atual');
+
+    await user.click(toggleButton);
+    expect(onToggleFavorite).toHaveBeenCalledWith('#0F766E');
+
+    rerender(
+      <ColorPicker
+        selectedHex="#0F766E"
+        favoriteColors={['#0F766E']}
+        onPreview={vi.fn()}
+        onCommit={vi.fn()}
+        onCancelPreview={vi.fn()}
+        onToggleFavorite={onToggleFavorite}
+      />,
+    );
+
+    const pressedButton = screen.getByRole('button', { name: 'Favoritar cor Verde Petróleo' });
+    expect(pressedButton).toHaveAttribute('aria-pressed', 'true');
+    expect(pressedButton).toHaveAttribute('title', 'Remover dos favoritos');
+    expect(screen.queryByRole('button', { name: /desfavoritar/i })).not.toBeInTheDocument();
+  });
 });
