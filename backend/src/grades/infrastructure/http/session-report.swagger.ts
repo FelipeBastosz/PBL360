@@ -20,7 +20,7 @@ export const ExportSessionReportSwaggerDocs = applyDecorators(
     summary: 'Exporta o relatório da sessão em PDF ou Excel',
     description:
       'Gera um arquivo para download nos formatos PDF ou XLSX com os dados registrados na sessão ' +
-      'escolhida pelo professor: chamada, papéis, notas adicionais de papel, marcações, notas ' +
+      'escolhida pelo professor: chamada, marcações, notas ' +
       'e, por padrão, feedbacks dos alunos matriculados. É possível ocultar os nomes dos alunos ' +
       'e remover a seção de feedbacks.',
   }),

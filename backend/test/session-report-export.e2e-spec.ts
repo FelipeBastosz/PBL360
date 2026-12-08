@@ -215,6 +215,7 @@ describe('Session report export (e2e)', () => {
   });
 
   it('exports session report as PDF with correct headers and content', async () => {
+    const pdfDocument = jest.spyOn(app.get<ReportRenderer>(PDF_REPORT_RENDERER), 'render');
     const res = await api(app, owner)
       .get(exportPath(sessionId, 'PDF'))
       .buffer(true)
@@ -227,6 +228,11 @@ describe('Session report export (e2e)', () => {
     const buffer = res.body as Buffer;
     expect(buffer.subarray(0, 5).toString('utf8')).toBe('%PDF-');
     expect(buffer.length).toBeGreaterThan(1000);
+    const reportDocument = pdfDocument.mock.calls[0]?.[0];
+    pdfDocument.mockRestore();
+    expect(JSON.stringify(reportDocument)).not.toMatch(
+      /Papel|Coordenador|Secretário do quadro|Secretário da mesa/,
+    );
   });
 
   it('exports session report as XLSX with correct data, matching grades and feedback revision author', async () => {
@@ -252,11 +258,18 @@ describe('Session report export (e2e)', () => {
     const anaRowValues = lastValuesWithValue(sheetRows, 'Ana Souza');
     const joaoRowValues = lastValuesWithValue(sheetRows, 'João Silva');
 
+    expect(sheetRows.flat()).not.toEqual(
+      expect.arrayContaining([
+        'Papel',
+        'Coordenador',
+        'Secretário do quadro',
+        'Secretário da mesa',
+      ]),
+    );
     expect(anaRowValues).toBeDefined();
     expect(anaRowValues).toContain('Ana Souza');
     expect(anaRowValues).toContain('20260001');
     expect(anaRowValues).toContain('Presente');
-    expect(anaRowValues).toContain('Coordenador');
     expect(anaRowValues).not.toContain(5);
     expect(anaRowValues).toContain('Liderança');
     expect(anaRowValues).toContain('Nota enviada');
@@ -301,7 +314,7 @@ describe('Session report export (e2e)', () => {
     expect(exportedValues).toContain(8);
   });
 
-  it('keeps the session grade and never shows a role score when roles change after submission', async () => {
+  it('keeps the session grade and omits role labels when roles change after submission', async () => {
     await db.query(
       'UPDATE session_roles SET role_score = 10.0 WHERE session_id = $1 AND student_id = $2;',
       [sessionId, studentAna.id],
@@ -326,6 +339,14 @@ describe('Session report export (e2e)', () => {
     const anaRow = lastValuesWithValue(sheetRows, 'Ana Souza');
     const joaoRow = lastValuesWithValue(sheetRows, 'João Silva');
 
+    expect(sheetRows.flat()).not.toEqual(
+      expect.arrayContaining([
+        'Papel',
+        'Coordenador',
+        'Secretário do quadro',
+        'Secretário da mesa',
+      ]),
+    );
     expect(anaRow).not.toContain(5);
     expect(anaRow).not.toContain(10);
     expect(anaRow).toContain(7.1);

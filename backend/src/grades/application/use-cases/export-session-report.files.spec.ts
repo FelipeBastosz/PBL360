@@ -92,8 +92,6 @@ describe('ExportSessionReportUseCase - File Acceptance & Content Comparison', ()
         name: 'Ana Souza',
         matricula: '2026001',
         attendanceStatus: 'PRESENT',
-        role: 'COORDINATOR',
-        roleScore: 9.5,
         tags: ['Participativo', 'Liderança'],
         evaluationStatus: EvaluationStatus.SUBMITTED,
         appliedBonus: 9.5,
@@ -107,8 +105,6 @@ describe('ExportSessionReportUseCase - File Acceptance & Content Comparison', ()
         name: 'Bruno Lima',
         matricula: '2026002',
         attendanceStatus: 'LATE',
-        role: 'BOARD_SECRETARY',
-        roleScore: 8.0,
         tags: ['Atraso justificado'],
         evaluationStatus: EvaluationStatus.DRAFT,
         appliedBonus: null,
@@ -122,8 +118,6 @@ describe('ExportSessionReportUseCase - File Acceptance & Content Comparison', ()
         name: 'Carlos Dias',
         matricula: '2026003',
         attendanceStatus: 'EXCUSED',
-        role: 'TABLE_SECRETARY',
-        roleScore: null,
         tags: [],
         evaluationStatus: null,
         appliedBonus: null,
@@ -134,8 +128,6 @@ describe('ExportSessionReportUseCase - File Acceptance & Content Comparison', ()
         name: 'Daniela Castro',
         matricula: null,
         attendanceStatus: 'ABSENT',
-        role: null,
-        roleScore: null,
         tags: ['Falta'],
         evaluationStatus: EvaluationStatus.SUBMITTED,
         appliedBonus: null,
@@ -146,8 +138,6 @@ describe('ExportSessionReportUseCase - File Acceptance & Content Comparison', ()
         name: 'Eduardo Ramos',
         matricula: null,
         attendanceStatus: null,
-        role: null,
-        roleScore: null,
         tags: [],
         evaluationStatus: null,
         appliedBonus: null,
@@ -281,70 +271,45 @@ describe('ExportSessionReportUseCase - File Acceptance & Content Comparison', ()
       ]).toEqual(['Dados da sessão', 'Turma', 'Turma A — Medicina 2026.2']);
     });
 
-    it('writes the seven table headers on row 8', () => {
-      expect(sheetRow('Dados da sessão', 8, 7)).toEqual([
+    it('writes the six table headers on row 8', () => {
+      expect(sheetRow('Dados da sessão', 8, 6)).toEqual([
         'Aluno',
         'Matrícula',
         'Chamada',
-        'Papel',
         'Marcações',
         'Situação da nota',
         'Nota',
       ]);
     });
 
-    it('fills no cell beyond the seven header columns', () => {
-      expect(workbook.getWorksheet('Dados da sessão')!.getRow(8).cellCount).toBe(7);
+    it('fills no cell beyond the six header columns', () => {
+      expect(workbook.getWorksheet('Dados da sessão')!.getRow(8).cellCount).toBe(6);
     });
 
     it.each([
       [
         'Ana Souza',
         9,
-        [
-          'Ana Souza',
-          '2026001',
-          'Presente',
-          'Coordenador',
-          'Participativo, Liderança',
-          'Nota enviada',
-          9,
-        ],
+        ['Ana Souza', '2026001', 'Presente', 'Participativo, Liderança', 'Nota enviada', 9],
       ],
       [
         'Bruno Lima',
         10,
-        [
-          'Bruno Lima',
-          '2026002',
-          'Atrasado',
-          'Secretário do quadro',
-          'Atraso justificado',
-          'Rascunho',
-          null,
-        ],
+        ['Bruno Lima', '2026002', 'Atrasado', 'Atraso justificado', 'Rascunho', null],
       ],
       [
         'Carlos Dias',
         11,
-        [
-          'Carlos Dias',
-          '2026003',
-          'Justificado',
-          'Secretário da mesa',
-          null,
-          'Falta justificada',
-          null,
-        ],
+        ['Carlos Dias', '2026003', 'Justificado', null, 'Falta justificada', null],
       ],
-      ['Daniela Castro', 12, ['Daniela Castro', null, 'Ausente', null, 'Falta', 'Ausente', 0]],
+      ['Daniela Castro', 12, ['Daniela Castro', null, 'Ausente', 'Falta', 'Ausente', 0]],
       [
         'Eduardo Ramos',
         13,
-        ['Eduardo Ramos', null, 'Não registrada', null, null, 'Não registrada', null],
+        ['Eduardo Ramos', null, 'Não registrada', null, 'Não registrada', null],
       ],
     ])('writes the session data of %s on row %i', (_name, rowNumber, values) => {
-      expect(sheetRow('Dados da sessão', rowNumber, 7)).toEqual(values);
+      expect(sheetRow('Dados da sessão', rowNumber, 6)).toEqual(values);
     });
   });
 

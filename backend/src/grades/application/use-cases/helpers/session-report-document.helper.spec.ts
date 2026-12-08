@@ -1,5 +1,4 @@
 import { AttendanceStatus } from '@/sessions/domain/enums/attendance-status.enum';
-import { SessionRole } from '@/sessions/domain/enums/session-role.enum';
 import { EvaluationStatus } from '@/evaluations/domain/enums/evaluation-status.enum';
 import { ReportFileFormat } from '@/report-files/domain/report-document';
 import type { SessionReportData } from '@/sessions/domain/repositories/session-report.repository';
@@ -21,8 +20,6 @@ const reportData = (): SessionReportData => ({
       name: 'Ana',
       matricula: '2026001',
       attendanceStatus: AttendanceStatus.PRESENT,
-      role: SessionRole.COORDINATOR,
-      roleScore: 9,
       tags: ['Participou', 'Colaborou'],
       evaluationStatus: EvaluationStatus.SUBMITTED,
       appliedBonus: 1,
@@ -71,28 +68,22 @@ describe('session report document helper', () => {
         'Ana',
         '2026001',
         'Presente',
-        'Coordenador',
         'Participou, Colaborou',
         'Nota enviada',
         8.5,
       ]);
     });
 
-    it('hides the name while keeping unknown roles as typed', () => {
+    it('hides the name while keeping attendance and tags in the row', () => {
       expect(
-        buildStudentRow(
-          { ...student, role: 'Papel novo', attendanceStatus: null, tags: [] },
-          grade,
-          true,
-          false,
-        ),
-      ).toEqual([null, '2026001', 'Não registrada', 'Papel novo', null, 'Nota enviada', 8.5]);
+        buildStudentRow({ ...student, attendanceStatus: null, tags: [] }, grade, true, false),
+      ).toEqual([null, '2026001', 'Não registrada', null, 'Nota enviada', 8.5]);
     });
 
     it('leaves missing registration cells empty', () => {
       expect(
-        buildStudentRow({ ...student, matricula: null, role: null, tags: [] }, grade, false, true),
-      ).toEqual(['Ana', null, 'Presente', null, null, 'Nota enviada', 8.5]);
+        buildStudentRow({ ...student, matricula: null, tags: [] }, grade, false, true),
+      ).toEqual(['Ana', null, 'Presente', null, 'Nota enviada', 8.5]);
     });
 
     it('keeps an unknown attendance status as typed', () => {
@@ -153,7 +144,7 @@ describe('session report document helper', () => {
           {
             kind: 'table',
             title: 'Dados da sessão',
-            rows: [[null, '2026001', 'Presente', 'Coordenador', null, 'Nota enviada', 8.3]],
+            rows: [[null, '2026001', 'Presente', null, 'Nota enviada', 8.3]],
           },
           {
             kind: 'text',
@@ -185,17 +176,7 @@ describe('session report document helper', () => {
       );
       expect(defaultOptions.sections).toHaveLength(2);
       expect(defaultOptions.sections[0]).toMatchObject({
-        rows: [
-          [
-            'Ana',
-            '2026001',
-            'Presente',
-            'Coordenador',
-            'Participou, Colaborou',
-            'Nota enviada',
-            8.3,
-          ],
-        ],
+        rows: [['Ana', '2026001', 'Presente', 'Participou, Colaborou', 'Nota enviada', 8.3]],
       });
     });
 

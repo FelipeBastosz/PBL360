@@ -4,18 +4,12 @@ import type {
   SessionReportData,
   SessionReportStudentData,
 } from '../../domain/repositories/session-report.repository';
-import type {
-  EvaluationRow,
-  RoleRow,
-  SessionReportRawData,
-  StudentRow,
-} from './session-report.types';
+import type { EvaluationRow, SessionReportRawData, StudentRow } from './session-report.types';
 
 export * from './session-report.types';
 
 interface StudentMappingContext {
   attendances: Map<string, AttendanceStatus | string>;
-  roles: Map<string, RoleRow>;
   tags: Map<string, string[]>;
   evals: Map<string, EvaluationRow>;
   feedbacks: Map<string, { text: string; authorName: string }>;
@@ -26,15 +20,12 @@ const num = (v: string | number | null | undefined): number | null =>
   v !== null && v !== undefined ? Number(v) : null;
 
 function mapStudentData(student: StudentRow, ctx: StudentMappingContext): SessionReportStudentData {
-  const role = ctx.roles.get(student.studentId);
   const ev = ctx.evals.get(student.studentId);
   return {
     studentId: student.studentId,
     name: student.name,
     matricula: student.matricula,
     attendanceStatus: ctx.attendances.get(student.studentId) ?? null,
-    role: role?.role ?? null,
-    roleScore: num(role?.roleScore),
     tags: ctx.tags.get(student.studentId) ?? [],
     evaluationStatus: ctx.summaries.get(student.studentId)?.status ?? ev?.status ?? null,
     appliedBonus: num(ev?.appliedBonus),
@@ -48,7 +39,6 @@ function buildStudentContext(raw: SessionReportRawData): StudentMappingContext {
     .map((f) => [f.recipientId!, { text: f.text, authorName: f.authorName }] as const);
   return {
     attendances: new Map(raw.attendances.map((a) => [a.studentId, a.status])),
-    roles: new Map(raw.roles.map((r) => [r.studentId, r])),
     tags: new Map(raw.observations.map((o) => [o.studentId, o.tags])),
     evals: new Map(raw.evaluations.map((e) => [e.studentId, e])),
     feedbacks: new Map(fbEntries),

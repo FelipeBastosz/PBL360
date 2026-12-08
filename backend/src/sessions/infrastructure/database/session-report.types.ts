@@ -1,6 +1,5 @@
 import type { EvaluationStatus } from '@/evaluations/domain/enums/evaluation-status.enum';
 import type { AttendanceStatus } from '../../domain/enums/attendance-status.enum';
-import type { SessionRole } from '../../domain/enums/session-role.enum';
 
 export interface HeaderRow {
   sessionId: string;
@@ -25,12 +24,6 @@ export interface StudentRow {
 export interface AttendanceRow {
   studentId: string;
   status: AttendanceStatus | string;
-}
-
-export interface RoleRow {
-  studentId: string;
-  role: SessionRole | string;
-  roleScore: string | number | null;
 }
 
 export interface ObservationTagsRow {
@@ -60,7 +53,6 @@ export interface SessionReportRawData {
   sessionId: string;
   students: StudentRow[];
   attendances: AttendanceRow[];
-  roles: RoleRow[];
   observations: ObservationTagsRow[];
   evaluations: EvaluationRow[];
   feedbacks: FeedbackRow[];
