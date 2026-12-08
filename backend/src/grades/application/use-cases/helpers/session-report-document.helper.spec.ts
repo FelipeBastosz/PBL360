@@ -1,7 +1,7 @@
 import { AttendanceStatus } from '@/sessions/domain/enums/attendance-status.enum';
 import { SessionRole } from '@/sessions/domain/enums/session-role.enum';
 import { EvaluationStatus } from '@/evaluations/domain/enums/evaluation-status.enum';
-import { ReportFileFormat } from '@/report-files/domain/report-document';
+import { ReportColumnType, ReportFileFormat } from '@/report-files/domain/report-document';
 import type { SessionReportData } from '@/sessions/domain/repositories/session-report.repository';
 import {
   buildSessionFileName,
@@ -86,7 +86,7 @@ describe('session report document helper', () => {
           true,
           false,
         ),
-      ).toEqual([null, '2026001', 'Não registrada', null, null, 'Nota enviada', 8.5]);
+      ).toEqual(['2026001', 'Não registrada', null, 'Nota enviada', 8.5]);
     });
 
     it('keeps unknown roles as typed when student names are visible', () => {
@@ -164,7 +164,14 @@ describe('session report document helper', () => {
           {
             kind: 'table',
             title: 'Dados da sessão',
-            rows: [[null, '2026001', 'Presente', null, null, 'Nota enviada', 8.3]],
+            columns: [
+              { header: 'Matrícula', type: ReportColumnType.TEXT },
+              { header: 'Chamada', type: ReportColumnType.TEXT },
+              { header: 'Marcações', type: ReportColumnType.TEXT },
+              { header: 'Situação da nota', type: ReportColumnType.TEXT },
+              { header: 'Nota', type: ReportColumnType.NUMBER, decimals: 1 },
+            ],
+            rows: [['2026001', 'Presente', null, 'Nota enviada', 8.3]],
           },
           {
             kind: 'text',

@@ -402,10 +402,8 @@ describe('ExportSessionReportUseCase', () => {
         await exportAnonymousWithoutFeedback();
 
         expect(tableRows()[0]).toEqual([
-          null,
           '2026001',
           'Presente',
-          null,
           'Participativa, Pontual',
           'Nota enviada',
           8.7,
@@ -416,6 +414,27 @@ describe('ExportSessionReportUseCase', () => {
         await exportAnonymousWithoutFeedback();
 
         expect(generatedDocument().sections).toHaveLength(1);
+      });
+
+      it('omits the student and role columns even when the report has no students', async () => {
+        reportRepository.getSessionReportData.mockResolvedValue({
+          ...baseSessionReportData,
+          students: [],
+        });
+
+        await exportReport({ format: ReportFileFormat.XLSX, ocultarNome: true });
+
+        expect(generatedDocument().sections[0]).toMatchObject({
+          kind: 'table',
+          columns: [
+            { header: 'Matrícula' },
+            { header: 'Chamada' },
+            { header: 'Marcações' },
+            { header: 'Situação da nota' },
+            { header: 'Nota' },
+          ],
+          rows: [],
+        });
       });
     });
 
