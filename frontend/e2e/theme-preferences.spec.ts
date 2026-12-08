@@ -7,7 +7,7 @@ import {
   type AuthSession,
 } from './helpers/api';
 
-const DEFAULT_PREFERENCES = { tema: 'CLARO', cor: '#000077' } as const;
+const DEFAULT_PREFERENCES = { tema: 'CLARO', cor: '#000077', coresFavoritas: [] } as const;
 
 async function readDomTheme(page: Page) {
   return page.evaluate(() => ({
@@ -352,5 +352,142 @@ test.describe('Theme and color persistence, error handling, isolation, and keybo
         dataTheme: 'dark',
         brandPrimary: '#B91C1C',
       });
+  });
+
+  test('favorites preset and custom colors, applies, removes, persists across reload/re-login, and isolates accounts', async ({
+    page,
+  }) => {
+    await applySession(page, teacherSession);
+    await page.goto('/turmas');
+
+    await page.getByRole('button', { name: 'Abrir menu da conta' }).click();
+    await page.getByRole('button', { name: 'Personalização' }).click();
+
+    await expect(page.getByText(/nenhuma cor favorita salva/i)).toBeVisible();
+
+    // Select preset Verde Petróleo (#0F766E) and favorite it
+    const savePresetColor = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/usuarios/minhas-preferencias') &&
+        res.request().method() === 'PUT' &&
+        res.ok() &&
+        res.request().postData()?.includes('#0F766E') === true,
+    );
+    await page.getByRole('radio', { name: 'Verde Petróleo' }).click();
+    await savePresetColor;
+
+    const saveFirstFavorite = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/usuarios/minhas-preferencias') &&
+        res.request().method() === 'PUT' &&
+        res.ok() &&
+        res.request().postData()?.includes('coresFavoritas') === true,
+    );
+    const presetFavoriteBtn = page.getByRole('button', { name: 'Favoritar cor Verde Petróleo' });
+    await expect(presetFavoriteBtn).toHaveAttribute('aria-pressed', 'false');
+    await presetFavoriteBtn.click();
+    await saveFirstFavorite;
+    await expect(presetFavoriteBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // Enter custom color #1E88E5 and favorite it
+    const saveCustomColor = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/usuarios/minhas-preferencias') &&
+        res.request().method() === 'PUT' &&
+        res.ok() &&
+        res.request().postData()?.includes('#1E88E5') === true,
+    );
+    await page.getByLabel('Código hexadecimal da cor').fill('#1E88E5');
+    await saveCustomColor;
+
+    const saveSecondFavorite = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/usuarios/minhas-preferencias') &&
+        res.request().method() === 'PUT' &&
+        res.ok() &&
+        res.request().postData()?.includes('coresFavoritas') === true,
+    );
+    const customFavoriteBtn = page.getByRole('button', { name: 'Favoritar cor #1E88E5' });
+    await expect(customFavoriteBtn).toHaveAttribute('aria-pressed', 'false');
+    await customFavoriteBtn.click();
+    await saveSecondFavorite;
+    await expect(customFavoriteBtn).toHaveAttribute('aria-pressed', 'true');
+
+    const favoritesGroup = page.getByRole('radiogroup', { name: 'Cores favoritas' });
+    await expect(favoritesGroup.getByRole('radio')).toHaveCount(2);
+    await expect(page.getByText('2/10')).toBeVisible();
+
+    // Apply previously favorited preset color (#0F766E) directly from Cores favoritas
+    const applyFromFavorite = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/usuarios/minhas-preferencias') &&
+        res.request().method() === 'PUT' &&
+        res.ok() &&
+        res.request().postData()?.includes('#0F766E') === true,
+    );
+    await favoritesGroup
+      .getByRole('radio', { name: 'Aplicar cor favorita Verde Petróleo' })
+      .click();
+    await applyFromFavorite;
+
+    await expect.poll(() => readDomTheme(page)).toMatchObject({ brandPrimary: '#0F766E' });
+
+    // Remove #1E88E5 from favorites without changing active color (#0F766E)
+    const removeFavorite = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/usuarios/minhas-preferencias') &&
+        res.request().method() === 'PUT' &&
+        res.ok() &&
+        res.request().postData()?.includes('coresFavoritas') === true,
+    );
+    await page.getByRole('button', { name: 'Remover #1E88E5 das cores favoritas' }).click();
+    await removeFavorite;
+
+    await expect(favoritesGroup.getByRole('radio')).toHaveCount(1);
+    await expect(page.getByText('1/10')).toBeVisible();
+    await expect.poll(() => readDomTheme(page)).toMatchObject({ brandPrimary: '#0F766E' });
+
+    // Confirm persistence across page.reload()
+    await page.reload();
+    await page.getByRole('button', { name: 'Abrir menu da conta' }).click();
+    await page.getByRole('button', { name: 'Personalização' }).click();
+    await expect(
+      page.getByRole('radiogroup', { name: 'Cores favoritas' }).getByRole('radio'),
+    ).toHaveCount(1);
+    await expect(
+      page.getByRole('radio', { name: 'Aplicar cor favorita Verde Petróleo' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Fechar personalização' }).click();
+
+    // Logout and login as Account B (student) — favorites must not leak across accounts
+    await page.getByRole('button', { name: 'Sair da conta' }).click();
+    await expect(page).toHaveURL(/\/entrar/);
+
+    await page.getByLabel('Email Institucional').fill('20240001@discente.uefs.br');
+    await page.getByPlaceholder('Informe sua senha').fill('senha-secreta');
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await expect(page).toHaveURL(/\/turmas/);
+
+    await page.getByRole('button', { name: 'Abrir menu da conta' }).click();
+    await page.getByRole('button', { name: 'Personalização' }).click();
+    await expect(page.getByText(/nenhuma cor favorita salva/i)).toBeVisible();
+    await expect(page.getByText('0/10')).toBeVisible();
+    await page.getByRole('button', { name: 'Fechar personalização' }).click();
+
+    // Logout Account B and re-login as Account A — Account A's favorite is restored from real API
+    await page.getByRole('button', { name: 'Sair da conta' }).click();
+    await expect(page).toHaveURL(/\/entrar/);
+
+    await page.getByLabel('Email Institucional').fill('carlos@uefs.br');
+    await page.getByPlaceholder('Informe sua senha').fill('senha-secreta');
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await expect(page).toHaveURL(/\/turmas/);
+
+    await page.getByRole('button', { name: 'Abrir menu da conta' }).click();
+    await page.getByRole('button', { name: 'Personalização' }).click();
+    await expect(
+      page.getByRole('radio', { name: 'Aplicar cor favorita Verde Petróleo' }),
+    ).toBeVisible();
+    await expect(page.getByText('1/10')).toBeVisible();
   });
 });

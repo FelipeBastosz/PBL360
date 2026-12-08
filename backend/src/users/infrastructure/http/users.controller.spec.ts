@@ -138,42 +138,48 @@ describe('UsersController', () => {
     expect(response).toEqual({
       tema: UserThemePayload.CLARO,
       cor: DEFAULT_SYSTEM_COLOR,
+      coresFavoritas: [],
     });
   });
 
-  it('maps the payload theme to the domain theme on update', async () => {
+  it('maps the payload theme, color and favorite colors to domain fields on update', async () => {
     const { controller, updateUserPreferences } = setup();
     updateUserPreferences.execute.mockResolvedValue(
       UserPreferences.create({
         userId: 'user-1',
         theme: UserTheme.DARK,
         color: '#FF00AA',
+        favoriteColors: ['#1E88E5', '#2E7D32'],
       }),
     );
 
     const response = await controller.updatePreferences('user-1', {
       tema: UserThemePayload.ESCURO,
       cor: '#ff00aa',
+      coresFavoritas: ['#1e88e5', '#2e7d32'],
     });
 
     expect(updateUserPreferences.execute).toHaveBeenCalledWith({
       userId: 'user-1',
       theme: UserTheme.DARK,
       color: '#ff00aa',
+      favoriteColors: ['#1e88e5', '#2e7d32'],
     });
     expect(response).toEqual({
       tema: UserThemePayload.ESCURO,
       cor: '#FF00AA',
+      coresFavoritas: ['#1E88E5', '#2E7D32'],
     });
   });
 
-  it('leaves theme undefined when omitted in partial update', async () => {
+  it('leaves theme and favoriteColors undefined when omitted in partial update', async () => {
     const { controller, updateUserPreferences } = setup();
     updateUserPreferences.execute.mockResolvedValue(
       UserPreferences.create({
         userId: 'user-1',
         theme: UserTheme.LIGHT,
         color: '#112233',
+        favoriteColors: ['#1E88E5'],
       }),
     );
 
@@ -183,10 +189,12 @@ describe('UsersController', () => {
       userId: 'user-1',
       theme: undefined,
       color: '#112233',
+      favoriteColors: undefined,
     });
     expect(response).toEqual({
       tema: UserThemePayload.CLARO,
       cor: '#112233',
+      coresFavoritas: ['#1E88E5'],
     });
   });
 });

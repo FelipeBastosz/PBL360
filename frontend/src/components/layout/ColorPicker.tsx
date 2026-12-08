@@ -1,6 +1,9 @@
 import { useState } from 'react';
+import { StarIcon as StarIconOutline } from '@heroicons/react/24/outline';
+import { StarIcon as StarIconSolid } from '@heroicons/react/24/solid';
+import { cn } from '@/utils/cn';
 import { hexToHsv, hsvToHex, type HsvColor } from '@/utils/colorMath';
-import { normalizeHexColor } from '@/utils/themePalette';
+import { getColorDisplayName, normalizeHexColor } from '@/utils/themePalette';
 import { ColorSpectrumArea, HueSlider } from './ColorPickerControls';
 import { HexRgbInputs } from './ColorPickerInputs';
 import { EyedropperButton } from './EyedropperButton';
@@ -71,27 +74,94 @@ function useColorPickerHsv({
   };
 }
 
-type ColorPickerProps = {
-  selectedHex: string;
-  onPreview: (hex: string) => void;
-  onCommit: (hex: string) => void;
-  onCancelPreview: () => void;
-};
-
-export function ColorPicker({
-  selectedHex,
-  onPreview,
-  onCommit,
-  onCancelPreview,
-}: ColorPickerProps) {
-  const normalized = normalizeHexColor(selectedHex);
-  const state = useColorPickerHsv({ normalized, onPreview, onCommit, onCancelPreview });
+function FavoriteColorToggleButton({
+  colorHex,
+  isFavorite,
+  onToggle,
+}: {
+  colorHex: string;
+  isFavorite: boolean;
+  onToggle: () => void;
+}) {
+  const colorName = getColorDisplayName(colorHex);
+  const ariaLabel = `Favoritar cor ${colorName}`;
+  const title = isFavorite ? 'Remover dos favoritos' : 'Favoritar cor atual';
 
   return (
-    <div className="mt-4">
+    <button
+      type="button"
+      aria-pressed={isFavorite}
+      aria-label={ariaLabel}
+      title={title}
+      onClick={onToggle}
+      className={cn(
+        'inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent',
+        isFavorite
+          ? 'border-brand-border bg-brand-soft text-brand-accent hover:bg-brand-soft-hover'
+          : 'border-border bg-subtle/60 text-ink hover:border-brand-border hover:bg-brand-soft hover:text-brand-accent',
+      )}
+    >
+      {isFavorite ? (
+        <StarIconSolid className="size-3.5 shrink-0" aria-hidden />
+      ) : (
+        <StarIconOutline className="size-3.5 shrink-0" aria-hidden />
+      )}
+      <span>{isFavorite ? 'Favorita' : 'Favoritar'}</span>
+    </button>
+  );
+}
+
+function ColorPickerHeader({
+  currentHex,
+  favoriteColors,
+  onToggleFavorite,
+}: {
+  currentHex: string;
+  favoriteColors: readonly string[];
+  onToggleFavorite?: (hex: string) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2">
       <p id="appearance-color-label" className="text-xs font-semibold text-muted">
         Cor do sistema
       </p>
+      {onToggleFavorite && (
+        <FavoriteColorToggleButton
+          colorHex={currentHex}
+          isFavorite={favoriteColors.includes(currentHex)}
+          onToggle={() => onToggleFavorite(currentHex)}
+        />
+      )}
+    </div>
+  );
+}
+
+type ColorPickerProps = {
+  selectedHex: string;
+  favoriteColors?: readonly string[];
+  className?: string;
+  onPreview: (hex: string) => void;
+  onCommit: (hex: string) => void;
+  onCancelPreview: () => void;
+  onToggleFavorite?: (hex: string) => void;
+};
+
+export function ColorPicker(props: ColorPickerProps) {
+  const { selectedHex, favoriteColors = [], className = 'mt-4', onToggleFavorite } = props;
+  const state = useColorPickerHsv({
+    normalized: normalizeHexColor(selectedHex),
+    onPreview: props.onPreview,
+    onCommit: props.onCommit,
+    onCancelPreview: props.onCancelPreview,
+  });
+
+  return (
+    <div className={className}>
+      <ColorPickerHeader
+        currentHex={state.currentHex}
+        favoriteColors={favoriteColors}
+        onToggleFavorite={onToggleFavorite}
+      />
       <div
         role="group"
         aria-labelledby="appearance-color-label"

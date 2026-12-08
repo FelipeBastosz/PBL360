@@ -19,7 +19,7 @@ describe('GetUserPreferencesUseCase', () => {
     useCase = new GetUserPreferencesUseCase(repository);
   });
 
-  it('returns default theme and system color when user has no saved preferences', async () => {
+  it('returns default theme, system color and empty favorites when user has no saved preferences', async () => {
     repository.findByUserId.mockResolvedValue(null);
 
     const result = await useCase.execute({ userId: 'user-1' });
@@ -27,6 +27,7 @@ describe('GetUserPreferencesUseCase', () => {
     expect(result.userId).toBe('user-1');
     expect(result.theme).toBe(DEFAULT_USER_THEME);
     expect(result.color).toBe(DEFAULT_SYSTEM_COLOR);
+    expect(result.favoriteColors).toEqual([]);
     expect(repository.findByUserId).toHaveBeenCalledWith('user-1');
   });
 
@@ -35,6 +36,7 @@ describe('GetUserPreferencesUseCase', () => {
       userId: 'user-1',
       theme: UserTheme.DARK,
       color: '#1E88E5',
+      favoriteColors: ['#1E88E5', '#2E7D32'],
     });
     repository.findByUserId.mockResolvedValue(saved);
 
@@ -43,5 +45,6 @@ describe('GetUserPreferencesUseCase', () => {
     expect(result).toBe(saved);
     expect(result.theme).toBe(UserTheme.DARK);
     expect(result.color).toBe('#1E88E5');
+    expect(result.favoriteColors).toEqual(['#1E88E5', '#2E7D32']);
   });
 });

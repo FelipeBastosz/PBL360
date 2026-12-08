@@ -48,13 +48,17 @@ function ColorSwatchButton({
   );
 }
 
+type ColorSwatchGridProps = {
+  selectedHex: string;
+  onSelect: (hex: string) => void;
+  className?: string;
+};
+
 export function ColorSwatchGrid({
   selectedHex,
   onSelect,
-}: {
-  selectedHex: string;
-  onSelect: (hex: string) => void;
-}) {
+  className = 'mt-4',
+}: ColorSwatchGridProps) {
   const buttonsRef = useRef<Array<HTMLButtonElement | null>>([]);
   const normalizedSelected = normalizeHexColor(selectedHex);
   const activeName = getColorDisplayName(normalizedSelected);
@@ -72,7 +76,7 @@ export function ColorSwatchGrid({
   }
 
   return (
-    <div className="mt-4">
+    <div className={className}>
       <div className="flex items-baseline justify-between gap-2">
         <p id="appearance-suggested-colors-label" className="text-xs font-semibold text-muted">
           Cores sugeridas

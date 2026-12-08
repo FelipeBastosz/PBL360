@@ -6,9 +6,12 @@ import {
   DARK_ELEVATED_HEX,
   DEFAULT_SYSTEM_COLOR,
   DEFAULT_THEME,
+  DEFAULT_USER_PREFERENCES,
   deriveBrandTokens,
   getColorDisplayName,
   LIGHT_SURFACE_HEX,
+  MAX_FAVORITE_COLORS,
+  normalizeFavoriteColors,
   normalizeHexColor,
   normalizeThemePreference,
   normalizeUserPreferences,
@@ -55,6 +58,63 @@ describe('normalization and fallbacks', () => {
     expect(normalizeUserPreferences({ tema: 'ESCURO', cor: '#9333ea' })).toEqual({
       tema: 'ESCURO',
       cor: '#9333EA',
+      coresFavoritas: [],
+    });
+    expect(DEFAULT_USER_PREFERENCES).toEqual({
+      tema: 'CLARO',
+      cor: DEFAULT_SYSTEM_COLOR,
+      coresFavoritas: [],
+    });
+  });
+
+  it('normalizes coresFavoritas: uppercases, deduplicates preserving order, drops invalid items, and caps at 10', () => {
+    expect(MAX_FAVORITE_COLORS).toBe(10);
+    expect(normalizeFavoriteColors(undefined)).toEqual([]);
+    expect(normalizeFavoriteColors(null)).toEqual([]);
+    expect(normalizeFavoriteColors('#123456')).toEqual([]);
+
+    const raw = [
+      '  #0f766e  ',
+      '#166534',
+      '#0F766E',
+      'invalid',
+      '#123',
+      42,
+      '#111111',
+      '#222222',
+      '#333333',
+      '#444444',
+      '#555555',
+      '#666666',
+      '#777777',
+      '#888888',
+      '#999999',
+      '#AAAAAA',
+    ];
+
+    expect(normalizeFavoriteColors(raw)).toEqual([
+      '#0F766E',
+      '#166534',
+      '#111111',
+      '#222222',
+      '#333333',
+      '#444444',
+      '#555555',
+      '#666666',
+      '#777777',
+      '#888888',
+    ]);
+
+    expect(
+      normalizeUserPreferences({
+        tema: 'CLARO',
+        cor: '#000077',
+        coresFavoritas: ['#abcdef', '#ABCDEF', 'bad', '#ffff00'],
+      }),
+    ).toEqual({
+      tema: 'CLARO',
+      cor: '#000077',
+      coresFavoritas: ['#ABCDEF', '#FFFF00'],
     });
   });
 

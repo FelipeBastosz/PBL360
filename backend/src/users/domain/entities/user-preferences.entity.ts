@@ -19,15 +19,22 @@ export const DEFAULT_SYSTEM_COLOR = '#000077';
 
 export const HEX_COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 
+export const MAX_FAVORITE_COLORS = 10;
+
 export interface UserPreferencesProps {
   userId: string;
   theme?: UserTheme;
   color?: string;
+  favoriteColors?: readonly string[];
 }
 
 @Entity('user_preferences')
 @Check('chk_user_preferences_theme', `theme IN ('LIGHT', 'DARK')`)
 @Check('chk_user_preferences_color', `color ~ '^#[0-9A-F]{6}$'`)
+@Check(
+  'chk_user_preferences_favorite_colors_max',
+  `cardinality(favorite_colors) <= ${MAX_FAVORITE_COLORS}`,
+)
 export class UserPreferences {
   @PrimaryColumn({ name: 'user_id', type: 'uuid' })
   userId: string;
@@ -42,6 +49,9 @@ export class UserPreferences {
   @Column({ type: 'varchar', length: 7, default: DEFAULT_SYSTEM_COLOR })
   color: string;
 
+  @Column({ name: 'favorite_colors', type: 'text', array: true, default: () => `'{}'` })
+  favoriteColors: string[];
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 
@@ -53,6 +63,7 @@ export class UserPreferences {
     preferences.userId = userId;
     preferences.theme = DEFAULT_USER_THEME;
     preferences.color = DEFAULT_SYSTEM_COLOR;
+    preferences.favoriteColors = [];
 
     return preferences;
   }
@@ -66,6 +77,10 @@ export class UserPreferences {
       props.color === undefined
         ? DEFAULT_SYSTEM_COLOR
         : UserPreferences.normalizeColor(props.color);
+    preferences.favoriteColors =
+      props.favoriteColors === undefined
+        ? []
+        : UserPreferences.normalizeFavoriteColors(props.favoriteColors);
 
     return preferences;
   }
@@ -86,11 +101,41 @@ export class UserPreferences {
     return color.toUpperCase();
   }
 
-  withUpdates(patch: { theme?: UserTheme; color?: string }): UserPreferences {
+  static normalizeFavoriteColors(colors: unknown): string[] {
+    if (!Array.isArray(colors)) {
+      throw new InvalidUserError('As cores favoritas devem ser enviadas em uma lista.');
+    }
+    if (colors.length > MAX_FAVORITE_COLORS) {
+      throw new InvalidUserError(
+        `É permitido salvar no máximo ${MAX_FAVORITE_COLORS} cores favoritas.`,
+      );
+    }
+
+    const normalized = colors.map((item) => UserPreferences.normalizeFavoriteColorItem(item));
+    return Array.from(new Set(normalized));
+  }
+
+  private static normalizeFavoriteColorItem(color: unknown): string {
+    if (typeof color !== 'string' || !HEX_COLOR_PATTERN.test(color)) {
+      throw new InvalidUserError(
+        'Cada cor favorita deve estar no formato hexadecimal completo #RRGGBB.',
+      );
+    }
+
+    return color.toUpperCase();
+  }
+
+  withUpdates(patch: {
+    theme?: UserTheme;
+    color?: string;
+    favoriteColors?: readonly string[];
+  }): UserPreferences {
     return UserPreferences.create({
       userId: this.userId,
       theme: patch.theme === undefined ? this.theme : patch.theme,
       color: patch.color === undefined ? this.color : patch.color,
+      favoriteColors:
+        patch.favoriteColors === undefined ? this.favoriteColors : patch.favoriteColors,
     });
   }
 }

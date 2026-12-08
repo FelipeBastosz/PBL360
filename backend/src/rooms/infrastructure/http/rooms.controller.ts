@@ -50,6 +50,7 @@ import {
   roomCodeFromInviteLink,
   toRoomChanges,
   toRoomResponse,
+  toRoomStudentResponse,
   toRoomSummaryResponse,
   toStudentRoomResponse,
 } from './room.mapper';
@@ -137,13 +138,7 @@ export class RoomsController {
   ): Promise<RoomStudentResponseDto[]> {
     const students = await this.listRoomStudentsUseCase.execute(roomId, member);
 
-    return students.map((student) => ({
-      id: student.id,
-      nome: student.name,
-      email: student.email,
-      matricula: student.registrationNumber,
-      dataEntrada: student.joinedAt,
-    }));
+    return students.map(toRoomStudentResponse);
   }
 
   @Get()
