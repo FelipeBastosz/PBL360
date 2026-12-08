@@ -21,7 +21,7 @@ export function ProfessorEvaluationSummary({
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <UserAvatar
-            user={{ id: evaluation.autor.id, nome: evaluation.autor.nome, possuiFoto: false }}
+            user={{ id: evaluation.autor.id, nome: evaluation.autor.nome, possuiFoto: true }}
             className="size-8 shrink-0 text-xs"
           />
           <div className="flex flex-col min-w-0 flex-1">

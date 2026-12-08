@@ -10,17 +10,12 @@ type ChatThreadProps = {
   roomId: string;
   contact: ChatContact;
   currentUserId: string;
-  canSeePhoto: boolean;
   onBack: () => void;
   onSeen: (conversationId: string, sentAt: string) => void;
   onActivity: () => void;
 };
 
-function ChatThreadHeader({
-  contact,
-  canSeePhoto,
-  onBack,
-}: Pick<ChatThreadProps, 'contact' | 'canSeePhoto' | 'onBack'>) {
+function ChatThreadHeader({ contact, onBack }: Pick<ChatThreadProps, 'contact' | 'onBack'>) {
   return (
     <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border-subtle bg-elevated px-3 lg:h-18 lg:px-6">
       <button
@@ -31,10 +26,7 @@ function ChatThreadHeader({
       >
         <ChevronLeftIcon className="size-6" aria-hidden />
       </button>
-      <UserAvatar
-        user={{ ...contact, possuiFoto: canSeePhoto && contact.possuiFoto }}
-        className="size-10"
-      />
+      <UserAvatar user={contact} className="size-10" />
       <div className="flex min-w-0 flex-col">
         <h3 className="truncate text-base font-semibold text-ink">{contact.nome}</h3>
         <span className="truncate text-sm text-muted">{contact.descricao}</span>
@@ -47,7 +39,6 @@ export function ChatThread({
   roomId,
   contact,
   currentUserId,
-  canSeePhoto,
   onBack,
   onSeen,
   onActivity,
@@ -56,7 +47,7 @@ export function ChatThread({
 
   return (
     <>
-      <ChatThreadHeader contact={contact} canSeePhoto={canSeePhoto} onBack={onBack} />
+      <ChatThreadHeader contact={contact} onBack={onBack} />
       <ChatMessageList
         messages={thread.messages}
         currentUserId={currentUserId}

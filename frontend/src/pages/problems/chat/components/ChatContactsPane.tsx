@@ -46,7 +46,7 @@ function ContactsBody({
   const filtered = contacts.filter((contact) => matchesName(contact.nome, query));
   const { recent, others } = splitContacts(filtered);
   const peopleLabel = isProfessor ? 'Todos os alunos' : 'Professores da turma';
-  const section = { selectedId, seen, onSelect, canSeePhotos: isProfessor };
+  const section = { selectedId, seen, onSelect };
   const emptyLabel = isProfessor
     ? 'Nenhum aluno nesta turma ainda.'
     : 'Nenhum professor encontrado.';

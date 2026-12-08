@@ -44,7 +44,7 @@ function ChatThreadArea({ contact, isProfessor, ...thread }: ChatThreadAreaProps
       className={cn('min-w-0 flex-1 flex-col bg-surface', contact ? 'flex' : 'hidden lg:flex')}
     >
       {contact ? (
-        <ChatThread key={contact.id} contact={contact} canSeePhoto={isProfessor} {...thread} />
+        <ChatThread key={contact.id} contact={contact} {...thread} />
       ) : (
         <NoContactSelected isProfessor={isProfessor} />
       )}

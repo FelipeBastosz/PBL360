@@ -1,8 +1,15 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearUserPhotoCache } from '@/hooks/useUserPhoto';
+import { ApiError } from '@/services/apiError';
+import { userService } from '@/services/user.service';
 import type { SessionGeneralEvaluation } from '@/types/session';
 import { ProfessorEvaluationSummary } from './ProfessorEvaluationSummary';
+
+vi.mock('@/services/user.service', () => ({
+  userService: { getPhoto: vi.fn() },
+}));
 
 const mockEvaluation: SessionGeneralEvaluation = {
   id: 'eval-1',
@@ -13,6 +20,25 @@ const mockEvaluation: SessionGeneralEvaluation = {
 };
 
 describe('ProfessorEvaluationSummary', () => {
+  beforeEach(() => {
+    clearUserPhotoCache();
+    vi.mocked(userService.getPhoto).mockRejectedValue(new ApiError(404, ['Foto não encontrada.']));
+  });
+
+  it('shows the photo of the author to another tutor', async () => {
+    vi.mocked(userService.getPhoto).mockResolvedValue(new Blob(['photo'], { type: 'image/png' }));
+    render(
+      <ProfessorEvaluationSummary
+        evaluation={mockEvaluation}
+        isAuthor={false}
+        canEdit={false}
+        onOpenModal={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByRole('img', { name: 'Foto de Prof. Carlos' })).toBeInTheDocument();
+  });
+
   it('renders the evaluation summary by its author', () => {
     render(
       <ProfessorEvaluationSummary
