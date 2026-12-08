@@ -11,7 +11,8 @@ const toBoolean = ({ value }: { value: unknown }): unknown => {
 
 export class ExportSessionReportQueryDto extends ReportExportQueryDto {
   @ApiPropertyOptional({
-    description: 'Se verdadeiro, oculta os nomes dos alunos e exibe apenas as matrículas.',
+    description:
+      'Se verdadeiro, oculta os nomes dos alunos e os cargos/papéis da sessão, exibindo apenas as matrículas.',
     default: false,
     example: false,
     type: Boolean,
