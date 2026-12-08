@@ -29,15 +29,23 @@ function FullName({ name }: { name: string }) {
 }
 
 // Tutors have no performance score, so their popup never shows one.
-function MemberDetails({ member }: { member: SelectedMember }) {
+function MemberDetails({
+  member,
+  showSensitiveData,
+}: {
+  member: SelectedMember;
+  showSensitiveData: boolean;
+}) {
   if (member.kind === 'student') {
     return (
       <dl className="divide-y divide-border-subtle">
         <FullName name={member.student.nome} />
-        {member.student.matricula && (
+        {showSensitiveData && member.student.matricula && (
           <DetailRow label="Matrícula" value={member.student.matricula} />
         )}
-        <DetailRow label="E-mail" value={member.student.email} />
+        {showSensitiveData && member.student.email && (
+          <DetailRow label="E-mail" value={member.student.email} />
+        )}
         <DetailRow label="Na turma desde" value={formatDate(member.student.dataEntrada)} />
       </dl>
     );
@@ -64,6 +72,7 @@ const memberPhotoId = (member: SelectedMember) =>
 type MemberDetailsSheetProps = {
   member: SelectedMember | null;
   onClose: () => void;
+  showSensitiveData?: boolean;
   // Only tutors follow a student's grades, so the page sets this just for them.
   performanceHref?: (studentId: string) => string;
 };
@@ -80,7 +89,12 @@ function PerformanceLink({ href }: { href: string }) {
   );
 }
 
-export function MemberDetailsSheet({ member, onClose, performanceHref }: MemberDetailsSheetProps) {
+export function MemberDetailsSheet({
+  member,
+  onClose,
+  showSensitiveData = false,
+  performanceHref,
+}: MemberDetailsSheetProps) {
   const title = member?.kind === 'tutor' ? 'Detalhes do Professor' : 'Detalhes do Aluno';
 
   return (
@@ -93,7 +107,7 @@ export function MemberDetailsSheet({ member, onClose, performanceHref }: MemberD
             className="size-20 text-2xl"
           />
           <div className="w-full">
-            <MemberDetails member={member} />
+            <MemberDetails member={member} showSensitiveData={showSensitiveData} />
           </div>
           {member.kind === 'student' && performanceHref && (
             <PerformanceLink href={performanceHref(member.student.id)} />

@@ -108,6 +108,37 @@ test.describe('E2E Full-Stack: participantes e co-tutores da turma', () => {
     }
   });
 
+  test('discente não visualiza e-mail nem matrícula de colegas, mas vê e-mail do professor', async ({
+    page,
+  }) => {
+    const ana = await signInViaApi('20240001@discente.uefs.br');
+    await applySession(page, ana);
+    await openSeedRoom(page);
+
+    const roomMatch = new URL(page.url()).pathname.match(/^\/turmas\/([^/]+)\/problemas$/);
+    expect(roomMatch).not.toBeNull();
+    const roomId = roomMatch![1];
+
+    await page.getByRole('link', { name: /Turma Participantes da turma/i }).click();
+    await expect(page).toHaveURL(`/turmas/${roomId}/participantes`, { timeout: 10_000 });
+
+    await page.getByRole('button', { name: 'Ver detalhes de João Silva' }).click();
+    const studentSheet = page.getByRole('dialog', { name: 'Detalhes do Aluno' });
+    await expect(studentSheet).toBeVisible();
+    await expect(studentSheet.getByText('João Silva')).toBeVisible();
+    await expect(studentSheet.getByText('Na turma desde')).toBeVisible();
+    await expect(studentSheet.getByText('Matrícula')).toHaveCount(0);
+    await expect(studentSheet.getByText('E-mail')).toHaveCount(0);
+    await expect(studentSheet.getByText('20240002')).toHaveCount(0);
+    await expect(studentSheet.getByText('20240002@discente.uefs.br')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Ver detalhes de Carlos Mendes' }).click();
+    const tutorSheet = page.getByRole('dialog', { name: 'Detalhes do Professor' });
+    await expect(tutorSheet.getByText('carlos@uefs.br')).toBeVisible();
+    await expect(tutorSheet.getByText('Responsável pela turma')).toBeVisible();
+  });
+
   test('co-tutor visualiza professores mas não pode convidar nem remover', async ({ page }) => {
     const room = await apiRequest<{ id: string }>(carlos.token, '/salas', {
       method: 'POST',

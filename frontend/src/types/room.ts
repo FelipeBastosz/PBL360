@@ -67,8 +67,8 @@ export type JoinRoomByLinkPayload = {
 export type RoomStudent = {
   id: string;
   nome: string;
-  email: string;
-  matricula: string | null;
+  email?: string;
+  matricula?: string | null;
   dataEntrada: string;
 };
 
