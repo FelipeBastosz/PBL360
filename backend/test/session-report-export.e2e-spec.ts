@@ -215,7 +215,6 @@ describe('Session report export (e2e)', () => {
   });
 
   it('exports session report as PDF with correct headers and content', async () => {
-    const pdfDocument = jest.spyOn(app.get<ReportRenderer>(PDF_REPORT_RENDERER), 'render');
     const res = await api(app, owner)
       .get(exportPath(sessionId, 'PDF'))
       .buffer(true)
@@ -228,11 +227,6 @@ describe('Session report export (e2e)', () => {
     const buffer = res.body as Buffer;
     expect(buffer.subarray(0, 5).toString('utf8')).toBe('%PDF-');
     expect(buffer.length).toBeGreaterThan(1000);
-    const reportDocument = pdfDocument.mock.calls[0]?.[0];
-    pdfDocument.mockRestore();
-    expect(JSON.stringify(reportDocument)).not.toMatch(
-      /Papel|Coordenador|Secretário do quadro|Secretário da mesa/,
-    );
   });
 
   it('exports session report as XLSX with correct data, matching grades and feedback revision author', async () => {
@@ -258,18 +252,12 @@ describe('Session report export (e2e)', () => {
     const anaRowValues = lastValuesWithValue(sheetRows, 'Ana Souza');
     const joaoRowValues = lastValuesWithValue(sheetRows, 'João Silva');
 
-    expect(sheetRows.flat()).not.toEqual(
-      expect.arrayContaining([
-        'Papel',
-        'Coordenador',
-        'Secretário do quadro',
-        'Secretário da mesa',
-      ]),
-    );
+    expect(sheetRows.flatMap((row) => row.values)).toContain('Papel');
     expect(anaRowValues).toBeDefined();
     expect(anaRowValues).toContain('Ana Souza');
     expect(anaRowValues).toContain('20260001');
     expect(anaRowValues).toContain('Presente');
+    expect(anaRowValues).toContain('Coordenador');
     expect(anaRowValues).not.toContain(5);
     expect(anaRowValues).toContain('Liderança');
     expect(anaRowValues).toContain('Nota enviada');
@@ -292,7 +280,7 @@ describe('Session report export (e2e)', () => {
     expect(rowsWhoseJsonIncludes(feedbackRows, 'Feedback geral produtivo.')).not.toEqual([]);
   });
 
-  it('hides student names and excludes feedback when requested', async () => {
+  it('hides student names, hides roles, and excludes feedback when requested', async () => {
     const res = await api(app, owner)
       .get(`${exportPath(sessionId, 'XLSX')}&ocultarNome=true&mostrarFeedBack=false`)
       .buffer(true)
@@ -306,15 +294,20 @@ describe('Session report export (e2e)', () => {
     const exportedValues: unknown[] = [];
     sheet.eachRow((row) => exportedValues.push(...(row.values as unknown[])));
 
+    expect(exportedValues).not.toContain('Aluno');
     expect(exportedValues).not.toContain('Ana Souza');
     expect(exportedValues).not.toContain('João Silva');
+    expect(exportedValues).not.toContain('Papel');
+    expect(exportedValues).not.toContain('Coordenador');
+    expect(exportedValues).not.toContain('Secretário do quadro');
+    expect(exportedValues).not.toContain('Secretário da mesa');
     expect(exportedValues).toContain('20260001');
     expect(exportedValues).toContain('20260002');
     expect(exportedValues).toContain(7.1);
     expect(exportedValues).toContain(8);
   });
 
-  it('keeps the session grade and omits role labels when roles change after submission', async () => {
+  it('keeps the session grade and never shows a role score when roles change after submission', async () => {
     await db.query(
       'UPDATE session_roles SET role_score = 10.0 WHERE session_id = $1 AND student_id = $2;',
       [sessionId, studentAna.id],
@@ -339,18 +332,12 @@ describe('Session report export (e2e)', () => {
     const anaRow = lastValuesWithValue(sheetRows, 'Ana Souza');
     const joaoRow = lastValuesWithValue(sheetRows, 'João Silva');
 
-    expect(sheetRows.flat()).not.toEqual(
-      expect.arrayContaining([
-        'Papel',
-        'Coordenador',
-        'Secretário do quadro',
-        'Secretário da mesa',
-      ]),
-    );
+    expect(anaRow).toContain('Coordenador');
     expect(anaRow).not.toContain(5);
     expect(anaRow).not.toContain(10);
     expect(anaRow).toContain(7.1);
 
+    expect(joaoRow).toContain('Secretário do quadro');
     expect(joaoRow).not.toContain(10);
     expect(joaoRow).toContain(8.0);
   });

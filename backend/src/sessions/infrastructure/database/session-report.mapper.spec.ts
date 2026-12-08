@@ -1,5 +1,6 @@
 import { EvaluationStatus } from '@/evaluations/domain/enums/evaluation-status.enum';
 import { AttendanceStatus } from '@/sessions/domain/enums/attendance-status.enum';
+import { SessionRole } from '@/sessions/domain/enums/session-role.enum';
 import type { SessionReportRawData } from './session-report.types';
 import { buildSessionReportData } from './session-report.mapper';
 
@@ -25,6 +26,7 @@ const rawReport = (): SessionReportRawData => ({
     { studentId: 'student-2', name: 'Bia', matricula: null },
   ],
   attendances: [{ studentId: 'student-1', status: AttendanceStatus.PRESENT }],
+  roles: [{ studentId: 'student-1', role: SessionRole.COORDINATOR, roleScore: '9.5' }],
   observations: [{ studentId: 'student-1', tags: ['Participou'] }],
   evaluations: [
     {
@@ -53,6 +55,8 @@ describe('buildSessionReportData', () => {
           name: 'Ana',
           matricula: '2026001',
           attendanceStatus: AttendanceStatus.PRESENT,
+          role: SessionRole.COORDINATOR,
+          roleScore: 9.5,
           tags: ['Participou'],
           evaluationStatus: EvaluationStatus.SUBMITTED,
           appliedBonus: 1.5,
@@ -63,6 +67,8 @@ describe('buildSessionReportData', () => {
           name: 'Bia',
           matricula: null,
           attendanceStatus: null,
+          role: null,
+          roleScore: null,
           tags: [],
           evaluationStatus: null,
           appliedBonus: null,

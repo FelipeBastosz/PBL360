@@ -9,6 +9,7 @@ import {
   FIND_SESSION_FEEDBACKS_QUERY,
   FIND_SESSION_HEADER_QUERY,
   FIND_SESSION_OBSERVATION_TAGS_QUERY,
+  FIND_SESSION_ROLES_QUERY,
 } from './session-report.queries';
 
 jest.mock('@/evaluations/infrastructure/database/evaluation-summary.reads', () => ({
@@ -45,6 +46,7 @@ const FULL_ROUTES: SqlRoute[] = [
       { studentId: 'stud-2', status: 'LATE' },
     ],
   ],
+  [FIND_SESSION_ROLES_QUERY, [{ studentId: 'stud-1', role: 'COORDINATOR', roleScore: '9.00' }]],
   [
     FIND_SESSION_OBSERVATION_TAGS_QUERY,
     [{ studentId: 'stud-1', tags: ['Pontual', 'Participativo'] }],
@@ -131,13 +133,15 @@ describe('PgSessionReportRepository', () => {
       expect(data.students.map((student) => student.name)).toEqual(['Ana Souza', 'Bruno Lima']);
     });
 
-    it('maps the attendance, tags, evaluation and feedback of a fully evaluated student', async () => {
+    it('maps the attendance, role, tags, evaluation and feedback of a fully evaluated student', async () => {
       const { data } = await reportFor(FULL_ROUTES);
 
       expect(data.students[0]).toMatchObject({
         name: 'Ana Souza',
         matricula: '2026001',
         attendanceStatus: 'PRESENT',
+        role: 'COORDINATOR',
+        roleScore: 9,
         tags: ['Pontual', 'Participativo'],
         evaluationStatus: EvaluationStatus.SUBMITTED,
         appliedBonus: 9,
@@ -145,12 +149,14 @@ describe('PgSessionReportRepository', () => {
       });
     });
 
-    it('maps a late student without tags or feedback', async () => {
+    it('maps a late student without role, tags or feedback', async () => {
       const { data } = await reportFor(FULL_ROUTES);
 
       expect(data.students[1]).toMatchObject({
         name: 'Bruno Lima',
         attendanceStatus: 'LATE',
+        role: null,
+        roleScore: null,
         tags: [],
         evaluationStatus: EvaluationStatus.DRAFT,
         feedback: null,

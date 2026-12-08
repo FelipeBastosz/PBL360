@@ -67,6 +67,8 @@ const student = (overrides: Partial<SessionReportStudentData>): SessionReportStu
   name: 'Ana Souza',
   matricula: '2026001',
   attendanceStatus: 'PRESENT',
+  role: null,
+  roleScore: null,
   tags: [],
   evaluationStatus: null,
   appliedBonus: null,
@@ -85,6 +87,8 @@ const baseSessionReportData: SessionReportData = {
   session: { id: 'sess-1', title: 'Abertura', orderIndex: 1, date: '2026-10-14T10:00:00.000Z' },
   students: [
     student({
+      role: 'COORDINATOR',
+      roleScore: 9.0,
       tags: ['Participativa', 'Pontual'],
       evaluationStatus: EvaluationStatus.SUBMITTED,
       appliedBonus: 9.0,
@@ -95,6 +99,8 @@ const baseSessionReportData: SessionReportData = {
       name: 'Bruno Lima',
       matricula: '2026002',
       attendanceStatus: 'LATE',
+      role: 'TABLE_SECRETARY',
+      roleScore: 8.0,
       tags: ['Atraso leve'],
       evaluationStatus: EvaluationStatus.DRAFT,
     }),
@@ -229,14 +235,31 @@ describe('ExportSessionReportUseCase', () => {
           { header: 'Aluno', type: ReportColumnType.TEXT },
           { header: 'Matrícula', type: ReportColumnType.TEXT },
           { header: 'Chamada', type: ReportColumnType.TEXT },
+          { header: 'Papel', type: ReportColumnType.TEXT },
           { header: 'Marcações', type: ReportColumnType.TEXT },
           { header: 'Situação da nota', type: ReportColumnType.TEXT },
           { header: 'Nota', type: ReportColumnType.NUMBER, decimals: 1 },
         ],
         rows: [
-          ['Ana Souza', '2026001', 'Presente', 'Participativa, Pontual', 'Nota enviada', 8.7],
-          ['Bruno Lima', '2026002', 'Atrasado', 'Atraso leve', 'Rascunho', null],
-          ['Carlos Dias', null, 'Não registrada', null, 'Não registrada', null],
+          [
+            'Ana Souza',
+            '2026001',
+            'Presente',
+            'Coordenador',
+            'Participativa, Pontual',
+            'Nota enviada',
+            8.7,
+          ],
+          [
+            'Bruno Lima',
+            '2026002',
+            'Atrasado',
+            'Secretário da mesa',
+            'Atraso leve',
+            'Rascunho',
+            null,
+          ],
+          ['Carlos Dias', null, 'Não registrada', null, null, 'Não registrada', null],
         ],
       });
     });
@@ -289,7 +312,7 @@ describe('ExportSessionReportUseCase', () => {
         8.75,
       );
 
-      expect(row.slice(4)).toEqual(['Nota enviada', 8.8]);
+      expect(row.slice(5)).toEqual(['Nota enviada', 8.8]);
     });
 
     it('uses the peer form grade as the session grade', async () => {
@@ -304,7 +327,7 @@ describe('ExportSessionReportUseCase', () => {
         7.25,
       );
 
-      expect(row.slice(4)).toEqual(['Nota enviada', 7.3]);
+      expect(row.slice(5)).toEqual(['Nota enviada', 7.3]);
     });
 
     it('uses the self-assessment grade as the session grade', async () => {
@@ -314,7 +337,7 @@ describe('ExportSessionReportUseCase', () => {
         9.125,
       );
 
-      expect(row.slice(4)).toEqual(['Nota enviada', 9.1]);
+      expect(row.slice(5)).toEqual(['Nota enviada', 9.1]);
     });
 
     it.each([
@@ -328,7 +351,7 @@ describe('ExportSessionReportUseCase', () => {
           sessionGrade({ nota, situacao, modalidade: 'PARES' }),
         );
 
-        expect(row.slice(4)).toEqual([label, nota]);
+        expect(row.slice(5)).toEqual([label, nota]);
       },
     );
 
@@ -342,7 +365,7 @@ describe('ExportSessionReportUseCase', () => {
         0,
       );
 
-      expect(row.slice(4)).toEqual(['Ausente', 0]);
+      expect(row.slice(5)).toEqual(['Ausente', 0]);
     });
 
     it('keeps a peer modality pending even when a stale tutor draft exists', async () => {
@@ -351,7 +374,7 @@ describe('ExportSessionReportUseCase', () => {
         sessionGrade({ modalidade: 'PARES' }),
       );
 
-      expect(row.slice(4)).toEqual(['Não registrada', null]);
+      expect(row.slice(5)).toEqual(['Não registrada', null]);
     });
 
     it('marks a student missing from the grades response as not recorded', async () => {
@@ -362,7 +385,7 @@ describe('ExportSessionReportUseCase', () => {
 
       await exportReport();
 
-      expect(tableRows()[0]!.slice(4)).toEqual(['Não registrada', null]);
+      expect(tableRows()[0]!.slice(5)).toEqual(['Não registrada', null]);
     });
   });
 
@@ -375,13 +398,14 @@ describe('ExportSessionReportUseCase', () => {
           mostrarFeedBack: false,
         });
 
-      it('hides student names while keeping the rest of the row', async () => {
+      it('hides student names and roles while keeping the rest of the row', async () => {
         await exportAnonymousWithoutFeedback();
 
         expect(tableRows()[0]).toEqual([
           null,
           '2026001',
           'Presente',
+          null,
           'Participativa, Pontual',
           'Nota enviada',
           8.7,
@@ -429,20 +453,24 @@ describe('ExportSessionReportUseCase', () => {
       });
     });
 
-    it('omits all role labels and exports six columns per student', async () => {
+    it('leaves the role score out of the report even when the student has one', async () => {
       reportRepository.getSessionReportData.mockResolvedValue({
         ...baseSessionReportData,
         students: [
           student({
+            role: 'COORDINATOR',
+            roleScore: 10.0,
             evaluationStatus: EvaluationStatus.SUBMITTED,
             appliedBonus: 5.0,
           }),
           student({
             studentId: 'stud-2',
+            role: 'BOARD_SECRETARY',
+            roleScore: 10.0,
             evaluationStatus: EvaluationStatus.SUBMITTED,
             appliedBonus: null,
           }),
-          student({ studentId: 'stud-3' }),
+          student({ studentId: 'stud-3', role: 'COORDINATOR', roleScore: 7.5 }),
         ],
       });
 
@@ -454,21 +482,14 @@ describe('ExportSessionReportUseCase', () => {
           { header: 'Aluno' },
           { header: 'Matrícula' },
           { header: 'Chamada' },
+          { header: 'Papel' },
           { header: 'Marcações' },
           { header: 'Situação da nota' },
           { header: 'Nota' },
         ],
       });
-      expect(tableRows().every((row) => row.length === 6)).toBe(true);
+      expect(tableRows().every((row) => row.length === 7)).toBe(true);
       expect(tableRows().flat()).not.toContain(5.0);
-      expect(tableRows().flat()).not.toEqual(
-        expect.arrayContaining([
-          'Papel',
-          'Coordenador',
-          'Secretário do quadro',
-          'Secretário da mesa',
-        ]),
-      );
     });
   });
 

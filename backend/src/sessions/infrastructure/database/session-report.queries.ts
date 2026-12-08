@@ -33,6 +33,14 @@ export const FIND_SESSION_ATTENDANCES_QUERY = `
    WHERE session_id = $1;
 `;
 
+export const FIND_SESSION_ROLES_QUERY = `
+  SELECT student_id AS "studentId",
+         role,
+         role_score AS "roleScore"
+    FROM session_roles
+   WHERE session_id = $1;
+`;
+
 export const FIND_SESSION_OBSERVATION_TAGS_QUERY = `
   SELECT o.student_id AS "studentId",
          COALESCE(

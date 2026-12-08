@@ -1,4 +1,5 @@
 import { AttendanceStatus } from '@/sessions/domain/enums/attendance-status.enum';
+import { SessionRole } from '@/sessions/domain/enums/session-role.enum';
 import {
   ReportColumnType,
   type ReportCellValue,
@@ -25,10 +26,17 @@ const ATTENDANCE_LABELS: Record<AttendanceStatus, string> = {
   [AttendanceStatus.ABSENT]: 'Ausente',
 };
 
+const ROLE_LABELS: Record<SessionRole, string> = {
+  [SessionRole.COORDINATOR]: 'Coordenador',
+  [SessionRole.BOARD_SECRETARY]: 'Secretário do quadro',
+  [SessionRole.TABLE_SECRETARY]: 'Secretário da mesa',
+};
+
 export const SESSION_REPORT_COLUMNS: ReportColumn[] = [
   { header: 'Aluno', type: ReportColumnType.TEXT },
   { header: 'Matrícula', type: ReportColumnType.TEXT },
   { header: 'Chamada', type: ReportColumnType.TEXT },
+  { header: 'Papel', type: ReportColumnType.TEXT },
   { header: 'Marcações', type: ReportColumnType.TEXT },
   { header: 'Situação da nota', type: ReportColumnType.TEXT },
   { header: 'Nota', type: ReportColumnType.NUMBER, decimals: 1 },
@@ -51,6 +59,8 @@ export function formatSessionDate(date: string | Date | null | undefined): strin
 
 const getAttendance = (s: AttendanceStatus | string | null) =>
   s ? (ATTENDANCE_LABELS[s as AttendanceStatus] ?? s) : 'Não registrada';
+const getRole = (r: SessionRole | string | null) =>
+  r ? (ROLE_LABELS[r as SessionRole] ?? r) : null;
 
 export function buildStudentRow(
   student: SessionReportStudentData,
@@ -62,6 +72,7 @@ export function buildStudentRow(
     !hiddenStudentName ? student.name : null,
     student.matricula ?? null,
     getAttendance(student.attendanceStatus),
+    !hiddenStudentName ? getRole(student.role) : null,
     showTags && student.tags.length > 0 ? student.tags.join(', ') : null,
     gradeStatus,
     grade,

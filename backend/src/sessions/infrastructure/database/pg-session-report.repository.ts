@@ -13,6 +13,7 @@ import {
   FIND_SESSION_FEEDBACKS_QUERY,
   FIND_SESSION_HEADER_QUERY,
   FIND_SESSION_OBSERVATION_TAGS_QUERY,
+  FIND_SESSION_ROLES_QUERY,
 } from './session-report.queries';
 import {
   buildSessionReportData,
@@ -21,6 +22,7 @@ import {
   type FeedbackRow,
   type HeaderRow,
   type ObservationTagsRow,
+  type RoleRow,
   type SessionReportRawData,
   type StudentRow,
 } from './session-report.mapper';
@@ -30,6 +32,7 @@ function queryReportParts(manager: EntityManager, sessionId: string, roomId: str
     manager.query<HeaderRow[]>(FIND_SESSION_HEADER_QUERY, [sessionId]),
     manager.query<StudentRow[]>(FIND_ROOM_STUDENTS_QUERY, [roomId]),
     manager.query<AttendanceRow[]>(FIND_SESSION_ATTENDANCES_QUERY, [sessionId]),
+    manager.query<RoleRow[]>(FIND_SESSION_ROLES_QUERY, [sessionId]),
     manager.query<ObservationTagsRow[]>(FIND_SESSION_OBSERVATION_TAGS_QUERY, [sessionId]),
     manager.query<EvaluationRow[]>(FIND_SESSION_EVALUATIONS_QUERY, [sessionId]),
     manager.query<FeedbackRow[]>(FIND_SESSION_FEEDBACKS_QUERY, [sessionId]),
@@ -48,10 +51,11 @@ function buildRawData(
     roomId,
     students: p[1],
     attendances: p[2],
-    observations: p[3],
-    evaluations: p[4],
-    feedbacks: p[5],
-    summaries: p[6],
+    roles: p[3],
+    observations: p[4],
+    evaluations: p[5],
+    feedbacks: p[6],
+    summaries: p[7],
   };
 }
 

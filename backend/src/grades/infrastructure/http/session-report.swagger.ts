@@ -20,8 +20,8 @@ export const ExportSessionReportSwaggerDocs = applyDecorators(
     summary: 'Exporta o relatório da sessão em PDF ou Excel',
     description:
       'Gera um arquivo para download nos formatos PDF ou XLSX com os dados registrados na sessão ' +
-      'escolhida pelo professor: chamada, marcações, notas ' +
-      'e, por padrão, feedbacks dos alunos matriculados. É possível ocultar os nomes dos alunos ' +
+      'escolhida pelo professor: chamada, papéis, marcações, notas ' +
+      'e, por padrão, feedbacks dos alunos matriculados. É possível ocultar os nomes (e papéis) dos alunos ' +
       'e remover a seção de feedbacks.',
   }),
   ApiQuery({
@@ -34,7 +34,8 @@ export const ExportSessionReportSwaggerDocs = applyDecorators(
     name: 'ocultarNome',
     required: false,
     type: Boolean,
-    description: 'Se verdadeiro, oculta os nomes dos alunos e exibe apenas as matrículas.',
+    description:
+      'Se verdadeiro, oculta os nomes e os papéis dos alunos e exibe apenas as matrículas.',
     example: false,
   }),
   ApiQuery({

@@ -1,5 +1,6 @@
 import type { EvaluationStatus } from '@/evaluations/domain/enums/evaluation-status.enum';
 import type { AttendanceStatus } from '../../domain/enums/attendance-status.enum';
+import type { SessionRole } from '../../domain/enums/session-role.enum';
 
 export const SESSION_REPORT_REPOSITORY = Symbol('SESSION_REPORT_REPOSITORY');
 
@@ -8,6 +9,8 @@ export interface SessionReportStudentData {
   name: string;
   matricula: string | null;
   attendanceStatus: AttendanceStatus | string | null;
+  role: SessionRole | string | null;
+  roleScore: number | null;
   tags: string[];
   evaluationStatus: EvaluationStatus | null;
   appliedBonus: number | null;

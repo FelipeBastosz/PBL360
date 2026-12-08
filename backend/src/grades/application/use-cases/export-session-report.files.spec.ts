@@ -1,7 +1,12 @@
 import { Workbook } from 'exceljs';
 import { EvaluationStatus } from '@/evaluations/domain/enums/evaluation-status.enum';
-import { ReportFileFormat, type ReportFile } from '@/report-files/domain/report-document';
+import {
+  ReportFileFormat,
+  type ReportDocument,
+  type ReportFile,
+} from '@/report-files/domain/report-document';
 import { ReportFileService } from '@/report-files/application/services/report-file.service';
+import { buildPdfDefinition } from '@/report-files/infrastructure/pdf/pdf-document-definition';
 import { PdfmakeReportRenderer } from '@/report-files/infrastructure/pdf/pdfmake-report-renderer';
 import { ExceljsReportRenderer } from '@/report-files/infrastructure/xlsx/exceljs-report-renderer';
 import type { SessionAccessService } from '@/sessions/application/services/session-access.service';
@@ -67,6 +72,8 @@ describe('ExportSessionReportUseCase - File Acceptance & Content Comparison', ()
   let pdfReport: ReportFile;
   let xlsxReport: ReportFile;
   let workbook: Workbook;
+  let anonymizedWorkbook: Workbook;
+  let anonymizedPdfDocument: ReportDocument;
 
   const fullSessionData: SessionReportData = {
     room: {
@@ -92,6 +99,8 @@ describe('ExportSessionReportUseCase - File Acceptance & Content Comparison', ()
         name: 'Ana Souza',
         matricula: '2026001',
         attendanceStatus: 'PRESENT',
+        role: 'COORDINATOR',
+        roleScore: 9.5,
         tags: ['Participativo', 'Liderança'],
         evaluationStatus: EvaluationStatus.SUBMITTED,
         appliedBonus: 9.5,
@@ -105,6 +114,8 @@ describe('ExportSessionReportUseCase - File Acceptance & Content Comparison', ()
         name: 'Bruno Lima',
         matricula: '2026002',
         attendanceStatus: 'LATE',
+        role: 'BOARD_SECRETARY',
+        roleScore: 8.0,
         tags: ['Atraso justificado'],
         evaluationStatus: EvaluationStatus.DRAFT,
         appliedBonus: null,
@@ -118,6 +129,8 @@ describe('ExportSessionReportUseCase - File Acceptance & Content Comparison', ()
         name: 'Carlos Dias',
         matricula: '2026003',
         attendanceStatus: 'EXCUSED',
+        role: 'TABLE_SECRETARY',
+        roleScore: null,
         tags: [],
         evaluationStatus: null,
         appliedBonus: null,
@@ -128,6 +141,8 @@ describe('ExportSessionReportUseCase - File Acceptance & Content Comparison', ()
         name: 'Daniela Castro',
         matricula: null,
         attendanceStatus: 'ABSENT',
+        role: null,
+        roleScore: null,
         tags: ['Falta'],
         evaluationStatus: EvaluationStatus.SUBMITTED,
         appliedBonus: null,
@@ -138,6 +153,8 @@ describe('ExportSessionReportUseCase - File Acceptance & Content Comparison', ()
         name: 'Eduardo Ramos',
         matricula: null,
         attendanceStatus: null,
+        role: null,
+        roleScore: null,
         tags: [],
         evaluationStatus: null,
         appliedBonus: null,
@@ -160,10 +177,9 @@ describe('ExportSessionReportUseCase - File Acceptance & Content Comparison', ()
     reportRepository = {
       getSessionReportData: jest.fn().mockResolvedValue(fullSessionData),
     };
-    const reportGenerator = new ReportFileService(
-      new PdfmakeReportRenderer(),
-      new ExceljsReportRenderer(),
-    );
+    const pdfRenderer = new PdfmakeReportRenderer();
+    const pdfRenderSpy = jest.spyOn(pdfRenderer, 'render');
+    const reportGenerator = new ReportFileService(pdfRenderer, new ExceljsReportRenderer());
     const getProblemGrades = {
       executeWithSessionGrades: jest.fn().mockResolvedValue(officialGrades),
     };
@@ -183,14 +199,37 @@ describe('ExportSessionReportUseCase - File Acceptance & Content Comparison', ()
       format: ReportFileFormat.XLSX,
       tutorId: 'tutor-1',
     });
+    const anonymizedXlsxReport = await useCase.execute({
+      sessionId: 'sess-301',
+      format: ReportFileFormat.XLSX,
+      tutorId: 'tutor-1',
+      ocultarNome: true,
+    });
+    await useCase.execute({
+      sessionId: 'sess-301',
+      format: ReportFileFormat.PDF,
+      tutorId: 'tutor-1',
+      ocultarNome: true,
+    });
+    anonymizedPdfDocument = pdfRenderSpy.mock.calls[1]![0];
+    pdfRenderSpy.mockRestore();
     workbook = new Workbook();
     await workbook.xlsx.load(
       xlsxReport.content as unknown as Parameters<typeof workbook.xlsx.load>[0],
     );
+    anonymizedWorkbook = new Workbook();
+    await anonymizedWorkbook.xlsx.load(
+      anonymizedXlsxReport.content as unknown as Parameters<typeof workbook.xlsx.load>[0],
+    );
   }, 30000);
 
-  const sheetRow = (sheetName: string, rowNumber: number, columns: number) => {
-    const row = workbook.getWorksheet(sheetName)!.getRow(rowNumber);
+  const sheetRow = (
+    sheetName: string,
+    rowNumber: number,
+    columns: number,
+    targetWorkbook: Workbook = workbook,
+  ) => {
+    const row = targetWorkbook.getWorksheet(sheetName)!.getRow(rowNumber);
     return Array.from({ length: columns }, (_, index) => row.getCell(index + 1).value);
   };
 
@@ -199,11 +238,15 @@ describe('ExportSessionReportUseCase - File Acceptance & Content Comparison', ()
       expect(sessionAccess.assertTutorCanAccessSessionById.mock.calls).toEqual([
         ['sess-301', 'tutor-1'],
         ['sess-301', 'tutor-1'],
+        ['sess-301', 'tutor-1'],
+        ['sess-301', 'tutor-1'],
       ]);
     });
 
     it('loads the session data from the room of the authorized session', () => {
       expect(reportRepository.getSessionReportData.mock.calls).toEqual([
+        ['sess-301', 'room-101'],
+        ['sess-301', 'room-101'],
         ['sess-301', 'room-101'],
         ['sess-301', 'room-101'],
       ]);
@@ -271,45 +314,106 @@ describe('ExportSessionReportUseCase - File Acceptance & Content Comparison', ()
       ]).toEqual(['Dados da sessão', 'Turma', 'Turma A — Medicina 2026.2']);
     });
 
-    it('writes the six table headers on row 8', () => {
-      expect(sheetRow('Dados da sessão', 8, 6)).toEqual([
+    it('writes the seven table headers on row 8', () => {
+      expect(sheetRow('Dados da sessão', 8, 7)).toEqual([
         'Aluno',
         'Matrícula',
         'Chamada',
+        'Papel',
         'Marcações',
         'Situação da nota',
         'Nota',
       ]);
     });
 
-    it('fills no cell beyond the six header columns', () => {
-      expect(workbook.getWorksheet('Dados da sessão')!.getRow(8).cellCount).toBe(6);
+    it('fills no cell beyond the seven header columns', () => {
+      expect(workbook.getWorksheet('Dados da sessão')!.getRow(8).cellCount).toBe(7);
     });
 
     it.each([
       [
         'Ana Souza',
         9,
-        ['Ana Souza', '2026001', 'Presente', 'Participativo, Liderança', 'Nota enviada', 9],
+        [
+          'Ana Souza',
+          '2026001',
+          'Presente',
+          'Coordenador',
+          'Participativo, Liderança',
+          'Nota enviada',
+          9,
+        ],
       ],
       [
         'Bruno Lima',
         10,
-        ['Bruno Lima', '2026002', 'Atrasado', 'Atraso justificado', 'Rascunho', null],
+        [
+          'Bruno Lima',
+          '2026002',
+          'Atrasado',
+          'Secretário do quadro',
+          'Atraso justificado',
+          'Rascunho',
+          null,
+        ],
       ],
       [
         'Carlos Dias',
         11,
-        ['Carlos Dias', '2026003', 'Justificado', null, 'Falta justificada', null],
+        [
+          'Carlos Dias',
+          '2026003',
+          'Justificado',
+          'Secretário da mesa',
+          null,
+          'Falta justificada',
+          null,
+        ],
       ],
-      ['Daniela Castro', 12, ['Daniela Castro', null, 'Ausente', 'Falta', 'Ausente', 0]],
+      ['Daniela Castro', 12, ['Daniela Castro', null, 'Ausente', null, 'Falta', 'Ausente', 0]],
       [
         'Eduardo Ramos',
         13,
-        ['Eduardo Ramos', null, 'Não registrada', null, 'Não registrada', null],
+        ['Eduardo Ramos', null, 'Não registrada', null, null, 'Não registrada', null],
       ],
     ])('writes the session data of %s on row %i', (_name, rowNumber, values) => {
-      expect(sheetRow('Dados da sessão', rowNumber, 6)).toEqual(values);
+      expect(sheetRow('Dados da sessão', rowNumber, 7)).toEqual(values);
+    });
+  });
+
+  describe('anonymized export (ocultarNome: true)', () => {
+    it('omits both Aluno and Papel columns from the Excel worksheet', () => {
+      expect(sheetRow('Dados da sessão', 8, 5, anonymizedWorkbook)).toEqual([
+        'Matrícula',
+        'Chamada',
+        'Marcações',
+        'Situação da nota',
+        'Nota',
+      ]);
+      expect(anonymizedWorkbook.getWorksheet('Dados da sessão')!.getRow(8).cellCount).toBe(5);
+      expect(sheetRow('Dados da sessão', 9, 5, anonymizedWorkbook)).toEqual([
+        '2026001',
+        'Presente',
+        'Participativo, Liderança',
+        'Nota enviada',
+        9,
+      ]);
+    });
+
+    it('omits both Aluno and Papel columns and role labels from the PDF definition', () => {
+      const pdfDefinition = buildPdfDefinition(anonymizedPdfDocument, '<svg/>');
+      const content = pdfDefinition.content as Array<{
+        table?: { body: Array<Array<{ text?: string }>> };
+      }>;
+      const dataTable = content.find((item) => item?.table?.body)?.table;
+      const headers = dataTable?.body[0]?.map((cell) => cell.text);
+      const serialized = JSON.stringify(pdfDefinition.content);
+
+      expect(headers).toEqual(['Matrícula', 'Chamada', 'Marcações', 'Situação da nota', 'Nota']);
+      expect(serialized).not.toMatch(
+        /Ana Souza|Bruno Lima|Carlos Dias|Papel|Coordenador|Secretário do quadro|Secretário da mesa/,
+      );
+      expect(serialized).toContain('2026001');
     });
   });
 
