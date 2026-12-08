@@ -36,7 +36,10 @@ function useSyncAccountPreferences(
 
   useEffect(() => {
     stateRef.current.activeUserId = userId;
+    stateRef.current.accountSeq += 1;
     stateRef.current.mutationSeq += 1;
+    stateRef.current.pendingCount = 0;
+    stateRef.current.pendingQueue = null;
     const startSeq = stateRef.current.mutationSeq;
     setErrorMessage(null);
     setIsSaving(false);
@@ -88,9 +91,12 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
 
   const stateRef = useRef({
     activeUserId: userId,
+    accountSeq: 0,
     confirmed: preferences,
     current: preferences,
     mutationSeq: 0,
+    pendingCount: 0,
+    pendingQueue: null as Promise<void> | null,
   });
 
   useSyncAccountPreferences(userId, stateRef, {
@@ -102,7 +108,6 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
 
   const actions = usePreferencesActions({
     userId,
-    isSaving,
     stateRef,
     setPreferences,
     setIsSaving,

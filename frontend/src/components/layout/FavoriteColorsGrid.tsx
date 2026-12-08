@@ -1,11 +1,47 @@
-import { type KeyboardEvent, useRef } from 'react';
+import { type KeyboardEvent, type RefObject, useEffect, useRef } from 'react';
 import { CheckIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { FAVORITE_COLORS_LIMIT_MESSAGE } from '@/contexts/preferencesContext';
 import { cn } from '@/utils/cn';
 import { getBestContrastColor } from '@/utils/colorMath';
 import { getNextGridIndex } from '@/utils/gridNavigation';
 import { getColorDisplayName, MAX_FAVORITE_COLORS, normalizeHexColor } from '@/utils/themePalette';
 
 const FAVORITE_SWATCH_COLUMNS = 5;
+
+type PendingFocusTarget = {
+  hex: string;
+  index: number;
+};
+
+function useFavoriteRemovalFocus(
+  favorites: readonly string[],
+  buttonsRef: RefObject<Array<HTMLButtonElement | null>>,
+  emptyStateRef: RefObject<HTMLParagraphElement | null>,
+) {
+  const pendingFocusRef = useRef<PendingFocusTarget | null>(null);
+
+  useEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (!pending || favorites.includes(pending.hex)) return;
+    pendingFocusRef.current = null;
+
+    if (favorites.length === 0) {
+      emptyStateRef.current?.focus();
+      return;
+    }
+    const nextIndex = Math.min(pending.index, favorites.length - 1);
+    buttonsRef.current[nextIndex]?.focus();
+  }, [favorites, buttonsRef, emptyStateRef]);
+
+  return {
+    scheduleFocusAfterRemove: (hex: string, index: number) => {
+      pendingFocusRef.current = { hex, index };
+    },
+    clearPendingFocus: () => {
+      pendingFocusRef.current = null;
+    },
+  };
+}
 
 function RemoveFavoriteButton({
   displayName,
@@ -24,9 +60,9 @@ function RemoveFavoriteButton({
         event.stopPropagation();
         onRemove();
       }}
-      className="absolute -top-1.5 -right-1.5 z-10 flex size-4 items-center justify-center rounded-full border border-border bg-elevated text-ink shadow-xs transition-colors duration-150 hover:border-danger hover:bg-danger-soft hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-accent"
+      className="absolute -top-1.5 -right-1.5 z-10 flex size-5 items-center justify-center rounded-full border border-border bg-elevated text-ink shadow-xs transition-colors duration-150 after:absolute after:-inset-1 after:rounded-full after:content-[''] hover:border-danger hover:bg-danger-soft hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-accent"
     >
-      <XMarkIcon className="size-2.5" strokeWidth={2.5} aria-hidden />
+      <XMarkIcon className="size-3" strokeWidth={2.5} aria-hidden />
     </button>
   );
 }
@@ -49,7 +85,7 @@ function FavoriteColorSwatch({
   const displayName = getColorDisplayName(hex);
 
   return (
-    <div className="group relative">
+    <div className="relative">
       <button
         ref={buttonRef}
         type="button"
@@ -93,9 +129,17 @@ function FavoriteColorsHeader({
   );
 }
 
-function FavoriteColorsEmptyState() {
+function FavoriteColorsEmptyState({
+  emptyStateRef,
+}: {
+  emptyStateRef: RefObject<HTMLParagraphElement | null>;
+}) {
   return (
-    <p className="mt-2 rounded-xl border border-dashed border-border bg-subtle/40 px-3 py-2.5 text-xs text-muted">
+    <p
+      ref={emptyStateRef}
+      tabIndex={-1}
+      className="mt-2 rounded-xl border border-dashed border-border bg-subtle/40 px-3 py-2.5 text-xs text-muted focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent"
+    >
       Nenhuma cor favorita salva. Clique em Favoritar para guardar até {MAX_FAVORITE_COLORS} cores.
     </p>
   );
@@ -108,8 +152,48 @@ function FavoriteColorsLimitNotice() {
       role="status"
       className="mt-2 rounded-lg border border-warning-line/60 bg-warning-soft px-2.5 py-1.5 text-[11px] font-medium text-warning"
     >
-      Limite de {MAX_FAVORITE_COLORS} cores favoritas atingido. Remova uma cor para salvar outra.
+      {FAVORITE_COLORS_LIMIT_MESSAGE}
     </p>
+  );
+}
+
+type FavoriteColorsListProps = {
+  favorites: readonly string[];
+  normalizedSelected: string;
+  buttonsRef: RefObject<Array<HTMLButtonElement | null>>;
+  onSelect: (hex: string) => void;
+  onRemove: (hex: string, index: number) => void;
+  onKeyDown: (event: KeyboardEvent<HTMLButtonElement>, index: number) => void;
+};
+
+function FavoriteColorsList({
+  favorites,
+  normalizedSelected,
+  buttonsRef,
+  onSelect,
+  onRemove,
+  onKeyDown,
+}: FavoriteColorsListProps) {
+  return (
+    <div
+      role="radiogroup"
+      aria-labelledby="appearance-favorite-colors-label"
+      className="mt-2 grid grid-cols-5 gap-2.5"
+    >
+      {favorites.map((hex, index) => (
+        <FavoriteColorSwatch
+          key={hex}
+          hex={hex}
+          isSelected={normalizedSelected === hex}
+          buttonRef={(el) => {
+            buttonsRef.current[index] = el;
+          }}
+          onSelect={() => onSelect(hex)}
+          onRemove={() => onRemove(hex, index)}
+          onKeyDown={(event) => onKeyDown(event, index)}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -129,6 +213,12 @@ export function FavoriteColorsGrid({
   onRemove,
 }: FavoriteColorsGridProps) {
   const buttonsRef = useRef<Array<HTMLButtonElement | null>>([]);
+  const emptyStateRef = useRef<HTMLParagraphElement | null>(null);
+  const { scheduleFocusAfterRemove, clearPendingFocus } = useFavoriteRemovalFocus(
+    favorites,
+    buttonsRef,
+    emptyStateRef,
+  );
   const normalizedSelected = normalizeHexColor(selectedHex);
   const isLimitNoticeActive = showLimitNotice && favorites.length >= MAX_FAVORITE_COLORS;
 
@@ -139,31 +229,30 @@ export function FavoriteColorsGrid({
     buttonsRef.current[nextIndex]?.focus();
   }
 
+  function handleSelect(hex: string) {
+    clearPendingFocus();
+    onSelect(hex);
+  }
+
+  function handleRemove(hex: string, index: number) {
+    scheduleFocusAfterRemove(hex, index);
+    onRemove(hex);
+  }
+
   return (
     <div className="mt-4">
       <FavoriteColorsHeader count={favorites.length} highlightLimit={isLimitNoticeActive} />
       {favorites.length === 0 ? (
-        <FavoriteColorsEmptyState />
+        <FavoriteColorsEmptyState emptyStateRef={emptyStateRef} />
       ) : (
-        <div
-          role="radiogroup"
-          aria-labelledby="appearance-favorite-colors-label"
-          className="mt-2 grid grid-cols-5 gap-2.5"
-        >
-          {favorites.map((hex, index) => (
-            <FavoriteColorSwatch
-              key={hex}
-              hex={hex}
-              isSelected={normalizedSelected === hex}
-              buttonRef={(el) => {
-                buttonsRef.current[index] = el;
-              }}
-              onSelect={() => onSelect(hex)}
-              onRemove={() => onRemove(hex)}
-              onKeyDown={(event) => handleKeyDown(event, index)}
-            />
-          ))}
-        </div>
+        <FavoriteColorsList
+          favorites={favorites}
+          normalizedSelected={normalizedSelected}
+          buttonsRef={buttonsRef}
+          onSelect={handleSelect}
+          onRemove={handleRemove}
+          onKeyDown={handleKeyDown}
+        />
       )}
       {isLimitNoticeActive && <FavoriteColorsLimitNotice />}
     </div>

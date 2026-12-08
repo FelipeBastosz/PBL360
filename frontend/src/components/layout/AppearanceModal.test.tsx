@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_PREFERENCES_CONTEXT,
+  FAVORITE_COLORS_LIMIT_MESSAGE,
   PreferencesContext,
   type PreferencesContextValue,
 } from '@/contexts/preferencesContext';
@@ -119,7 +120,9 @@ describe('AppearanceModal', () => {
       },
     );
 
-    await user.click(screen.getByRole('button', { name: 'Favoritar cor Verde Petróleo' }));
+    const favoriteToggle = screen.getByRole('button', { name: 'Favoritar cor Verde Petróleo' });
+    expect(favoriteToggle).toHaveAttribute('aria-pressed', 'false');
+    await user.click(favoriteToggle);
     expect(value.toggleFavoriteColor).toHaveBeenCalledWith('#0F766E');
 
     await user.click(screen.getByRole('radio', { name: 'Aplicar cor favorita #1E88E5' }));
@@ -127,6 +130,23 @@ describe('AppearanceModal', () => {
 
     await user.click(screen.getByRole('button', { name: 'Remover #1E88E5 das cores favoritas' }));
     expect(value.removeFavoriteColor).toHaveBeenCalledWith('#1E88E5');
+  });
+
+  it('keeps constant aria-label with aria-pressed="true" when active color is already favorited', () => {
+    renderModal(
+      { isOpen: true },
+      {
+        preferences: {
+          tema: 'ESCURO',
+          cor: '#1E88E5',
+          coresFavoritas: ['#1E88E5'],
+        },
+      },
+    );
+
+    const favoriteToggle = screen.getByRole('button', { name: 'Favoritar cor #1E88E5' });
+    expect(favoriteToggle).toHaveAttribute('aria-pressed', 'true');
+    expect(favoriteToggle).toHaveAttribute('title', 'Remover dos favoritos');
   });
 
   it('shows favorite limit notice on demand and clears it when the modal closes and reopens', async () => {
@@ -153,7 +173,7 @@ describe('AppearanceModal', () => {
 
     await user.click(screen.getByRole('button', { name: 'Favoritar cor Azul Padrão' }));
     expect(value.toggleFavoriteColor).not.toHaveBeenCalled();
-    expect(screen.getByRole('status')).toHaveTextContent(/limite de 10 cores favoritas atingido/i);
+    expect(screen.getByRole('status')).toHaveTextContent(FAVORITE_COLORS_LIMIT_MESSAGE);
 
     // Close and reopen the modal: notice must be cleared
     rerender(

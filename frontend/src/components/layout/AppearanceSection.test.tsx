@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_PREFERENCES_CONTEXT,
+  FAVORITE_COLORS_LIMIT_MESSAGE,
   PreferencesContext,
   type PreferencesContextValue,
 } from '@/contexts/preferencesContext';
@@ -332,12 +333,12 @@ describe('AppearanceSection', () => {
     await user.click(screen.getByRole('radio', { name: 'Verde Petróleo' }));
     const favButton = screen.getByRole('button', { name: 'Favoritar cor Verde Petróleo' });
     expect(favButton).toHaveAttribute('aria-pressed', 'false');
+    expect(favButton).toHaveAttribute('title', 'Favoritar cor atual');
     await user.click(favButton);
 
-    expect(screen.getByRole('button', { name: 'Desfavoritar cor Verde Petróleo' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    const activeFavButton = screen.getByRole('button', { name: 'Favoritar cor Verde Petróleo' });
+    expect(activeFavButton).toHaveAttribute('aria-pressed', 'true');
+    expect(activeFavButton).toHaveAttribute('title', 'Remover dos favoritos');
 
     // Favorite a custom color via HEX input
     const hexInput = screen.getByLabelText('Código hexadecimal da cor');
@@ -425,7 +426,7 @@ describe('AppearanceSection', () => {
     await user.click(favButton);
 
     expect(value.toggleFavoriteColor).not.toHaveBeenCalled();
-    expect(screen.getByRole('status')).toHaveTextContent(/limite de 10 cores favoritas atingido/i);
+    expect(screen.getByRole('status')).toHaveTextContent(FAVORITE_COLORS_LIMIT_MESSAGE);
 
     // Selecting an already-favorited color clears the notice automatically
     await user.click(screen.getByRole('radio', { name: 'Aplicar cor favorita #FFFF00' }));
@@ -441,7 +442,7 @@ describe('AppearanceSection', () => {
     );
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Favoritar cor Azul Padrão' }));
-    expect(screen.getByRole('status')).toHaveTextContent(/limite de 10 cores favoritas atingido/i);
+    expect(screen.getByRole('status')).toHaveTextContent(FAVORITE_COLORS_LIMIT_MESSAGE);
 
     await user.click(screen.getByRole('button', { name: 'Remover #111111 das cores favoritas' }));
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
@@ -449,11 +450,84 @@ describe('AppearanceSection', () => {
 
     // High-contrast dark check icon remains applied on light favorite swatches like #FFFF00
     await user.click(screen.getByRole('radio', { name: 'Aplicar cor favorita #FFFF00' }));
-    const unfavoriteBtn = screen.getByRole('button', { name: 'Desfavoritar cor #FFFF00' });
-    expect(unfavoriteBtn).toBeEnabled();
-    expect(unfavoriteBtn).toHaveAttribute('aria-pressed', 'true');
+    const favoriteBtn = screen.getByRole('button', { name: 'Favoritar cor #FFFF00' });
+    expect(favoriteBtn).toBeEnabled();
+    expect(favoriteBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(favoriteBtn).toHaveAttribute('title', 'Remover dos favoritos');
     expect(screen.getByRole('radio', { name: 'Aplicar cor favorita #FFFF00' })).toHaveStyle({
       color: 'rgb(15, 23, 42)',
     });
+  });
+
+  it('restores focus cleanly after removing middle, last, and only favorite colors via keyboard', async () => {
+    const user = userEvent.setup();
+    render(
+      <StatefulAppearanceHarness
+        initial={{
+          tema: 'CLARO',
+          cor: '#000077',
+          coresFavoritas: ['#0F766E', '#1E88E5', '#FFFF00'],
+        }}
+      />,
+    );
+
+    // Removing the middle item (#1E88E5) via Enter moves focus to the swatch now at index 1 (#FFFF00)
+    const removeMiddle = screen.getByRole('button', {
+      name: 'Remover #1E88E5 das cores favoritas',
+    });
+    act(() => {
+      removeMiddle.focus();
+    });
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('radio', { name: 'Aplicar cor favorita #FFFF00' })).toHaveFocus();
+
+    // Removing the last item (#FFFF00) via Space moves focus to the previous swatch (Verde Petróleo)
+    const removeLast = screen.getByRole('button', {
+      name: 'Remover #FFFF00 das cores favoritas',
+    });
+    act(() => {
+      removeLast.focus();
+    });
+    await user.keyboard(' ');
+    expect(
+      screen.getByRole('radio', { name: 'Aplicar cor favorita Verde Petróleo' }),
+    ).toHaveFocus();
+
+    // Removing the only remaining item moves focus to the empty state paragraph instead of document.body
+    const removeOnly = screen.getByRole('button', {
+      name: 'Remover Verde Petróleo das cores favoritas',
+    });
+    act(() => {
+      removeOnly.focus();
+    });
+    await user.keyboard('{Enter}');
+    const emptyState = screen.getByText(/nenhuma cor favorita salva/i);
+    expect(emptyState).toHaveFocus();
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('does not steal focus when favorite colors change externally', () => {
+    const { rerender, value } = renderSection({
+      preferences: { tema: 'CLARO', cor: '#000077', coresFavoritas: ['#0F766E'] },
+    });
+
+    const hexInput = screen.getByLabelText('Código hexadecimal da cor');
+    act(() => {
+      hexInput.focus();
+    });
+    expect(hexInput).toHaveFocus();
+
+    rerender(
+      <PreferencesContext.Provider
+        value={{
+          ...value,
+          preferences: { tema: 'CLARO', cor: '#000077', coresFavoritas: [] },
+        }}
+      >
+        <AppearanceSection />
+      </PreferencesContext.Provider>,
+    );
+
+    expect(hexInput).toHaveFocus();
   });
 });

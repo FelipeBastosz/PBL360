@@ -383,8 +383,11 @@ test.describe('Theme and color persistence, error handling, isolation, and keybo
         res.ok() &&
         res.request().postData()?.includes('coresFavoritas') === true,
     );
-    await page.getByRole('button', { name: 'Favoritar cor Verde Petróleo' }).click();
+    const presetFavoriteBtn = page.getByRole('button', { name: 'Favoritar cor Verde Petróleo' });
+    await expect(presetFavoriteBtn).toHaveAttribute('aria-pressed', 'false');
+    await presetFavoriteBtn.click();
     await saveFirstFavorite;
+    await expect(presetFavoriteBtn).toHaveAttribute('aria-pressed', 'true');
 
     // Enter custom color #1E88E5 and favorite it
     const saveCustomColor = page.waitForResponse(
@@ -404,8 +407,11 @@ test.describe('Theme and color persistence, error handling, isolation, and keybo
         res.ok() &&
         res.request().postData()?.includes('coresFavoritas') === true,
     );
-    await page.getByRole('button', { name: 'Favoritar cor #1E88E5' }).click();
+    const customFavoriteBtn = page.getByRole('button', { name: 'Favoritar cor #1E88E5' });
+    await expect(customFavoriteBtn).toHaveAttribute('aria-pressed', 'false');
+    await customFavoriteBtn.click();
     await saveSecondFavorite;
+    await expect(customFavoriteBtn).toHaveAttribute('aria-pressed', 'true');
 
     const favoritesGroup = page.getByRole('radiogroup', { name: 'Cores favoritas' });
     await expect(favoritesGroup.getByRole('radio')).toHaveCount(2);

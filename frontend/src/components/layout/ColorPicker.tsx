@@ -84,7 +84,7 @@ function FavoriteColorToggleButton({
   onToggle: () => void;
 }) {
   const colorName = getColorDisplayName(colorHex);
-  const ariaLabel = isFavorite ? `Desfavoritar cor ${colorName}` : `Favoritar cor ${colorName}`;
+  const ariaLabel = `Favoritar cor ${colorName}`;
   const title = isFavorite ? 'Remover dos favoritos' : 'Favoritar cor atual';
 
   return (
