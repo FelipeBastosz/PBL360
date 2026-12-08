@@ -35,7 +35,7 @@ function FeedbackCardHeader({ autor, criadoEm, subtitle, nota, novo }: FeedbackC
   return (
     <header className="flex items-start justify-between gap-3">
       <div className="flex items-center gap-3 min-w-0">
-        <UserAvatar user={{ id: autor.id, nome: autor.nome, possuiFoto: false }} />
+        <UserAvatar user={{ id: autor.id, nome: autor.nome, possuiFoto: true }} />
         <div className="flex flex-col min-w-0">
           <span className="truncate text-sm font-semibold text-ink">{autor.nome}</span>
           {subtitle ? (

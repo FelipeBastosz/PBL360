@@ -7,7 +7,6 @@ type ChatContactSectionProps = {
   contacts: ChatContact[];
   selectedId: string | null;
   seen: SeenMap;
-  canSeePhotos: boolean;
   onSelect: (contactId: string) => void;
 };
 
@@ -16,7 +15,6 @@ export function ChatContactSection({
   contacts,
   selectedId,
   seen,
-  canSeePhotos,
   onSelect,
 }: ChatContactSectionProps) {
   if (contacts.length === 0) return null;
@@ -36,7 +34,6 @@ export function ChatContactSection({
               contact.conversation &&
               hasUnreadMessage(contact.conversation, seen[contact.conversation.id]),
             )}
-            canSeePhoto={canSeePhotos}
             onSelect={onSelect}
           />
         ))}

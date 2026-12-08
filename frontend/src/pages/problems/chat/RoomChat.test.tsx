@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearUserPhotoCache } from '@/hooks/useUserPhoto';
 import { ApiError } from '@/services/apiError';
 import { conversationService } from '@/services/conversation.service';
 import { roomService } from '@/services/room.service';
+import { userService } from '@/services/user.service';
 import type { ChatMessage, Conversation } from '@/types/conversation';
 import type { RoomStudent, RoomTutor } from '@/types/room';
 import { RoomChat } from './RoomChat';
@@ -19,6 +21,10 @@ vi.mock('@/services/conversation.service', () => ({
 
 vi.mock('@/services/room.service', () => ({
   roomService: { listStudents: vi.fn(), listTutors: vi.fn() },
+}));
+
+vi.mock('@/services/user.service', () => ({
+  userService: { getPhoto: vi.fn() },
 }));
 
 const student = (id: string, nome: string): RoomStudent => ({
@@ -72,6 +78,8 @@ describe('RoomChat', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    clearUserPhotoCache();
+    vi.mocked(userService.getPhoto).mockRejectedValue(new ApiError(404, ['Foto não encontrada.']));
     vi.mocked(conversationService.listForRoom).mockResolvedValue([anaConversation]);
     vi.mocked(conversationService.listMessages).mockResolvedValue({
       itens: [anaMessage],
@@ -101,6 +109,35 @@ describe('RoomChat', () => {
     const everyone = within(dialog).getByRole('region', { name: 'Todos os alunos' });
     expect(within(everyone).getByText('Bruno Carvalho')).toBeInTheDocument();
     expect(roomService.listTutors).not.toHaveBeenCalled();
+  });
+
+  it('shows the photo of a student before any conversation starts', async () => {
+    vi.mocked(userService.getPhoto).mockResolvedValue(new Blob(['photo'], { type: 'image/png' }));
+    renderChat();
+    const dialog = await openChat();
+
+    const everyone = await within(dialog).findByRole('region', { name: 'Todos os alunos' });
+    expect(
+      await within(everyone).findByRole('img', { name: 'Foto de Bruno Carvalho' }),
+    ).toBeInTheDocument();
+
+    await userEvent.click(within(everyone).getByRole('button', { name: /bruno carvalho/i }));
+
+    expect(
+      await within(dialog).findAllByRole('img', { name: 'Foto de Bruno Carvalho' }),
+    ).toHaveLength(2);
+    expect(conversationService.open).not.toHaveBeenCalled();
+  });
+
+  it('keeps the initials when a student without a conversation has no photo', async () => {
+    renderChat();
+    const dialog = await openChat();
+
+    const everyone = await within(dialog).findByRole('region', { name: 'Todos os alunos' });
+
+    expect(userService.getPhoto).toHaveBeenCalledWith('bruno');
+    expect(within(everyone).getByText('BC')).toBeInTheDocument();
+    expect(within(everyone).queryByRole('img')).not.toBeInTheDocument();
   });
 
   it('clears the new message flag when opening a student conversation', async () => {
@@ -218,6 +255,19 @@ describe('RoomChat', () => {
     expect(within(tutorsSection).getByText('Professor responsável')).toBeInTheDocument();
     expect(within(tutorsSection).getByText('Professor colaborador')).toBeInTheDocument();
     expect(roomService.listStudents).not.toHaveBeenCalled();
+  });
+
+  it('shows the photo of a tutor to a student before any conversation starts', async () => {
+    vi.mocked(conversationService.listForRoom).mockResolvedValue([]);
+    vi.mocked(userService.getPhoto).mockResolvedValue(new Blob(['photo'], { type: 'image/png' }));
+    renderChat(false);
+    const dialog = await openChat();
+
+    await userEvent.click(await within(dialog).findByRole('button', { name: /marina alves/i }));
+
+    expect(
+      await within(dialog).findAllByRole('img', { name: 'Foto de Marina Alves' }),
+    ).toHaveLength(2);
   });
 
   it('shows the error when the participants cannot be loaded', async () => {

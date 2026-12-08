@@ -38,6 +38,16 @@ describe('buildChatContacts', () => {
     expect(contacts.find((c) => c.id === 'a')).toMatchObject({ possuiFoto: true });
     expect(contacts.find((c) => c.id === 'b')).toMatchObject({ conversation: null });
   });
+
+  it('assumes a photo only while there is no conversation to tell', () => {
+    const conversation = conversationWith('a', null);
+    conversation.interlocutor.possuiFoto = false;
+
+    const contacts = buildChatContacts(people, [conversation]);
+
+    expect(contacts.find((c) => c.id === 'a')).toMatchObject({ possuiFoto: false });
+    expect(contacts.find((c) => c.id === 'b')).toMatchObject({ possuiFoto: true });
+  });
 });
 
 describe('splitContacts', () => {

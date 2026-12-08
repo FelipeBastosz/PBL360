@@ -1,9 +1,31 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearUserPhotoCache } from '@/hooks/useUserPhoto';
+import { ApiError } from '@/services/apiError';
+import { userService } from '@/services/user.service';
 import { FeedbackCard } from './FeedbackCard';
+
+vi.mock('@/services/user.service', () => ({
+  userService: { getPhoto: vi.fn() },
+}));
 
 describe('FeedbackCard', () => {
   const baseAuthor = { id: 'prof-1', nome: 'Prof. Ana Martins' };
+
+  beforeEach(() => {
+    clearUserPhotoCache();
+    vi.mocked(userService.getPhoto).mockRejectedValue(new ApiError(404, ['Foto não encontrada.']));
+  });
+
+  it('shows the photo of the author', async () => {
+    vi.mocked(userService.getPhoto).mockResolvedValue(new Blob(['photo'], { type: 'image/png' }));
+    render(<FeedbackCard autor={baseAuthor} texto="Muito bem." criadoEm="2026-04-10T14:30:00Z" />);
+
+    expect(
+      await screen.findByRole('img', { name: 'Foto de Prof. Ana Martins' }),
+    ).toBeInTheDocument();
+    expect(userService.getPhoto).toHaveBeenCalledWith('prof-1');
+  });
 
   it('renders author, date, and feedback text', () => {
     render(
