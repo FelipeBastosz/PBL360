@@ -107,9 +107,8 @@ npm run start:dev
 A API fica em <http://localhost:3000/api>, com recarga automática a cada arquivo salvo.
 
 A documentação interativa (Swagger UI) fica em <http://localhost:3000/api/docs>, e o
-OpenAPI em JSON em <http://localhost:3000/api/docs/json>. Com `NODE_ENV=production` ela não é
-publicada. Ela é gerada a partir dos
-decoradores dos controllers e dos DTOs — endpoint novo sem `@Api*` entra no documento
+OpenAPI em JSON em <http://localhost:3000/api/docs/json>, inclusive com `NODE_ENV=production`.
+Ela é gerada a partir dos decoradores dos controllers e dos DTOs — endpoint novo sem `@Api*` entra no documento
 sem descrição, sem exemplo e sem os status que ele responde.
 
 ### 7. Verifique que está tudo de pé

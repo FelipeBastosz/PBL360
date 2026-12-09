@@ -39,8 +39,5 @@ export const configureApp = (app: NestExpressApplication): void => {
   app.enableCors({ origin: config.getOrThrow<string[]>('app.corsOrigin') });
   app.useWebSocketAdapter(new CorsIoAdapter(app, config.getOrThrow<string[]>('app.corsOrigin')));
   configurePipesAndFilters(app);
-
-  if (config.get<string>('app.env') !== 'production') {
-    setupSwagger(app, `${apiPrefix}/docs`);
-  }
+  setupSwagger(app, `${apiPrefix}/docs`);
 };
