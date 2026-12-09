@@ -135,7 +135,7 @@ describe('configureApp', () => {
   });
 
   describe('environment defaults', () => {
-    it('sets up Swagger outside production', () => {
+    it('sets up Swagger in development', () => {
       const { app } = createApp('development', 'v1');
 
       expect(jest.mocked(setupSwagger).mock.calls).toEqual([[app, 'v1/docs']]);
@@ -153,10 +153,10 @@ describe('configureApp', () => {
       expect(app.setGlobalPrefix.mock.calls).toEqual([['api']]);
     });
 
-    it('omits Swagger in production', () => {
-      createApp('production');
+    it('sets up Swagger in production', () => {
+      const { app } = createApp('production');
 
-      expect(jest.mocked(setupSwagger).mock.calls).toEqual([]);
+      expect(jest.mocked(setupSwagger).mock.calls).toEqual([[app, 'api/docs']]);
     });
   });
 });
