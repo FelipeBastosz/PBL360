@@ -6,7 +6,6 @@ import { DataSource } from 'typeorm';
 import { Workbook } from 'exceljs';
 import { UserType } from '@/users/domain/enums/user-type.enum';
 import { AttendanceStatus } from '@/sessions/domain/enums/attendance-status.enum';
-import { SessionRole } from '@/sessions/domain/enums/session-role.enum';
 import {
   PDF_REPORT_RENDERER,
   XLSX_REPORT_RENDERER,
@@ -151,6 +150,11 @@ describe('Session report export (e2e)', () => {
         notaPapel: 5,
       })
       .expect(200);
+    await api(app, owner)
+      .put(`/sessoes/${sessionId}/papeis/${studentJoao.id}`, {
+        papel: 'SECRETARIO_QUADRO',
+      })
+      .expect(200);
 
     // Observation tags: Ana has tag
     const [tag] = await db.query<[{ id: string }]>(
@@ -229,6 +233,27 @@ describe('Session report export (e2e)', () => {
     expect(buffer.length).toBeGreaterThan(1000);
   });
 
+  it('exports an anonymized PDF without names or roles', async () => {
+    const pdfDocument = jest.spyOn(app.get<ReportRenderer>(PDF_REPORT_RENDERER), 'render');
+    const res = await api(app, owner)
+      .get(`${exportPath(sessionId, 'PDF')}&ocultarNome=true&mostrarFeedBack=true`)
+      .buffer(true)
+      .parse(binaryParser)
+      .expect(200)
+      .expect('Content-Type', /application\/pdf/)
+      .expect('Content-Disposition', /attachment;.*filename="relatorio-sessao-p1-s1\.pdf"/);
+
+    const buffer = res.body as Buffer;
+    expect(buffer.subarray(0, 5).toString('utf8')).toBe('%PDF-');
+    expect(buffer.length).toBeGreaterThan(1000);
+    const reportDocument = pdfDocument.mock.calls[0]?.[0];
+    pdfDocument.mockRestore();
+    expect(JSON.stringify(reportDocument)).not.toMatch(
+      /Papel|Coordenador|Secretário do quadro|Secretário da mesa/,
+    );
+    expect(JSON.stringify(reportDocument)).not.toMatch(/"header":"Aluno"/);
+  });
+
   it('exports session report as XLSX with correct data, matching grades and feedback revision author', async () => {
     const res = await api(app, owner)
       .get(exportPath(sessionId, 'XLSX'))
@@ -252,6 +277,7 @@ describe('Session report export (e2e)', () => {
     const anaRowValues = lastValuesWithValue(sheetRows, 'Ana Souza');
     const joaoRowValues = lastValuesWithValue(sheetRows, 'João Silva');
 
+    expect(sheetRows.flatMap((row) => row.values)).toContain('Papel');
     expect(anaRowValues).toBeDefined();
     expect(anaRowValues).toContain('Ana Souza');
     expect(anaRowValues).toContain('20260001');
@@ -279,22 +305,38 @@ describe('Session report export (e2e)', () => {
     expect(rowsWhoseJsonIncludes(feedbackRows, 'Feedback geral produtivo.')).not.toEqual([]);
   });
 
-  it('hides student names and excludes feedback when requested', async () => {
+  it('hides names and roles while keeping feedbacks enabled in XLSX', async () => {
     const res = await api(app, owner)
-      .get(`${exportPath(sessionId, 'XLSX')}&ocultarNome=true&mostrarFeedBack=false`)
+      .get(`${exportPath(sessionId, 'XLSX')}&ocultarNome=true&mostrarFeedBack=true`)
       .buffer(true)
       .parse(binaryParser)
       .expect(200);
 
     const workbook = await loadWorkbook(res.body);
-    expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(['Dados da sessão']);
+    expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual([
+      'Dados da sessão',
+      'Feedbacks da sessão',
+    ]);
 
     const sheet = workbook.getWorksheet('Dados da sessão')!;
     const exportedValues: unknown[] = [];
     sheet.eachRow((row) => exportedValues.push(...(row.values as unknown[])));
 
+    expect(sheet.getRow(8).cellCount).toBe(5);
+    expect((sheet.getRow(8).values as unknown[]).slice(1)).toEqual([
+      'Matrícula',
+      'Chamada',
+      'Marcações',
+      'Situação da nota',
+      'Nota',
+    ]);
+    expect(exportedValues).not.toContain('Aluno');
     expect(exportedValues).not.toContain('Ana Souza');
     expect(exportedValues).not.toContain('João Silva');
+    expect(exportedValues).not.toContain('Papel');
+    expect(exportedValues).not.toContain('Coordenador');
+    expect(exportedValues).not.toContain('Secretário do quadro');
+    expect(exportedValues).not.toContain('Secretário da mesa');
     expect(exportedValues).toContain('20260001');
     expect(exportedValues).toContain('20260002');
     expect(exportedValues).toContain(7.1);
@@ -308,8 +350,7 @@ describe('Session report export (e2e)', () => {
     );
 
     await db.query(
-      `INSERT INTO session_roles (session_id, student_id, role, role_score)
-       VALUES ($1, $2, '${SessionRole.BOARD_SECRETARY}', 10.0);`,
+      'UPDATE session_roles SET role_score = 10.0 WHERE session_id = $1 AND student_id = $2;',
       [sessionId, studentJoao.id],
     );
 
@@ -326,10 +367,12 @@ describe('Session report export (e2e)', () => {
     const anaRow = lastValuesWithValue(sheetRows, 'Ana Souza');
     const joaoRow = lastValuesWithValue(sheetRows, 'João Silva');
 
+    expect(anaRow).toContain('Coordenador');
     expect(anaRow).not.toContain(5);
     expect(anaRow).not.toContain(10);
     expect(anaRow).toContain(7.1);
 
+    expect(joaoRow).toContain('Secretário do quadro');
     expect(joaoRow).not.toContain(10);
     expect(joaoRow).toContain(8.0);
   });

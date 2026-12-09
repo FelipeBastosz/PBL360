@@ -42,6 +42,14 @@ export const SESSION_REPORT_COLUMNS: ReportColumn[] = [
   { header: 'Nota', type: ReportColumnType.NUMBER, decimals: 1 },
 ];
 
+export const ANONYMOUS_SESSION_REPORT_COLUMNS: ReportColumn[] = [
+  { header: 'Matrícula', type: ReportColumnType.TEXT },
+  { header: 'Chamada', type: ReportColumnType.TEXT },
+  { header: 'Marcações', type: ReportColumnType.TEXT },
+  { header: 'Situação da nota', type: ReportColumnType.TEXT },
+  { header: 'Nota', type: ReportColumnType.NUMBER, decimals: 1 },
+];
+
 export function formatSessionDate(date: string | Date | null | undefined): string {
   if (!date) return '—';
   if (typeof date === 'string') {
@@ -68,15 +76,15 @@ export function buildStudentRow(
   hiddenStudentName: boolean,
   showTags: boolean,
 ): ReportCellValue[] {
-  return [
-    !hiddenStudentName ? student.name : null,
-    student.matricula ?? null,
-    getAttendance(student.attendanceStatus),
-    getRole(student.role),
-    showTags && student.tags.length > 0 ? student.tags.join(', ') : null,
-    gradeStatus,
-    grade,
-  ];
+  const matricula = student.matricula ?? null;
+  const attendance = getAttendance(student.attendanceStatus);
+  const tags = showTags && student.tags.length > 0 ? student.tags.join(', ') : null;
+
+  if (hiddenStudentName) {
+    return [matricula, attendance, tags, gradeStatus, grade];
+  }
+
+  return [student.name, matricula, attendance, getRole(student.role), tags, gradeStatus, grade];
 }
 
 function toLabel(prefix: string, title: string, orderIndex: number | null): string {
@@ -138,7 +146,7 @@ function buildReportSections(
     {
       kind: 'table',
       title: 'Dados da sessão',
-      columns: SESSION_REPORT_COLUMNS,
+      columns: options.ocultarNome ? ANONYMOUS_SESSION_REPORT_COLUMNS : SESSION_REPORT_COLUMNS,
       rows: buildStudentRows(data, grades, options),
     },
   ];

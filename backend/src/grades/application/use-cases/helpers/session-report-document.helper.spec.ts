@@ -1,7 +1,7 @@
 import { AttendanceStatus } from '@/sessions/domain/enums/attendance-status.enum';
 import { SessionRole } from '@/sessions/domain/enums/session-role.enum';
 import { EvaluationStatus } from '@/evaluations/domain/enums/evaluation-status.enum';
-import { ReportFileFormat } from '@/report-files/domain/report-document';
+import { ReportColumnType, ReportFileFormat } from '@/report-files/domain/report-document';
 import type { SessionReportData } from '@/sessions/domain/repositories/session-report.repository';
 import {
   buildSessionFileName,
@@ -66,7 +66,7 @@ describe('session report document helper', () => {
     const student = reportData().students[0]!;
     const grade = { gradeStatus: 'Nota enviada', grade: 8.5 };
 
-    it('builds a full row with the visible name with joined tags', () => {
+    it('builds a full row with the visible name, role, and joined tags', () => {
       expect(buildStudentRow(student, grade, false, true)).toEqual([
         'Ana',
         '2026001',
@@ -78,7 +78,7 @@ describe('session report document helper', () => {
       ]);
     });
 
-    it('hides the name while keeping unknown roles as typed', () => {
+    it('hides the name and role when student names are hidden', () => {
       expect(
         buildStudentRow(
           { ...student, role: 'Papel novo', attendanceStatus: null, tags: [] },
@@ -86,10 +86,21 @@ describe('session report document helper', () => {
           true,
           false,
         ),
-      ).toEqual([null, '2026001', 'Não registrada', 'Papel novo', null, 'Nota enviada', 8.5]);
+      ).toEqual(['2026001', 'Não registrada', null, 'Nota enviada', 8.5]);
     });
 
-    it('leaves missing registration cells empty', () => {
+    it('keeps unknown roles as typed when student names are visible', () => {
+      expect(
+        buildStudentRow(
+          { ...student, role: 'Papel novo', attendanceStatus: null, tags: [] },
+          grade,
+          false,
+          false,
+        ),
+      ).toEqual(['Ana', '2026001', 'Não registrada', 'Papel novo', null, 'Nota enviada', 8.5]);
+    });
+
+    it('leaves missing registration and role cells empty', () => {
       expect(
         buildStudentRow({ ...student, matricula: null, role: null, tags: [] }, grade, false, true),
       ).toEqual(['Ana', null, 'Presente', null, null, 'Nota enviada', 8.5]);
@@ -153,7 +164,14 @@ describe('session report document helper', () => {
           {
             kind: 'table',
             title: 'Dados da sessão',
-            rows: [[null, '2026001', 'Presente', 'Coordenador', null, 'Nota enviada', 8.3]],
+            columns: [
+              { header: 'Matrícula', type: ReportColumnType.TEXT },
+              { header: 'Chamada', type: ReportColumnType.TEXT },
+              { header: 'Marcações', type: ReportColumnType.TEXT },
+              { header: 'Situação da nota', type: ReportColumnType.TEXT },
+              { header: 'Nota', type: ReportColumnType.NUMBER, decimals: 1 },
+            ],
+            rows: [['2026001', 'Presente', null, 'Nota enviada', 8.3]],
           },
           {
             kind: 'text',
