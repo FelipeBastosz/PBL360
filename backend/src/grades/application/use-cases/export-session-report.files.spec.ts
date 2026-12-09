@@ -233,6 +233,7 @@ describe('ExportSessionReportUseCase - File Acceptance & Content Comparison', ()
     sheet.eachRow((row) => values.push(...(row.values as unknown[])));
     return values;
   };
+
   const sheetRow = (
     sheetName: string,
     rowNumber: number,
