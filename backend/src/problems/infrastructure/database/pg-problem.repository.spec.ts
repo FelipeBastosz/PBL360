@@ -3,6 +3,7 @@ import { deleteProblemTransactionally } from './problem-deletion.persistence';
 import { updateProblemDetails } from './problem-update.persistence';
 import { PgProblemRepository } from './pg-problem.repository';
 
+import { stub } from '@/shared/testing/stub';
 jest.mock('./problem-deletion-impact.queries', () => ({ readProblemDeletionImpact: jest.fn() }));
 jest.mock('./problem-deletion.persistence', () => ({ deleteProblemTransactionally: jest.fn() }));
 jest.mock('./problem-update.persistence', () => ({ updateProblemDetails: jest.fn() }));
@@ -32,7 +33,7 @@ describe('PgProblemRepository', () => {
       .mockResolvedValueOnce([row])
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ id: 'session-1', title: 'Sessão 1' }]);
-    const repository = new PgProblemRepository({ query, manager: { query: jest.fn() } } as never);
+    const repository = new PgProblemRepository(stub({ query, manager: { query: jest.fn() } }));
 
     await expect(repository.findById('problem-1')).resolves.toMatchObject({
       id: 'problem-1',
@@ -52,7 +53,7 @@ describe('PgProblemRepository', () => {
       .mockResolvedValueOnce([{ count: '3' }])
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([]);
-    const repository = new PgProblemRepository({ query, manager: { query: jest.fn() } } as never);
+    const repository = new PgProblemRepository(stub({ query, manager: { query: jest.fn() } }));
 
     await expect(repository.findByRoomId('room-1')).resolves.toMatchObject([
       { id: 'problem-1', orderIndex: 2 },
@@ -68,16 +69,18 @@ describe('PgProblemRepository', () => {
     const manager = { query: managerQuery };
     const transaction = jest.fn((work: (tx: typeof manager) => unknown) => work(manager));
     const result = { ...row, orderIndex: 2 };
-    jest.mocked(readProblemDeletionImpact).mockResolvedValue({} as never);
+    jest.mocked(readProblemDeletionImpact).mockResolvedValue(stub({}));
     jest.mocked(updateProblemDetails).mockResolvedValue(undefined);
-    const repository = new PgProblemRepository({
-      query: jest.fn(),
-      manager: { transaction, query: jest.fn() },
-    } as never);
+    const repository = new PgProblemRepository(
+      stub({
+        query: jest.fn(),
+        manager: { transaction, query: jest.fn() },
+      }),
+    );
     await expect(repository.getDeletionImpact('problem-1')).resolves.toEqual({});
     expect(readProblemDeletionImpact).toHaveBeenCalled();
-    const updateRepo = new PgProblemRepository({ manager: { transaction } } as never);
-    await expect(updateRepo.updateDetails({ id: 'problem-1' } as never)).resolves.toMatchObject(
+    const updateRepo = new PgProblemRepository(stub({ manager: { transaction } }));
+    await expect(updateRepo.updateDetails(stub({ id: 'problem-1' }))).resolves.toMatchObject(
       result,
     );
     expect(updateProblemDetails).toHaveBeenCalledWith(manager, { id: 'problem-1' });
@@ -87,28 +90,30 @@ describe('PgProblemRepository', () => {
     const managerQuery = jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([row]);
     const manager = { query: managerQuery };
     const transaction = jest.fn((work: (tx: typeof manager) => unknown) => work(manager));
-    const repository = new PgProblemRepository({ manager: { transaction } } as never);
+    const repository = new PgProblemRepository(stub({ manager: { transaction } }));
 
     await expect(
-      repository.create({ roomId: 'room-1', title: 'Problema', createdBy: 'teacher-1' } as never),
+      repository.create(stub({ roomId: 'room-1', title: 'Problema', createdBy: 'teacher-1' })),
     ).resolves.toMatchObject({
       id: 'problem-1',
       orderIndex: 2,
     });
-    const missingRepo = new PgProblemRepository({
-      manager: {
-        transaction: (work: (tx: { query: jest.Mock }) => unknown) =>
-          work({ query: jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([]) }),
-      },
-    } as never);
-    await expect(missingRepo.create({} as never)).rejects.toThrow('Failed to persist problem.');
+    const missingRepo = new PgProblemRepository(
+      stub({
+        manager: {
+          transaction: (work: (tx: { query: jest.Mock }) => unknown) =>
+            work({ query: jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([]) }),
+        },
+      }),
+    );
+    await expect(missingRepo.create(stub({}))).rejects.toThrow('Failed to persist problem.');
   });
 
   it('delegates deletion to the transaction helper', async () => {
     const manager = { query: jest.fn() };
     const transaction = jest.fn((work: (tx: typeof manager) => unknown) => work(manager));
     jest.mocked(deleteProblemTransactionally).mockResolvedValue(undefined);
-    const repository = new PgProblemRepository({ manager: { transaction } } as never);
+    const repository = new PgProblemRepository(stub({ manager: { transaction } }));
 
     await repository.delete('problem-1', 'room-1');
     expect(deleteProblemTransactionally).toHaveBeenCalledWith(manager, 'problem-1', 'room-1');

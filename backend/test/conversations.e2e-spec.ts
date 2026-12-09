@@ -1,3 +1,4 @@
+import { teardown } from './helpers/teardown';
 import type { INestApplication } from '@nestjs/common';
 import type { TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
@@ -74,8 +75,7 @@ describe('Conversations (e2e)', () => {
   });
 
   afterAll(async () => {
-    if (dataSource) await cleanDatabase(dataSource);
-    if (app) await app.close();
+    await teardown(app, dataSource);
   });
 
   beforeEach(async () => {
@@ -115,7 +115,7 @@ describe('Conversations (e2e)', () => {
   });
 
   describe('POST /salas/:salaId/conversas', () => {
-    it('requere autenticação', async () => {
+    it('requere autenticação para iniciar uma conversa', async () => {
       await api(app).post(`/salas/${roomId}/conversas`, { destinatarioId: student.id }).expect(401);
     });
 
@@ -439,10 +439,9 @@ describe('Conversations (e2e)', () => {
 
     it('permite troca de mensagens, paginação completa com cursor e proximoCursor, e polling com apos', async () => {
       const sentMessages: MessageBody[] = [];
-      for (let i = 1; i <= 5; i++) {
-        const sender = i % 2 === 1 ? tutor : student;
+      for (const [index, sender] of [tutor, student, tutor, student, tutor].entries()) {
         const res = await api(app, sender)
-          .post(`/conversas/${conversaId}/mensagens`, { texto: `Mensagem ${i}` })
+          .post(`/conversas/${conversaId}/mensagens`, { texto: `Mensagem ${index + 1}` })
           .expect(201);
         const body = res.body as MessageBody;
         sentMessages.push(body);

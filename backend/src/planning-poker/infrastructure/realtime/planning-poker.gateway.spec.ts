@@ -1,12 +1,13 @@
 import { Logger } from '@nestjs/common';
 import { PlanningPokerGateway, pokerRoom } from './planning-poker.gateway';
 
+import { stub } from '@/shared/testing/stub';
 describe('PlanningPokerGateway', () => {
   it('authenticates sockets, joins the audience room, and confirms the role', async () => {
     const authenticator = {
       authenticate: jest.fn().mockResolvedValue({ sessionId: 'session-1', audience: 'STUDENT' }),
     };
-    const gateway = new PlanningPokerGateway(authenticator as never);
+    const gateway = new PlanningPokerGateway(stub(authenticator));
     const client = {
       handshake: { auth: { token: 'jwt' } },
       join: jest.fn(),
@@ -14,7 +15,7 @@ describe('PlanningPokerGateway', () => {
       disconnect: jest.fn(),
     };
 
-    await gateway.handleConnection(client as never);
+    await gateway.handleConnection(stub(client));
 
     expect(authenticator.authenticate).toHaveBeenCalledWith(client.handshake.auth);
     expect(client.join).toHaveBeenCalledWith(pokerRoom('session-1', 'STUDENT'));
@@ -27,9 +28,11 @@ describe('PlanningPokerGateway', () => {
       [new Error('Token inválido.'), 'Token inválido.'],
       ['failure', 'Conexão recusada.'],
     ] as const) {
-      const gateway = new PlanningPokerGateway({
-        authenticate: jest.fn().mockRejectedValue(failure),
-      } as never);
+      const gateway = new PlanningPokerGateway(
+        stub({
+          authenticate: jest.fn().mockRejectedValue(failure),
+        }),
+      );
       const client = {
         handshake: { auth: {} },
         join: jest.fn(),
@@ -37,7 +40,7 @@ describe('PlanningPokerGateway', () => {
         disconnect: jest.fn(),
       };
 
-      await gateway.handleConnection(client as never);
+      await gateway.handleConnection(stub(client));
 
       expect(client.emit).toHaveBeenCalledWith('poker.erro', { mensagem: message });
       expect(client.disconnect).toHaveBeenCalledWith(true);
@@ -47,7 +50,7 @@ describe('PlanningPokerGateway', () => {
 
   it('warns when unavailable and publishes tailored events to both audiences', () => {
     const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
-    const gateway = new PlanningPokerGateway({} as never);
+    const gateway = new PlanningPokerGateway(stub({}));
     const event = { type: 'CLOSED', pokerId: 'poker-1' } as const;
     gateway.publish('session-1', event);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('gateway not ready'));

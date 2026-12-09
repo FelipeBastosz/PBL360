@@ -192,7 +192,7 @@ describe('Roll call (e2e)', () => {
       expect((await getRollCall(early)).origem).toBe('VAZIA');
     });
 
-    it('denies a tutor who is not linked to the room', async () => {
+    it('denies a tutor who is not linked to the room (GET /sessoes/:sessaoId/chamada)', async () => {
       const sessionId = await createSession(problemId, '01-10-2026');
 
       await api(app, outsider).get(rollCallPath(sessionId)).expect(403);
@@ -217,7 +217,7 @@ describe('Roll call (e2e)', () => {
       const body = response.body as RollCallBody;
 
       expect(body.origem).toBe('REGISTRADA');
-      expect(body.registradaEm).toEqual(expect.any(String));
+      expect(body.registradaEm).toEqual(expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/));
       expect(body.totais).toEqual({
         presentes: 1,
         atrasados: 0,
@@ -397,7 +397,7 @@ describe('Roll call (e2e)', () => {
       );
     });
 
-    it('denies a tutor who is not linked to the room', async () => {
+    it('denies a tutor who is not linked to the room (PUT /sessoes/:sessaoId/chamada)', async () => {
       await api(app, outsider)
         .put(rollCallPath(sessionId), {
           registros: [{ alunoId: students[0]!.id, status: 'PRESENTE' }],
@@ -423,11 +423,13 @@ describe('Roll call (e2e)', () => {
 
       let startedAt = Date.now();
       await putRollCall(first, registros).expect(200);
-      expect(Date.now() - startedAt).toBeLessThan(3000);
+      const saveElapsed = Date.now() - startedAt;
+      expect(saveElapsed).toBeLessThan(3000);
 
       startedAt = Date.now();
       const suggestion = await getRollCall(second);
-      expect(Date.now() - startedAt).toBeLessThan(3000);
+      const suggestionElapsed = Date.now() - startedAt;
+      expect(suggestionElapsed).toBeLessThan(3000);
       expect(suggestion.lugares).toBe(15);
       expect(suggestion.totais.presentes).toBe(15);
     });

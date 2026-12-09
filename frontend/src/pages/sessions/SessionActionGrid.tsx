@@ -7,6 +7,7 @@ import {
   DocumentChartBarIcon,
 } from '@heroicons/react/24/outline';
 import type { ComponentType, ReactNode } from 'react';
+import { cn } from '@/utils/cn';
 
 type ActionCardProps = {
   to: string;
@@ -102,17 +103,21 @@ function PrimaryActions({
   );
 }
 
+type SessionActionGridProps = {
+  basePath: string;
+  isStudentEvalActive: boolean;
+  isPokerActive?: boolean;
+  className?: string;
+  children?: ReactNode;
+};
+
 export function SessionActionGrid({
   basePath,
   isStudentEvalActive,
   isPokerActive,
+  className,
   children,
-}: {
-  basePath: string;
-  isStudentEvalActive: boolean;
-  isPokerActive?: boolean;
-  children?: ReactNode;
-}) {
+}: SessionActionGridProps) {
   const {
     roomId = '',
     problemId = '',
@@ -120,7 +125,7 @@ export function SessionActionGrid({
   } = useParams<{ roomId: string; problemId: string; sessionId: string }>();
 
   return (
-    <div className="grid grid-cols-2 gap-3 lg:row-span-2 [&>*]:min-w-0">
+    <div className={cn('grid grid-cols-2 gap-3 lg:grid-cols-3 [&>*]:min-w-0', className)}>
       <PrimaryActions
         basePath={basePath}
         isStudentEvalActive={isStudentEvalActive}

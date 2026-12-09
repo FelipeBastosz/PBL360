@@ -54,7 +54,7 @@ describe('SessionFormModal', () => {
     expect(sessionService.create).not.toHaveBeenCalled();
   });
 
-  it('creates session and calls onSuccess with converted DD-MM-AAAA date', async () => {
+  it('creates the session sending the date as DD-MM-AAAA', async () => {
     const user = userEvent.setup();
     const createdSession: Session = {
       id: 'sess-10',
@@ -82,15 +82,10 @@ describe('SessionFormModal', () => {
 
     await user.click(screen.getByRole('button', { name: 'Criar sessão' }));
 
-    await waitFor(() => {
-      // Valida que o payload converteu a data para DD-MM-AAAA no envio:
-      expect(sessionService.create).toHaveBeenCalledWith('room-1', 'prob-1', {
-        titulo: 'Sessão 2',
-        descricao: 'Fechamento',
-        data: '20-10-2026',
-      });
-      expect(mockOnSuccess).toHaveBeenCalledWith(createdSession);
-    });
+    await waitFor(() => expect(mockOnSuccess.mock.calls).toEqual([[createdSession]]));
+    expect(vi.mocked(sessionService.create).mock.calls).toEqual([
+      ['room-1', 'prob-1', { titulo: 'Sessão 2', descricao: 'Fechamento', data: '20-10-2026' }],
+    ]);
   });
 
   it('rejects a date that does not exist', async () => {
@@ -113,8 +108,7 @@ describe('SessionFormModal', () => {
     expect(sessionService.create).not.toHaveBeenCalled();
   });
 
-  it('shows the API date as DD/MM/AAAA when editing and sends it back as DD-MM-AAAA', async () => {
-    const user = userEvent.setup();
+  describe('when editing a session', () => {
     const session: Session = {
       id: 'sess-3',
       titulo: 'Sessão 3',
@@ -123,29 +117,42 @@ describe('SessionFormModal', () => {
       ordem: 3,
       status: 'agendada',
     };
-    vi.mocked(sessionService.update).mockResolvedValue(session);
+    const renderEditing = () =>
+      render(
+        <SessionFormModal
+          isOpen={true}
+          roomId="room-1"
+          problemId="prob-1"
+          initialData={session}
+          onClose={mockOnClose}
+          onSuccess={mockOnSuccess}
+        />,
+      );
 
-    render(
-      <SessionFormModal
-        isOpen={true}
-        roomId="room-1"
-        problemId="prob-1"
-        initialData={session}
-        onClose={mockOnClose}
-        onSuccess={mockOnSuccess}
-      />,
-    );
+    it('shows the API date as DD/MM/AAAA', () => {
+      renderEditing();
 
-    expect(screen.getByLabelText('Data da Sessão')).toHaveValue('05/11/2026');
-    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+      expect(screen.getByLabelText('Data da Sessão')).toHaveValue('05/11/2026');
+    });
 
-    await waitFor(() =>
-      expect(sessionService.update).toHaveBeenCalledWith('room-1', 'prob-1', 'sess-3', {
-        titulo: 'Sessão 3',
-        descricao: null,
-        data: '05-11-2026',
-      }),
-    );
+    it('sends the date back as DD-MM-AAAA', async () => {
+      const user = userEvent.setup();
+      vi.mocked(sessionService.update).mockResolvedValue(session);
+      renderEditing();
+
+      await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+      await waitFor(() =>
+        expect(vi.mocked(sessionService.update).mock.calls).toEqual([
+          [
+            'room-1',
+            'prob-1',
+            'sess-3',
+            { titulo: 'Sessão 3', descricao: null, data: '05-11-2026' },
+          ],
+        ]),
+      );
+    });
   });
 
   it('closes on Escape', async () => {
@@ -162,6 +169,6 @@ describe('SessionFormModal', () => {
     );
 
     await user.keyboard('{Escape}');
-    expect(mockOnClose).toHaveBeenCalledOnce();
+    expect(mockOnClose.mock.calls).toEqual([[]]);
   });
 });

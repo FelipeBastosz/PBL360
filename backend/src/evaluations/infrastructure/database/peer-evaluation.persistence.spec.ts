@@ -1,4 +1,3 @@
-import type { EntityManager } from 'typeorm';
 import { ConflictError } from '@/shared/errors/application.error';
 import { SessionGradeCalculator } from '../../domain/services/session-grade-calculator';
 import { EvaluationStatus } from '../../domain/enums/evaluation-status.enum';
@@ -17,6 +16,8 @@ import { recordPeerEvaluation } from './peer-evaluation.persistence';
 import { lockSessionPerformanceTable } from '@/sessions/infrastructure/database/session-table-lock.persistence';
 import { toEvaluation } from './evaluation-row.mapper';
 
+import { entityManagerOf, routedManager } from '@/shared/testing/sql-router';
+import { stub } from '@/shared/testing/stub';
 jest.mock('@/sessions/infrastructure/database/session-table-lock.persistence', () => ({
   lockSessionPerformanceTable: jest.fn(),
 }));
@@ -54,33 +55,29 @@ interface ManagerOptions {
   fallback?: { id: string }[];
 }
 
+const unexpectedSql = (sql: string): never => {
+  throw new Error(`Unexpected SQL query in test: ${sql}`);
+};
+
 function createManager(options: ManagerOptions = {}) {
-  const query = jest.fn((sql: string) => {
-    if (sql === FIND_PEER_EVALUATION) return Promise.resolve([{}]);
-    if (sql === FIND_PEER_ITEMS) return Promise.resolve([]);
-    if (sql.includes('SELECT id, status FROM evaluations')) {
-      return Promise.resolve(options.existing ? [options.existing] : []);
-    }
-    if (sql === UPDATE_PEER_DRAFT || sql === UPDATE_PEER_SUBMISSION) return Promise.resolve([]);
-    if (sql === 'DELETE FROM evaluation_items WHERE evaluation_id = $1;')
-      return Promise.resolve([]);
-    if (
-      sql ===
-      'INSERT INTO evaluation_items (evaluation_id, criterion_id, score) VALUES ($1, $2, $3);'
-    )
-      return Promise.resolve([]);
-    if (sql === INSERT_INITIAL_PEER_EVALUATION)
-      return Promise.resolve(options.inserted ?? [{ id: 'evaluation-1' }]);
-    if (sql.includes('SELECT id FROM evaluations')) return Promise.resolve(options.fallback ?? []);
-    throw new Error(`Unexpected SQL query in test: ${sql}`);
-  });
-  const tx = { query };
-  const manager = {
-    transaction: jest.fn((work: (transaction: EntityManager) => Promise<unknown>) =>
-      work(tx as unknown as EntityManager),
-    ),
-  } as unknown as EntityManager;
-  return { manager, query };
+  const tx = routedManager(
+    [
+      [FIND_PEER_EVALUATION, [{}]],
+      [FIND_PEER_ITEMS, []],
+      ['SELECT id, status FROM evaluations', options.existing ? [options.existing] : []],
+      [UPDATE_PEER_DRAFT, []],
+      [UPDATE_PEER_SUBMISSION, []],
+      ['DELETE FROM evaluation_items WHERE evaluation_id = $1;', []],
+      [
+        'INSERT INTO evaluation_items (evaluation_id, criterion_id, score) VALUES ($1, $2, $3);',
+        [],
+      ],
+      [INSERT_INITIAL_PEER_EVALUATION, options.inserted ?? [{ id: 'evaluation-1' }]],
+      ['SELECT id FROM evaluations', options.fallback ?? []],
+    ],
+    unexpectedSql,
+  );
+  return { manager: entityManagerOf(tx), query: tx.query };
 }
 
 describe('recordPeerEvaluation', () => {
@@ -90,7 +87,7 @@ describe('recordPeerEvaluation', () => {
     jest.mocked(freezeSessionConfig).mockResolvedValue(config);
     jest.mocked(lockSessionPerformanceTable).mockResolvedValue('table-1');
     jest.mocked(SessionGradeCalculator.calculate).mockReturnValue(8.5);
-    jest.mocked(toEvaluation).mockReturnValue(updatedEvaluation as never);
+    jest.mocked(toEvaluation).mockReturnValue(stub(updatedEvaluation));
   });
 
   it('creates a draft evaluation, saves items and returns the updated peer detail', async () => {

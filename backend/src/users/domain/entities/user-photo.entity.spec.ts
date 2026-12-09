@@ -1,3 +1,4 @@
+import { resolveRelationType } from '@/shared/testing/typeorm-metadata';
 import { getMetadataArgsStorage } from 'typeorm';
 import { InvalidUserError } from '../errors/invalid-user.error';
 import { pngPhotoBytes } from '../../testing/photo-fixtures';
@@ -54,9 +55,7 @@ describe('UserPhoto (Domain)', () => {
   it('maps the one-to-one user relationship', () => {
     const targets = getMetadataArgsStorage()
       .relations.filter((relation) => relation.target === UserPhoto)
-      .map((relation) =>
-        typeof relation.type === 'function' ? (relation.type() as unknown) : relation.type,
-      );
+      .map(resolveRelationType);
 
     expect(targets).toEqual([User]);
   });

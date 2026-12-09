@@ -1,6 +1,7 @@
 import { FormulaScope } from '../../domain/entities/formula.entity';
 import { ProblemFormulasController } from './problem-formulas.controller';
 
+import { stub } from '@/shared/testing/stub';
 describe('ProblemFormulasController', () => {
   const formula = {
     scope: FormulaScope.PROBLEMA,
@@ -13,9 +14,9 @@ describe('ProblemFormulasController', () => {
 
   it('gets the requested problem formula scope, defaulting to problem scope', async () => {
     const get = { execute: jest.fn().mockResolvedValue(formula) };
-    const controller = new ProblemFormulasController(get as never, {} as never, {} as never);
+    const controller = new ProblemFormulasController(stub(get), stub({}), stub({}));
 
-    await expect(controller.get('r1', 'p1', undefined as never, 't1')).resolves.toEqual({
+    await expect(controller.get('r1', 'p1', stub(undefined), 't1')).resolves.toEqual({
       escopo: FormulaScope.PROBLEMA,
       padrao: false,
       versao: 2,
@@ -41,11 +42,7 @@ describe('ProblemFormulasController', () => {
   it('maps DTO components before customizing and restores the requested scope', async () => {
     const customize = { execute: jest.fn().mockResolvedValue(formula) };
     const restore = { execute: jest.fn().mockResolvedValue(formula) };
-    const controller = new ProblemFormulasController(
-      {} as never,
-      customize as never,
-      restore as never,
-    );
+    const controller = new ProblemFormulasController(stub({}), stub(customize), stub(restore));
     const dto = {
       escopo: FormulaScope.PROBLEMA,
       componentes: [{ tipo: 'MEDIA_SESSOES', referenciaId: null, peso: 100 }],

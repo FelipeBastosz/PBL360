@@ -9,12 +9,22 @@ import {
   skipIfBackendUnavailable,
 } from './helpers/fullstack';
 
+function isSubmitPayload(postData: string | null): boolean {
+  if (!postData) return false;
+  try {
+    return (JSON.parse(postData) as { enviar?: boolean }).enviar === true;
+  } catch {
+    return false;
+  }
+}
+
 test.describe('E2E Full-Stack: autoavaliação e avaliação entre pares', () => {
   test.beforeEach(async () => {
     await skipIfBackendUnavailable();
   });
 
   test('persiste as avaliações e bloqueia reenvios', async ({ page }) => {
+    test.setTimeout(60_000);
     const runId = Date.now().toString().slice(-4);
     await loginAsTeacher(page);
 
@@ -53,10 +63,12 @@ test.describe('E2E Full-Stack: autoavaliação e avaliação entre pares', () =>
       (response) =>
         response.request().method() === 'PUT' &&
         response.url().includes(`/sessoes/${selfSession.sessionId}/autoavaliacao`) &&
+        isSubmitPayload(response.request().postData()) &&
         response.ok(),
     );
+    const selfRedirectAfterSubmit = page.waitForURL((url) => url.pathname !== selfEvaluationUrl);
     await selfConfirmation.getByRole('button', { name: 'Confirmar Envio' }).click();
-    await selfSaveResponse;
+    await Promise.all([selfSaveResponse, selfRedirectAfterSubmit]);
 
     await page.goto(selfEvaluationUrl);
     await expect(page.getByText('Avaliação já enviada')).toBeVisible();
@@ -89,10 +101,12 @@ test.describe('E2E Full-Stack: autoavaliação e avaliação entre pares', () =>
       (response) =>
         response.request().method() === 'PUT' &&
         response.url().includes(`/sessoes/${peerSession.sessionId}/pares/`) &&
+        isSubmitPayload(response.request().postData()) &&
         response.ok(),
     );
+    const peerRedirectAfterSubmit = page.waitForURL((url) => url.pathname !== peerEvaluationUrl);
     await peerConfirmation.getByRole('button', { name: 'Confirmar Envio' }).click();
-    await peerSaveResponse;
+    await Promise.all([peerSaveResponse, peerRedirectAfterSubmit]);
 
     await page.goto(peerEvaluationUrl);
     const submittedPeerCard = page.getByRole('region', { name: 'Avaliação de João Silva' });

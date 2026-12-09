@@ -17,7 +17,7 @@ describe('TermsReacceptanceModal', () => {
     });
   });
 
-  it('renders notice with previous and current versions, disabled submit button', async () => {
+  it('renders the version update notice with confirmation disabled', async () => {
     render(
       <TermsReacceptanceModal
         isOpen={true}
@@ -54,10 +54,33 @@ describe('TermsReacceptanceModal', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'Sair da conta' }));
-    expect(handleLogout).toHaveBeenCalledTimes(1);
+    expect(handleLogout.mock.calls).toHaveLength(1);
   });
 
-  it('enables submit button after checking agreement and calls acceptTerm on confirm', async () => {
+  it('enables the confirm button once the agreement is checked', async () => {
+    const user = userEvent.setup();
+    render(
+      <TermsReacceptanceModal
+        isOpen={true}
+        currentVersion="1.2"
+        previousVersion="1.1"
+        onAccepted={vi.fn()}
+        onLogout={vi.fn()}
+      />,
+    );
+
+    const submitButton = screen.getByRole('button', { name: 'Confirmar' });
+    expect(submitButton).toBeDisabled();
+
+    const checkbox = screen.getByRole('checkbox', {
+      name: /eu li e concordo com os termos de uso e política de privacidade atualizados/i,
+    });
+    await user.click(checkbox);
+    expect(checkbox).toBeChecked();
+    expect(submitButton).toBeEnabled();
+  });
+
+  it('accepts the current version when confirmed', async () => {
     const user = userEvent.setup();
     const handleAccepted = vi.fn();
     vi.mocked(commitmentTermsService.acceptTerm).mockResolvedValueOnce({
@@ -77,20 +100,11 @@ describe('TermsReacceptanceModal', () => {
       />,
     );
 
-    const submitButton = screen.getByRole('button', { name: 'Confirmar' });
-    expect(submitButton).toBeDisabled();
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }));
 
-    const checkbox = screen.getByRole('checkbox', {
-      name: /eu li e concordo com os termos de uso e política de privacidade atualizados/i,
-    });
-    await user.click(checkbox);
-    expect(checkbox).toBeChecked();
-    expect(submitButton).toBeEnabled();
-
-    await user.click(submitButton);
-
-    expect(commitmentTermsService.acceptTerm).toHaveBeenCalledWith('1.2');
-    expect(handleAccepted).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(commitmentTermsService.acceptTerm).mock.calls).toEqual([['1.2']]);
+    expect(handleAccepted.mock.calls).toHaveLength(1);
   });
 
   it('displays error message if acceptTerm fails', async () => {
@@ -116,61 +130,86 @@ describe('TermsReacceptanceModal', () => {
     ).toBeInTheDocument();
   });
 
-  it('reloads current term, unchecks agreement and shows updated text on 409 conflict', async () => {
-    const user = userEvent.setup();
-    const handleAccepted = vi.fn();
-    vi.mocked(commitmentTermsService.getCurrentTerm)
-      .mockResolvedValueOnce({
-        versao: '1.2',
-        titulo: 'Termos v1.2',
-        texto: '### 1. Regras v1.2\n\nConteúdo antigo da versão 1.2.',
-      })
-      .mockResolvedValueOnce({
-        versao: '1.3',
-        titulo: 'Termos v1.3',
-        texto: '### 1. Regras v1.3\n\nConteúdo atualizado da versão 1.3.',
-      });
-    vi.mocked(commitmentTermsService.acceptTerm)
-      .mockRejectedValueOnce(new ApiError(409, ['Versão desatualizada.']))
-      .mockResolvedValueOnce({
-        aceito: true,
-        versaoAceita: '1.3',
-        aceitoEm: '2026-11-18T12:00:00.000Z',
-        versaoVigente: '1.3',
-      });
+  describe('when the term changes before acceptance', () => {
+    function renderWithVersionConflict(handleAccepted = vi.fn()) {
+      vi.mocked(commitmentTermsService.getCurrentTerm)
+        .mockResolvedValueOnce({
+          versao: '1.2',
+          titulo: 'Termos v1.2',
+          texto: '### 1. Regras v1.2\n\nConteúdo antigo da versão 1.2.',
+        })
+        .mockResolvedValueOnce({
+          versao: '1.3',
+          titulo: 'Termos v1.3',
+          texto: '### 1. Regras v1.3\n\nConteúdo atualizado da versão 1.3.',
+        });
+      vi.mocked(commitmentTermsService.acceptTerm)
+        .mockRejectedValueOnce(new ApiError(409, ['Versão desatualizada.']))
+        .mockResolvedValueOnce({
+          aceito: true,
+          versaoAceita: '1.3',
+          aceitoEm: '2026-11-18T12:00:00.000Z',
+          versaoVigente: '1.3',
+        });
 
-    render(
-      <TermsReacceptanceModal
-        isOpen={true}
-        currentVersion="1.2"
-        previousVersion="1.1"
-        onAccepted={handleAccepted}
-        onLogout={vi.fn()}
-      />,
-    );
+      render(
+        <TermsReacceptanceModal
+          isOpen={true}
+          currentVersion="1.2"
+          previousVersion="1.1"
+          onAccepted={handleAccepted}
+          onLogout={vi.fn()}
+        />,
+      );
+    }
 
-    expect(await screen.findByText(/conteúdo antigo da versão 1\.2/i)).toBeInTheDocument();
-    const checkbox = screen.getByRole('checkbox');
-    await user.click(checkbox);
-    await user.click(screen.getByRole('button', { name: 'Confirmar' }));
+    async function confirmAgreement(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(screen.getByRole('checkbox'));
+      await user.click(screen.getByRole('button', { name: 'Confirmar' }));
+    }
 
-    expect(
-      await screen.findByText(
-        /uma nova versão dos termos de uso e política de privacidade entrou em vigor/i,
-      ),
-    ).toBeInTheDocument();
-    expect(await screen.findByText(/conteúdo atualizado da versão 1\.3/i)).toBeInTheDocument();
-    expect(screen.getByText(/versão 1\.3/i, { selector: 'strong' })).toBeInTheDocument();
-    expect(checkbox).not.toBeChecked();
+    const conflictNotice =
+      /uma nova versão dos termos de uso e política de privacidade entrou em vigor/i;
 
-    await user.click(checkbox);
-    await user.click(screen.getByRole('button', { name: 'Confirmar' }));
+    it('reloads the newer term after a 409 conflict', async () => {
+      const user = userEvent.setup();
+      renderWithVersionConflict();
 
-    expect(commitmentTermsService.acceptTerm).toHaveBeenLastCalledWith('1.3');
-    expect(handleAccepted).toHaveBeenCalledTimes(1);
+      expect(await screen.findByText(/conteúdo antigo da versão 1\.2/i)).toBeInTheDocument();
+      await confirmAgreement(user);
+
+      expect(await screen.findByText(conflictNotice)).toBeInTheDocument();
+      expect(await screen.findByText(/conteúdo atualizado da versão 1\.3/i)).toBeInTheDocument();
+      expect(screen.getByText(/versão 1\.3/i, { selector: 'strong' })).toBeInTheDocument();
+    });
+
+    it('unchecks the agreement after a 409 conflict', async () => {
+      const user = userEvent.setup();
+      renderWithVersionConflict();
+
+      await screen.findByText(/conteúdo antigo da versão 1\.2/i);
+      await confirmAgreement(user);
+      await screen.findByText(conflictNotice);
+
+      expect(screen.getByRole('checkbox')).not.toBeChecked();
+    });
+
+    it('accepts the reloaded version on the next confirmation', async () => {
+      const user = userEvent.setup();
+      const handleAccepted = vi.fn();
+      renderWithVersionConflict(handleAccepted);
+
+      await screen.findByText(/conteúdo antigo da versão 1\.2/i);
+      await confirmAgreement(user);
+      await screen.findByText(/conteúdo atualizado da versão 1\.3/i);
+      await confirmAgreement(user);
+
+      expect(vi.mocked(commitmentTermsService.acceptTerm).mock.calls).toEqual([['1.2'], ['1.3']]);
+      expect(handleAccepted.mock.calls).toHaveLength(1);
+    });
   });
 
-  it('blocks confirmation without static fallback when loading current term fails and allows retry', async () => {
+  it('keeps confirmation blocked until the live term loads on retry', async () => {
     const user = userEvent.setup();
     vi.mocked(commitmentTermsService.getCurrentTerm)
       .mockRejectedValueOnce(new Error('Network error'))

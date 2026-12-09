@@ -37,6 +37,39 @@ interface OpenApiDocument {
   };
 }
 
+const CATALOG: FeedbackTemplateItem[] = [
+  {
+    id: '4f700000-0000-4000-8000-000000000001',
+    titulo: 'Boa participação e engajamento',
+    texto:
+      'Demonstrou participação ativa durante a sessão tutorial, contribuindo com perguntas e reflexões pertinentes para o avanço da discussão do grupo.',
+  },
+  {
+    id: '4f700000-0000-4000-8000-000000000002',
+    titulo: 'Necessidade de aprofundar argumentos',
+    texto:
+      'Participou das discussões da sessão, porém recomenda-se aprofundar a fundamentação teórica e articular melhor as evidências ao apresentar argumentos ao grupo.',
+  },
+  {
+    id: '4f700000-0000-4000-8000-000000000003',
+    titulo: 'Preparação para a próxima sessão',
+    texto:
+      'Para a próxima sessão tutorial, recomenda-se reforçar a leitura prévia das referências e organizar os objetivos de aprendizagem para contribuir com maior segurança no fechamento.',
+  },
+  {
+    id: '4f700000-0000-4000-8000-000000000004',
+    titulo: 'Colaboração e escuta ativa',
+    texto:
+      'Manteve postura colaborativa e escuta ativa diante das colocações dos colegas, favorecendo a construção coletiva de hipóteses e o equilíbrio nas falas do grupo.',
+  },
+  {
+    id: '4f700000-0000-4000-8000-000000000005',
+    titulo: 'Pontualidade e postura proativa',
+    texto:
+      'Demonstrou pontualidade, comprometimento e postura proativa ao longo da sessão tutorial, auxiliando na organização das etapas e no foco do grupo sobre o problema.',
+  },
+];
+
 describe('Feedback Templates (e2e)', () => {
   let app: INestApplication;
   let database: DataSource;
@@ -50,8 +83,8 @@ describe('Feedback Templates (e2e)', () => {
   });
 
   afterAll(async () => {
-    if (database) await cleanDatabase(database);
-    if (app) await app.close();
+    await cleanDatabase(database);
+    await app.close();
   });
 
   beforeEach(async () => {
@@ -63,44 +96,17 @@ describe('Feedback Templates (e2e)', () => {
   describe('GET /modelos-feedback', () => {
     it('returns the pre-registered feedback templates catalog for tutors (200 OK)', async () => {
       const response = await api(app, tutor).get('/modelos-feedback').expect(200);
+
+      expect(response.body).toEqual(CATALOG);
+    });
+
+    it('exposes only the identifier title text fields of each template in order', async () => {
+      const response = await api(app, tutor).get('/modelos-feedback').expect(200);
       const templates = response.body as FeedbackTemplateItem[];
 
-      expect(templates).toHaveLength(5);
-      expect(templates).toEqual([
-        {
-          id: '4f700000-0000-4000-8000-000000000001',
-          titulo: 'Boa participação e engajamento',
-          texto: expect.any(String) as string,
-        },
-        {
-          id: '4f700000-0000-4000-8000-000000000002',
-          titulo: 'Necessidade de aprofundar argumentos',
-          texto: expect.any(String) as string,
-        },
-        {
-          id: '4f700000-0000-4000-8000-000000000003',
-          titulo: 'Preparação para a próxima sessão',
-          texto: expect.any(String) as string,
-        },
-        {
-          id: '4f700000-0000-4000-8000-000000000004',
-          titulo: 'Colaboração e escuta ativa',
-          texto: expect.any(String) as string,
-        },
-        {
-          id: '4f700000-0000-4000-8000-000000000005',
-          titulo: 'Pontualidade e postura proativa',
-          texto: expect.any(String) as string,
-        },
-      ]);
-
-      for (const item of templates) {
-        expect(Object.keys(item)).toEqual(['id', 'titulo', 'texto']);
-        expect(item.titulo.length).toBeGreaterThan(0);
-        expect(item.titulo.length).toBeLessThanOrEqual(120);
-        expect(item.texto.length).toBeGreaterThan(0);
-        expect(item.texto.length).toBeLessThanOrEqual(2000);
-      }
+      expect(templates.map((item) => Object.keys(item))).toEqual(
+        CATALOG.map(() => ['id', 'titulo', 'texto']),
+      );
     });
 
     it('rejects authenticated students with 403 Forbidden', async () => {
@@ -182,24 +188,38 @@ describe('Feedback Templates (e2e)', () => {
         ]);
       }
     });
+  });
 
-    it('documents GET /api/modelos-feedback in Swagger with 200, 401 and 403', async () => {
+  describe('Swagger documentation of GET /api/modelos-feedback', () => {
+    let document: OpenApiDocument;
+
+    beforeAll(async () => {
       const response = await request(app.getHttpServer() as Server)
         .get('/api/docs/json')
         .expect(200);
-      const document = response.body as OpenApiDocument;
+      document = response.body as OpenApiDocument;
+    });
 
-      const operation = document.paths['/api/modelos-feedback']?.get;
-      expect(operation).toBeDefined();
-      expect(operation?.tags).toEqual(['Feedbacks']);
-      expect(operation?.security).toEqual(expect.arrayContaining([{ jwt: [] }]));
-      expect(Object.keys(operation?.responses ?? {})).toEqual(
+    it('groups the operation under the Feedbacks tag', () => {
+      expect(document.paths['/api/modelos-feedback']!.get!.tags).toEqual(['Feedbacks']);
+    });
+
+    it('requires the jwt security scheme', () => {
+      expect(document.paths['/api/modelos-feedback']!.get!.security).toEqual(
+        expect.arrayContaining([{ jwt: [] }]),
+      );
+    });
+
+    it('documents every response status the endpoint answers with', () => {
+      expect(Object.keys(document.paths['/api/modelos-feedback']!.get!.responses)).toEqual(
         expect.arrayContaining(['200', '401', '403']),
       );
+    });
 
-      const schema = document.components.schemas.FeedbackTemplateResponseDto;
-      expect(schema).toBeDefined();
-      expect(Object.keys(schema?.properties ?? {})).toEqual(['id', 'titulo', 'texto']);
+    it('documents the template response schema fields in order', () => {
+      expect(
+        Object.keys(document.components.schemas.FeedbackTemplateResponseDto!.properties),
+      ).toEqual(['id', 'titulo', 'texto']);
     });
   });
 });

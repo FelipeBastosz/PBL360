@@ -7,6 +7,7 @@ import type { SessionAccessService } from '@/sessions/application/services/sessi
 import { EvaluationStatus } from '../../domain/enums/evaluation-status.enum';
 import { SaveSelfAssessmentUseCase } from './save-self-assessment.use-case';
 
+import { stub } from '@/shared/testing/stub';
 describe('SaveSelfAssessmentUseCase', () => {
   const now = new Date('2026-10-10T12:00:00.000Z');
   const access = {
@@ -48,7 +49,7 @@ describe('SaveSelfAssessmentUseCase', () => {
     });
     useCase = new SaveSelfAssessmentUseCase(
       sessionAccess as unknown as SessionAccessService,
-      evaluations as never,
+      stub(evaluations),
     );
   });
 

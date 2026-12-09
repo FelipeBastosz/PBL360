@@ -16,6 +16,7 @@ import {
 } from '../../testing/room-fixtures';
 import { TransferRoomOwnershipUseCase } from './transfer-room-ownership.use-case';
 
+import { stub } from '@/shared/testing/stub';
 const NEW_OWNER_ID = 'tutor-2';
 
 const buildTutor = (overrides: Partial<User> = {}): User =>
@@ -34,7 +35,7 @@ describe('TransferRoomOwnershipUseCase', () => {
     useCase = new TransferRoomOwnershipUseCase(
       rooms,
       users as unknown as UserRepository,
-      access as never,
+      stub(access),
     );
 
     access.assertTutorIsRoomOwner.mockResolvedValue(buildRoom());

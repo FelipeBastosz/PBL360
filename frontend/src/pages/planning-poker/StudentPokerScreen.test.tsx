@@ -38,6 +38,8 @@ function renderStudent(state: PlanningPokerState, actions: PokerActions = anActi
   );
 }
 
+const anonymousSeat = { alunoId: null, nome: null };
+
 const votingRound = (meuVoto: number | null) =>
   aState({ rodadaAtual: aRound({ souAvaliado: false, meuVoto, meuLugar: 2 }) });
 
@@ -61,26 +63,36 @@ describe('StudentPokerScreen', () => {
     expect(screen.queryByText('AS')).not.toBeInTheDocument();
   });
 
-  it('votes with a quick card and the fine adjustment', async () => {
-    const actions = anActions();
-    renderStudent(votingRound(null), actions);
+  it('asks the vote about the evaluated student', () => {
+    renderStudent(votingRound(null));
 
     expect(
       screen.getByText('Que nota Ana merece pelo desempenho nesta sessão?'),
     ).toBeInTheDocument();
+  });
+
+  it('votes the quick card plus the fine adjustment', async () => {
+    const actions = anActions();
+    renderStudent(votingRound(null), actions);
+
     await userEvent.click(screen.getByRole('button', { name: '7,5' }));
     await userEvent.click(screen.getByRole('button', { name: 'Aumentar nota' }));
     await userEvent.click(screen.getByRole('button', { name: 'Votar' }));
 
-    expect(actions.vote).toHaveBeenCalledWith('rodada-1', 7.6);
+    expect(vi.mocked(actions.vote).mock.calls).toEqual([['rodada-1', 7.6]]);
   });
 
-  it('shows the sent vote and lets the student change it', async () => {
+  it('shows the sent vote as changeable until the reveal', () => {
     renderStudent(votingRound(8.5));
 
     expect(
       screen.getByText('Voto enviado — você pode trocar até o tutor revelar'),
     ).toBeInTheDocument();
+  });
+
+  it('reopens the cards with the sent vote selected when changing it', async () => {
+    renderStudent(votingRound(8.5));
+
     await userEvent.click(screen.getByRole('button', { name: 'Trocar voto' }));
 
     expect(screen.getByRole('button', { name: 'Votar' })).toBeInTheDocument();
@@ -98,10 +110,9 @@ describe('StudentPokerScreen', () => {
     const round = aRound({
       status: 'REVELADA',
       meuLugar: 3,
-      mesa: aRound().mesa.map((seat) => ({
+      mesa: aRound().mesa.map((seat, index) => ({
         ...seat,
-        alunoId: seat.avaliado ? seat.alunoId : null,
-        nome: seat.avaliado ? seat.nome : null,
+        ...[{}, anonymousSeat, anonymousSeat, anonymousSeat][index],
       })),
       revelacao: {
         votos: [

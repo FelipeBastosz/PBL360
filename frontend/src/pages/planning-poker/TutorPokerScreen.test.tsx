@@ -72,7 +72,7 @@ describe('TutorPokerScreen', () => {
     renderTutor(aState(), actions);
 
     expect(screen.getByText('Pronto para a rodada 1')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Próximo aluno' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Iniciar' }));
 
     expect(actions.openRound).toHaveBeenCalledWith();
   });
@@ -88,9 +88,10 @@ describe('TutorPokerScreen', () => {
     expect(actions.reorder).toHaveBeenCalledWith(['aluno-1', 'aluno-3', 'aluno-2', 'aluno-4']);
   });
 
-  it('counts the votes as they arrive without showing scores', () => {
+  it('counts the votes as they arrive without showing scores', async () => {
     renderTutor(aState({ rodadaAtual: aRound() }));
 
+    expect(await screen.findByLabelText('0 marcações')).toBeInTheDocument();
     expect(screen.getByText(/de 3 votaram/)).toHaveTextContent('1 de 3 votaram');
     expect(screen.getByRole('img', { name: 'Bruno Lima, já votou' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Carla Mendes, aguardando voto' })).toBeInTheDocument();
@@ -109,9 +110,10 @@ describe('TutorPokerScreen', () => {
     expect(actions.reveal).toHaveBeenCalledWith('rodada-1');
   });
 
-  it('shows the average and the cards after the reveal', () => {
+  it('shows the average and the cards after the reveal', async () => {
     renderTutor(revealed());
 
+    expect(await screen.findByLabelText('0 marcações')).toBeInTheDocument();
     expect(screen.getByText('8,5')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Lugar 2: 8,0' })).toBeInTheDocument();
     expect(screen.getByText('Bruno')).toBeInTheDocument();
@@ -158,9 +160,10 @@ describe('TutorPokerScreen', () => {
     expect(actions.adjust).toHaveBeenCalledWith('rodada-1', 8.9, 'Conduziu a síntese.');
   });
 
-  it('hides who voted in anonymous mode', () => {
+  it('hides who voted in anonymous mode', async () => {
     renderTutor(revealed(true));
 
+    expect(await screen.findByLabelText('0 marcações')).toBeInTheDocument();
     expect(screen.getByText('Posições embaralhadas nesta rodada')).toBeInTheDocument();
     expect(screen.queryByText('Bruno')).not.toBeInTheDocument();
     expect(screen.queryByText('Carla')).not.toBeInTheDocument();

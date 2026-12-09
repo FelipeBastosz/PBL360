@@ -44,7 +44,9 @@ function updateThemeColorMeta(color: string): void {
   meta.content = color;
 }
 
-export function applyPreferencesToDom(preferences: UserPreferences): DerivedBrandTokens {
+export function applyPreferencesToDom(
+  preferences: Pick<UserPreferences, 'tema' | 'cor'>,
+): DerivedBrandTokens {
   const normalized = normalizeUserPreferences(preferences);
   const tokens = deriveBrandTokens(normalized.cor, normalized.tema);
 

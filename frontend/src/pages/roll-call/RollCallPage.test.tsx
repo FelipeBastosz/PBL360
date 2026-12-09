@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/services/apiError';
 import { observationService } from '@/services/observation.service';
@@ -10,6 +10,7 @@ import { renderApp, sessionFor } from '@/testing/renderApp';
 import type { UserResponse } from '@/types/auth';
 import type { RollCall, RollCallStudent } from '@/types/session';
 
+import { stub } from '@/testing/stub';
 vi.mock('@/services/observation.service');
 vi.mock('@/services/session.service');
 vi.mock('@/services/problem.service');
@@ -77,13 +78,13 @@ const counter = (label: string) => screen.getByText(label).closest('div')!;
 describe('RollCallPage', () => {
   beforeAll(async () => {
     await import('./RollCallPage');
-  });
+  }, 30_000);
 
   beforeEach(() => {
     vi.mocked(userService.getPhoto).mockRejectedValue(new ApiError(404, ['Foto não encontrada.']));
     vi.mocked(sessionService.listRoles).mockResolvedValue([]);
-    vi.mocked(problemService.getById).mockResolvedValue({} as never);
-    vi.mocked(sessionService.getById).mockResolvedValue({} as never);
+    vi.mocked(problemService.getById).mockResolvedValue(stub({}));
+    vi.mocked(sessionService.getById).mockResolvedValue(stub({}));
     vi.mocked(observationService.listTags).mockResolvedValue([]);
     vi.mocked(observationService.listStudentObservations).mockResolvedValue({
       observacoes: [],
@@ -354,7 +355,9 @@ describe('RollCallPage', () => {
     });
 
     fireEvent.pointerDown(chip, { button: 0, clientX: 5, clientY: 5 });
-    await vi.advanceTimersByTimeAsync(600);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(600);
+    });
     fireEvent.pointerUp(chip, { clientX: 5, clientY: 5 });
     fireEvent.click(await screen.findByRole('radio', { name: 'Atrasado' }));
 
@@ -369,7 +372,9 @@ describe('RollCallPage', () => {
     const chip = await screen.findByRole('button', { name: 'Ana Souza, fora da mesa' });
 
     fireEvent.pointerDown(chip, { button: 0, clientX: 5, clientY: 5 });
-    await vi.advanceTimersByTimeAsync(600);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(600);
+    });
     fireEvent.pointerUp(chip, { clientX: 5, clientY: 5 });
 
     expect(
@@ -417,13 +422,17 @@ describe('RollCallPage', () => {
 
   it('opens from the session screen address with the problem and session in the header', async () => {
     vi.mocked(sessionService.getRollCall).mockResolvedValue(rollCall([ana]));
-    vi.mocked(problemService.getById).mockResolvedValue({
-      titulo: 'Sistema de biblioteca',
-    } as never);
-    vi.mocked(sessionService.getById).mockResolvedValue({
-      titulo: 'Abertura',
-      data: '12-08-2026',
-    } as never);
+    vi.mocked(problemService.getById).mockResolvedValue(
+      stub({
+        titulo: 'Sistema de biblioteca',
+      }),
+    );
+    vi.mocked(sessionService.getById).mockResolvedValue(
+      stub({
+        titulo: 'Abertura',
+        data: '12-08-2026',
+      }),
+    );
     sessionStore.save(sessionFor(tutor));
 
     renderApp('/turmas/r1/problemas/p1/sessoes/s1/chamada');

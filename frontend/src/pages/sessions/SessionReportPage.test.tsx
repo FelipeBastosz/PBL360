@@ -70,6 +70,10 @@ const mockStudents: SessionReportStudent[] = [
   },
 ];
 
+function presentTexts(texts: string[]) {
+  return texts.filter((text) => screen.queryByText(text) !== null);
+}
+
 function renderPage(
   initialEntry = '/turmas/room-1/problemas/prob-1/sessoes/sess-1/relatorio',
   students?: SessionReportStudent[],
@@ -110,7 +114,7 @@ describe('SessionReportPage', () => {
     mockCreateObjectURL.mockReturnValue('blob:http://localhost/test-blob');
     window.URL.createObjectURL = mockCreateObjectURL;
     window.URL.revokeObjectURL = mockRevokeObjectURL;
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -118,7 +122,7 @@ describe('SessionReportPage', () => {
   });
 
   describe('Cabeçalho', () => {
-    it('renders fixed title "Relatório da Sessão" and session subtitle in AppHeader', async () => {
+    it('renders the fixed report title with the session subtitle in AppHeader', async () => {
       renderPage();
 
       expect(
@@ -170,16 +174,19 @@ describe('SessionReportPage', () => {
   });
 
   describe('Tabela de Notas', () => {
-    it('renders initial table correctly with mock students, ALUNO header, and Ocultar nomes label', async () => {
+    it('renders the initial grade table with the student names', async () => {
       renderPage(undefined, mockStudents);
 
       expect(await screen.findByText('Sessão 1 - Abertura')).toBeInTheDocument();
-      expect(screen.getByText('ALUNO')).toBeInTheDocument();
-      expect(screen.getByText('NOTA FINAL')).toBeInTheDocument();
-      expect(screen.getByText('Ocultar nomes')).toBeInTheDocument();
-      expect(screen.getByText('Ana Souza')).toBeInTheDocument();
-      expect(screen.getByText('João Silva')).toBeInTheDocument();
-      expect(screen.getByText('Carlos Lima')).toBeInTheDocument();
+      const expected = [
+        'ALUNO',
+        'NOTA FINAL',
+        'Ocultar nomes',
+        'Ana Souza',
+        'João Silva',
+        'Carlos Lima',
+      ];
+      expect(presentTexts(expected)).toEqual(expected);
     });
 
     it('toggles name masking to matricula when clicking Ocultar nomes switch', async () => {
@@ -190,46 +197,43 @@ describe('SessionReportPage', () => {
       const toggle = screen.getByRole('switch', { name: /ocultar nomes/i });
       await user.click(toggle);
 
-      expect(screen.getByText('MATRÍCULA')).toBeInTheDocument();
-      expect(screen.queryByText('ALUNO')).not.toBeInTheDocument();
-      expect(screen.queryByText('Ana Souza')).not.toBeInTheDocument();
-      expect(screen.queryByText('João Silva')).not.toBeInTheDocument();
-      expect(screen.queryByText('Carlos Lima')).not.toBeInTheDocument();
-      expect(screen.getByText('20240001')).toBeInTheDocument();
-      expect(screen.getByText('20240002')).toBeInTheDocument();
-      expect(screen.getByText('20240003')).toBeInTheDocument();
+      const shown = ['MATRÍCULA', '20240001', '20240002', '20240003'];
+      expect(presentTexts(shown)).toEqual(shown);
+      expect(presentTexts(['ALUNO', 'Ana Souza', 'João Silva', 'Carlos Lima'])).toEqual([]);
     });
 
-    it('applies red color for grade < 7.0 and green color for grade >= 7.0 and neutral color for null grade', async () => {
+    it('applies the danger color to grades below 7.0', async () => {
       renderPage(undefined, mockStudents);
 
-      expect(await screen.findByText('Sessão 1 - Abertura')).toBeInTheDocument();
-      const lowGradeCell = screen.getByText('6,5');
-      expect(lowGradeCell).toHaveClass('text-danger');
+      expect(await screen.findByText('6,5')).toHaveClass('text-danger');
+    });
 
-      const highGradeCell = screen.getByText('8,0');
-      expect(highGradeCell).toHaveClass('text-success');
+    it('applies the success color to grades of 7.0 or more', async () => {
+      renderPage(undefined, mockStudents);
 
-      const nullGradeCell = screen.getByText('—');
+      expect(await screen.findByText('8,0')).toHaveClass('text-success');
+    });
+
+    it('applies only the neutral color to a missing grade', async () => {
+      renderPage(undefined, mockStudents);
+
+      const nullGradeCell = await screen.findByText('—');
       expect(nullGradeCell).toHaveClass('text-ink');
       expect(nullGradeCell).not.toHaveClass('text-danger');
       expect(nullGradeCell).not.toHaveClass('text-success');
     });
 
-    it('calculates and renders the mathematically correct class average in table footer, ignoring null grades', async () => {
+    it('renders the class average in the footer ignoring missing grades', async () => {
       renderPage(undefined, mockStudents);
 
-      expect(await screen.findByText('Sessão 1 - Abertura')).toBeInTheDocument();
-      expect(screen.getByText('Média da turma')).toBeInTheDocument();
-      // (6.5 + 8.0) / 2 = 7.25 -> formatGrade(7.25) = '7,3', ignoring Carlos Lima with null grade
+      expect(await screen.findByText('Média da turma')).toBeInTheDocument();
       const avgCell = screen.getByText('7,3');
-      expect(avgCell).toBeInTheDocument();
       expect(avgCell).toHaveClass('text-ink', 'font-bold');
       expect(avgCell).not.toHaveClass('text-success');
       expect(avgCell).not.toHaveClass('text-danger');
     });
 
-    it('fetches and maps real session students from the API when students prop is not provided', async () => {
+    it('maps the session students fetched from the API when no students prop is given', async () => {
       vi.mocked(gradesService.getProblemGrades).mockResolvedValue({
         sessoes: [{ id: 'sess-1' }],
         alunos: [
@@ -268,31 +272,32 @@ describe('SessionReportPage', () => {
   });
 
   describe('Exportação de Relatório', () => {
-    it('opens export config modal and downloads PDF report when confirmed', async () => {
+    it('opens the PDF export config modal without exporting yet', async () => {
       const user = userEvent.setup();
-      const mockBlob = new Blob(['%PDF-1.4'], { type: 'application/pdf' });
-      vi.mocked(sessionService.exportSessionReport).mockResolvedValue(mockBlob);
 
       renderPage(undefined, mockStudents);
-      expect(await screen.findByText('Sessão 1 - Abertura')).toBeInTheDocument();
-
-      const pdfButton = screen.getByRole('button', { name: /exportar em pdf/i });
-      await user.click(pdfButton);
+      await user.click(await screen.findByRole('button', { name: /exportar em pdf/i }));
 
       expect(
         screen.getByRole('heading', { level: 2, name: 'Exportar em PDF' }),
       ).toBeInTheDocument();
       expect(sessionService.exportSessionReport).not.toHaveBeenCalled();
+    });
 
+    it('downloads the PDF report once the export is confirmed', async () => {
+      const user = userEvent.setup();
+      const mockBlob = new Blob(['%PDF-1.4'], { type: 'application/pdf' });
+      vi.mocked(sessionService.exportSessionReport).mockResolvedValue(mockBlob);
+
+      renderPage(undefined, mockStudents);
+      await user.click(await screen.findByRole('button', { name: /exportar em pdf/i }));
       await user.click(screen.getByRole('button', { name: 'Confirmar Exportação' }));
 
-      expect(sessionService.exportSessionReport).toHaveBeenCalledWith('sess-1', 'PDF', {
-        ocultarNome: false,
-        mostrarFeedBack: true,
-        mostrarMarcacoes: true,
-      });
-      expect(mockCreateObjectURL).toHaveBeenCalledWith(mockBlob);
-      expect(mockRevokeObjectURL).toHaveBeenCalledWith('blob:http://localhost/test-blob');
+      expect(vi.mocked(sessionService.exportSessionReport).mock.calls).toEqual([
+        ['sess-1', 'PDF', { ocultarNome: false, mostrarFeedBack: true, mostrarMarcacoes: true }],
+      ]);
+      expect(mockCreateObjectURL.mock.calls).toEqual([[mockBlob]]);
+      expect(mockRevokeObjectURL.mock.calls).toEqual([['blob:http://localhost/test-blob']]);
     });
 
     it('downloads Excel report with custom privacy options when configured in modal', async () => {
@@ -305,8 +310,7 @@ describe('SessionReportPage', () => {
       renderPage(undefined, mockStudents);
       expect(await screen.findByText('Sessão 1 - Abertura')).toBeInTheDocument();
 
-      const excelButton = screen.getByRole('button', { name: /exportar em excel/i });
-      await user.click(excelButton);
+      await user.click(screen.getByRole('button', { name: /exportar em excel/i }));
 
       expect(
         screen.getByRole('heading', { level: 2, name: 'Exportar em XLSX' }),
@@ -325,7 +329,7 @@ describe('SessionReportPage', () => {
       expect(mockRevokeObjectURL).toHaveBeenCalledWith('blob:http://localhost/test-blob');
     });
 
-    it('handles export failure by not downloading and notifying error toast from blob', async () => {
+    it('notifies the error message read from the blob when the export fails', async () => {
       const user = userEvent.setup();
       const errorBlob = new Blob([JSON.stringify({ message: 'Erro ao gerar relatório' })], {
         type: 'application/json',
@@ -360,7 +364,7 @@ describe('SessionReportPage', () => {
   });
 
   describe('Empty State', () => {
-    it('renders clean empty state and hides table and export actions when session has no students', async () => {
+    it('renders the empty state messages when the session has no students', async () => {
       vi.spyOn(sessionStudentsModule, 'useSessionReportStudents').mockReturnValue({
         students: [],
         isLoading: false,
@@ -375,13 +379,32 @@ describe('SessionReportPage', () => {
           'Assim que novos alunos entrarem na turma, as notas consolidadas aparecerão aqui.',
         ),
       ).toBeInTheDocument();
+    });
 
+    it('hides the grade table when the session has no students', async () => {
+      vi.spyOn(sessionStudentsModule, 'useSessionReportStudents').mockReturnValue({
+        students: [],
+        isLoading: false,
+      });
+
+      renderPage();
+
+      expect(await screen.findByText('Sessão 1 - Abertura')).toBeInTheDocument();
       expect(screen.queryByRole('switch', { name: /ocultar nomes/i })).not.toBeInTheDocument();
-      expect(screen.queryByText('Ocultar nomes')).not.toBeInTheDocument();
-      expect(screen.queryByText('ALUNO')).not.toBeInTheDocument();
-      expect(screen.queryByText('MATRÍCULA')).not.toBeInTheDocument();
-      expect(screen.queryByText('NOTA FINAL')).not.toBeInTheDocument();
-      expect(screen.queryByText('Média da turma')).not.toBeInTheDocument();
+      expect(
+        presentTexts(['Ocultar nomes', 'ALUNO', 'MATRÍCULA', 'NOTA FINAL', 'Média da turma']),
+      ).toEqual([]);
+    });
+
+    it('hides the export actions when the session has no students', async () => {
+      vi.spyOn(sessionStudentsModule, 'useSessionReportStudents').mockReturnValue({
+        students: [],
+        isLoading: false,
+      });
+
+      renderPage();
+
+      expect(await screen.findByText('Sessão 1 - Abertura')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /exportar em pdf/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /exportar em excel/i })).not.toBeInTheDocument();
     });

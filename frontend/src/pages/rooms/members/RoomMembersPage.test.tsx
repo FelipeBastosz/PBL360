@@ -95,9 +95,8 @@ describe('RoomMembersPage', () => {
     expect(within(studentsSection).getByText('João')).toBeInTheDocument();
     expect(within(tutorsSection).getByText('Bruno')).toBeInTheDocument();
     expect(within(tutorsSection).getByText('Responsável')).toBeInTheDocument();
-    expect(
-      studentsSection.compareDocumentPosition(tutorsSection) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    const position = studentsSection.compareDocumentPosition(tutorsSection);
+    expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('marks only the student cards with the details hint', async () => {
@@ -222,8 +221,11 @@ describe('RoomMembersPage', () => {
       expect(within(dialog).getByText('bruno@uefs.br')).toBeInTheDocument();
     });
 
-    it('opens a classmate details popup', async () => {
+    it('opens a classmate details popup without email or registration number', async () => {
       const user = userEvent.setup();
+      vi.mocked(roomService.listStudents).mockResolvedValue(
+        students.map(({ id, nome, dataEntrada }) => ({ id, nome, dataEntrada })),
+      );
       vi.mocked(userService.getPhoto).mockResolvedValue(new Blob(['photo'], { type: 'image/png' }));
       renderPage(classmate);
 
@@ -232,7 +234,12 @@ describe('RoomMembersPage', () => {
       );
 
       const dialog = screen.getByRole('dialog', { name: 'Detalhes do Aluno' });
-      expect(within(dialog).getByText('20231002')).toBeInTheDocument();
+      expect(within(dialog).getByText('Ana Silva Santos')).toBeInTheDocument();
+      expect(within(dialog).getByText('01/09/2026')).toBeInTheDocument();
+      expect(within(dialog).queryByText('Matrícula')).not.toBeInTheDocument();
+      expect(within(dialog).queryByText('E-mail')).not.toBeInTheDocument();
+      expect(within(dialog).queryByText('20231002')).not.toBeInTheDocument();
+      expect(within(dialog).queryByText('20231002@discente.uefs.br')).not.toBeInTheDocument();
       await waitFor(() =>
         expect(dialog.querySelector('img')?.src).toContain('data:image/png;base64,'),
       );

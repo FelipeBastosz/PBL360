@@ -14,7 +14,7 @@ const mockSession: Session = {
 };
 
 describe('ManageSessionCard', () => {
-  it('renders session title and date', () => {
+  it('renders the session title with its formatted date', () => {
     render(<ManageSessionCard session={mockSession} onEdit={vi.fn()} onDelete={vi.fn()} />);
 
     expect(screen.getByText('Sessão 1 - Introdução')).toBeInTheDocument();
@@ -28,7 +28,7 @@ describe('ManageSessionCard', () => {
     render(<ManageSessionCard session={mockSession} onEdit={onEdit} onDelete={vi.fn()} />);
 
     await user.click(screen.getByRole('button', { name: 'Editar Sessão 1 - Introdução' }));
-    expect(onEdit).toHaveBeenCalledWith(mockSession);
+    expect(onEdit.mock.calls).toEqual([[mockSession]]);
   });
 
   it('calls onDelete when trash button is clicked', async () => {
@@ -38,6 +38,6 @@ describe('ManageSessionCard', () => {
     render(<ManageSessionCard session={mockSession} onEdit={vi.fn()} onDelete={onDelete} />);
 
     await user.click(screen.getByRole('button', { name: 'Excluir Sessão 1 - Introdução' }));
-    expect(onDelete).toHaveBeenCalledWith(mockSession);
+    expect(onDelete.mock.calls).toEqual([[mockSession]]);
   });
 });

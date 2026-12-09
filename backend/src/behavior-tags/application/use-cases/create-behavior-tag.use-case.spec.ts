@@ -44,4 +44,15 @@ describe('CreateBehaviorTagUseCase', () => {
     ).rejects.toBeInstanceOf(ConflictError);
     expect(repository.save).not.toHaveBeenCalled();
   });
+
+  it('propagates a ConflictError raised by a concurrent save collision', async () => {
+    repository.existsForTutorWithName.mockResolvedValue(false);
+    repository.save.mockRejectedValueOnce(
+      new ConflictError('Você já tem uma marcação com esse nome.'),
+    );
+
+    await expect(
+      useCase.execute({ tutorId: 'tutor-1', name: 'Liderou o grupo' }),
+    ).rejects.toBeInstanceOf(ConflictError);
+  });
 });

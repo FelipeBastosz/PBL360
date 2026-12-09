@@ -163,9 +163,11 @@ describe('MyPerformancePage', () => {
 
   it('filters by problem and offers to go back to all of them when it is empty', async () => {
     const user = userEvent.setup();
-    getFeedbacks.mockImplementation(async (_roomId, problemId) =>
-      problemId === 'p2' ? { ...FEEDBACKS.p2, sessoes: [] } : FEEDBACKS[problemId],
-    );
+    const feedbacksWithEmptyP2: typeof FEEDBACKS = {
+      ...FEEDBACKS,
+      p2: { ...FEEDBACKS.p2, sessoes: [] },
+    };
+    getFeedbacks.mockImplementation(async (_roomId, problemId) => feedbacksWithEmptyP2[problemId]);
     renderPage();
     await screen.findByText('Sessão 2 de 2');
 

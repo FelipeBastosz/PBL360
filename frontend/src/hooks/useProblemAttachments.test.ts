@@ -60,7 +60,7 @@ describe('useProblemAttachments', () => {
     expect(problemService.listAttachments).toHaveBeenCalledWith('room-1', 'prob-1');
   });
 
-  it('exposes load error and recovers on refetch', async () => {
+  it('recovers from a load error on refetch', async () => {
     const item = aProblemAttachment();
     vi.mocked(problemService.listAttachments)
       .mockRejectedValueOnce(new ApiError(500, ['Erro ao carregar arquivos.']))
@@ -69,36 +69,41 @@ describe('useProblemAttachments', () => {
     const { result } = renderHook(() => useProblemAttachments('room-1', 'prob-1'));
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
-    expect(result.current.error).toBe('Erro ao carregar arquivos.');
-    expect(result.current.attachments).toEqual([]);
+    expect(result.current).toMatchObject({ error: 'Erro ao carregar arquivos.', attachments: [] });
 
     act(() => {
       result.current.refetch();
     });
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
-    expect(result.current.error).toBeNull();
-    expect(result.current.attachments).toEqual([item]);
+    expect(result.current).toMatchObject({ error: null, attachments: [item] });
   });
 
-  it('rejects non-PDF and oversized files without calling the API', async () => {
+  it.each([
+    {
+      reason: 'non-PDF',
+      file: new File(['texto'], 'notas.txt', { type: 'text/plain' }),
+      message: 'Envie um arquivo PDF.',
+    },
+    {
+      reason: 'oversized',
+      file: new File([new Uint8Array(MAX_ATTACHMENT_BYTES + 1)], 'grande.pdf', {
+        type: 'application/pdf',
+      }),
+      message: 'O arquivo deve ter no máximo 10 MB.',
+    },
+  ])('rejects $reason files without calling the API', async ({ file, message }) => {
     vi.mocked(problemService.listAttachments).mockResolvedValue([]);
     const { result } = renderHook(() => useProblemAttachments('room-1', 'prob-1'));
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
-    const txtFile = new File(['texto'], 'notas.txt', { type: 'text/plain' });
-    let error = await result.current.upload(txtFile);
-    expect(error).toBe('Envie um arquivo PDF.');
+    const error = await result.current.upload(file);
 
-    const largePdf = new File([new Uint8Array(MAX_ATTACHMENT_BYTES + 1)], 'grande.pdf', {
-      type: 'application/pdf',
-    });
-    error = await result.current.upload(largePdf);
-    expect(error).toBe('O arquivo deve ter no máximo 10 MB.');
-    expect(problemService.uploadAttachment).not.toHaveBeenCalled();
+    expect(error).toBe(message);
+    expect(vi.mocked(problemService.uploadAttachment).mock.calls).toEqual([]);
   });
 
-  it('uploads a PDF, tracks progress, and prepends it to the list', async () => {
+  it('prepends the uploaded PDF to the list while tracking its progress', async () => {
     const existing = aProblemAttachment({ id: 'att-1', nomeArquivo: 'antigo.pdf' });
     const uploaded = aProblemAttachment({ id: 'att-2', nomeArquivo: 'novo.pdf' });
     const pendingUpload = deferred<ProblemAttachment>();
@@ -117,17 +122,18 @@ describe('useProblemAttachments', () => {
       uploadPromise = result.current.upload(file);
     });
 
-    expect(result.current.isUploading).toBe(true);
-    expect(result.current.uploadProgress).toBe(60);
+    expect(result.current).toMatchObject({ isUploading: true, uploadProgress: 60 });
 
     await act(async () => {
       pendingUpload.resolve(uploaded);
       await uploadPromise;
     });
 
-    expect(result.current.isUploading).toBe(false);
-    expect(result.current.uploadProgress).toBeNull();
-    expect(result.current.attachments).toEqual([uploaded, existing]);
+    expect(result.current).toMatchObject({
+      isUploading: false,
+      uploadProgress: null,
+      attachments: [uploaded, existing],
+    });
   });
 
   it('returns an error message when upload fails', async () => {
@@ -150,7 +156,7 @@ describe('useProblemAttachments', () => {
     expect(result.current.uploadProgress).toBeNull();
   });
 
-  it('downloads an attachment, tracks downloadingId, and handles download failures', async () => {
+  it('downloads an attachment while tracking its downloadingId', async () => {
     const item = aProblemAttachment();
     const blob = new Blob(['%PDF-1.4'], { type: 'application/pdf' });
     const pendingDownload = deferred<Blob>();
@@ -175,11 +181,19 @@ describe('useProblemAttachments', () => {
 
     expect(downloadResult).toBeNull();
     expect(result.current.downloadingId).toBeNull();
-    expect(triggerBlobDownload).toHaveBeenCalledWith(blob, 'roteiro.pdf');
+    expect(vi.mocked(triggerBlobDownload).mock.calls).toEqual([[blob, 'roteiro.pdf']]);
+  });
 
+  it('returns the parsed error message when a download fails', async () => {
+    const item = aProblemAttachment();
+    vi.mocked(problemService.listAttachments).mockResolvedValue([item]);
     vi.mocked(problemService.downloadAttachment).mockRejectedValueOnce(new Error('network'));
     vi.mocked(parseBlobError).mockResolvedValueOnce('Falha no download.');
 
+    const { result } = renderHook(() => useProblemAttachments('room-1', 'prob-1'));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    let downloadResult: string | null = 'unset';
     await act(async () => {
       downloadResult = await result.current.download(item);
     });
@@ -188,30 +202,43 @@ describe('useProblemAttachments', () => {
     expect(result.current.downloadingId).toBeNull();
   });
 
-  it('deletes an attachment and preserves the list when deletion fails', async () => {
-    const item = aProblemAttachment();
-    vi.mocked(problemService.listAttachments).mockResolvedValue([item]);
-    vi.mocked(problemService.deleteAttachment)
-      .mockRejectedValueOnce(new ApiError(403, ['Você só pode excluir os anexos que você enviou.']))
-      .mockResolvedValueOnce(undefined);
+  describe('remove', () => {
+    async function renderWithOneAttachment(item: ProblemAttachment) {
+      vi.mocked(problemService.listAttachments).mockResolvedValue([item]);
+      const rendered = renderHook(() => useProblemAttachments('room-1', 'prob-1'));
+      await waitFor(() => expect(rendered.result.current.isLoading).toBe(false));
+      return rendered.result;
+    }
 
-    const { result } = renderHook(() => useProblemAttachments('room-1', 'prob-1'));
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    it('keeps the list with the API message when deletion fails', async () => {
+      const item = aProblemAttachment();
+      vi.mocked(problemService.deleteAttachment).mockRejectedValueOnce(
+        new ApiError(403, ['Você só pode excluir os anexos que você enviou.']),
+      );
+      const result = await renderWithOneAttachment(item);
 
-    let message: string | null = null;
-    await act(async () => {
-      message = await result.current.remove(item);
+      let message: string | null = null;
+      await act(async () => {
+        message = await result.current.remove(item);
+      });
+
+      expect(message).toBe('Você só pode excluir os anexos que você enviou.');
+      expect(result.current.attachments).toEqual([item]);
     });
 
-    expect(message).toBe('Você só pode excluir os anexos que você enviou.');
-    expect(result.current.attachments).toEqual([item]);
+    it('drops the attachment from the list once deletion succeeds', async () => {
+      const item = aProblemAttachment();
+      vi.mocked(problemService.deleteAttachment).mockResolvedValueOnce(undefined);
+      const result = await renderWithOneAttachment(item);
 
-    await act(async () => {
-      message = await result.current.remove(item);
+      let message: string | null = 'unset';
+      await act(async () => {
+        message = await result.current.remove(item);
+      });
+
+      expect(message).toBeNull();
+      expect(result.current.attachments).toEqual([]);
     });
-
-    expect(message).toBeNull();
-    expect(result.current.attachments).toEqual([]);
   });
 
   it('ignores stale list responses when problemId changes mid-request', async () => {

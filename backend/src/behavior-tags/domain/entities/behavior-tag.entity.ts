@@ -6,12 +6,14 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
-  Unique,
 } from 'typeorm';
 import { User } from '@/users/domain/entities/user.entity';
 
 @Entity('behavior_tags')
-@Unique('uq_behavior_tags_tutor_name', ['tutorId', 'name'])
+@Index('uq_behavior_tags_tutor_name_active', ['tutorId', 'name'], {
+  unique: true,
+  where: '"active" = TRUE',
+})
 export class BehaviorTag {
   @PrimaryGeneratedColumn('uuid')
   id: string;

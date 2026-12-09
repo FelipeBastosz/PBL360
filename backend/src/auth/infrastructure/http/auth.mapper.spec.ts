@@ -18,7 +18,7 @@ describe('auth.mapper', () => {
   const student = (): User => {
     const user = User.create({
       name: 'Ana Souza',
-      email: 'ana@discente.uefs.br',
+      email: '20240001@discente.uefs.br',
       passwordHash: 'hashed',
       type: UserType.STUDENT,
       registrationNumber: '20240001',
@@ -32,7 +32,7 @@ describe('auth.mapper', () => {
   it('translates the Portuguese payload into the domain input', () => {
     const dto: RegisterUserDto = {
       nome: 'Ana Souza',
-      email: 'ana@discente.uefs.br',
+      email: '20240001@discente.uefs.br',
       senha: 'senha-secreta',
       tipo: UserTypePayload.ALUNO,
       versaoTermo: '1.2',
@@ -43,7 +43,7 @@ describe('auth.mapper', () => {
 
     expect(toRegisterUserInput(dto, photo)).toEqual({
       name: 'Ana Souza',
-      email: 'ana@discente.uefs.br',
+      email: '20240001@discente.uefs.br',
       password: 'senha-secreta',
       type: UserType.STUDENT,
       acceptedTermVersion: '1.2',
@@ -73,13 +73,13 @@ describe('auth.mapper', () => {
   it('translates the verification payload into the domain input', () => {
     const dto: VerifyEmailCodeDto = {
       usuarioId: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
-      email: 'ana@discente.uefs.br',
+      email: '20240001@discente.uefs.br',
       codigo: '123456',
     };
 
     expect(toVerifyEmailCodeInput(dto)).toEqual({
       userId: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
-      email: 'ana@discente.uefs.br',
+      email: '20240001@discente.uefs.br',
       code: '123456',
     });
   });
@@ -113,7 +113,7 @@ describe('auth.mapper', () => {
       usuario: {
         id: undefined,
         nome: 'Ana Souza',
-        email: 'ana@discente.uefs.br',
+        email: '20240001@discente.uefs.br',
         tipo: UserTypePayload.ALUNO,
         matricula: '20240001',
         possuiFoto: true,
@@ -126,7 +126,7 @@ describe('auth.mapper', () => {
   it('answers the registration with the id needed by the verification route', () => {
     const pending = User.create({
       name: 'Ana Souza',
-      email: 'ana@discente.uefs.br',
+      email: '20240001@discente.uefs.br',
       passwordHash: 'hashed',
       type: UserType.STUDENT,
       registrationNumber: '20240001',

@@ -19,7 +19,7 @@ const photo = new File(['png'], 'ana.png', { type: 'image/png' });
 const registered = {
   mensagem: 'Cadastro realizado.',
   usuarioId: studentUser.id,
-  usuario: { ...studentUser, ativo: false },
+  usuario: { ...studentUser, email: '20240001@discente.uefs.br', ativo: false },
 };
 
 async function fillCommonFields(user: User, email: string) {
@@ -74,7 +74,7 @@ describe('RegisterPage', () => {
     vi.mocked(authService.register).mockResolvedValue(registered);
     const { user } = renderApp('/cadastro?perfil=aluno');
 
-    await fillCommonFields(user, 'ana@discente.uefs.br');
+    await fillCommonFields(user, '20240001@discente.uefs.br');
     await user.type(screen.getByLabelText('Matrícula'), '2024a0001');
     await user.upload(screen.getByLabelText('Foto de perfil'), photo);
     await user.click(screen.getByRole('button', { name: 'Criar conta' }));
@@ -82,7 +82,7 @@ describe('RegisterPage', () => {
     expect(await screen.findByRole('heading', { name: 'Confirmar e-mail' })).toBeInTheDocument();
     expect(authService.register).toHaveBeenCalledWith({
       nome: 'Ana Souza',
-      email: 'ana@discente.uefs.br',
+      email: '20240001@discente.uefs.br',
       senha: 'senha-secreta',
       tipo: 'ALUNO',
       versaoTermo: '1.2',
@@ -90,7 +90,32 @@ describe('RegisterPage', () => {
       matricula: '20240001',
       foto: photo,
     });
-    expect(screen.getByText(/enviado para ana@discente\.uefs\.br/)).toBeInTheDocument();
+    expect(screen.getByText(/enviado para 20240001@discente\.uefs\.br/)).toBeInTheDocument();
+  });
+
+  it('blocks a student whose e-mail prefix does not match registration and clears the error on edit', async () => {
+    const { user } = renderApp('/cadastro?perfil=aluno');
+
+    await fillCommonFields(user, '20249999@discente.uefs.br');
+    await user.type(screen.getByLabelText('Matrícula'), '20240001');
+    await user.upload(screen.getByLabelText('Foto de perfil'), photo);
+    await user.click(screen.getByRole('button', { name: 'Criar conta' }));
+
+    expect(
+      screen.getByText(
+        'O e-mail do aluno deve corresponder à matrícula informada (<matrícula>@discente.uefs.br).',
+      ),
+    ).toBeInTheDocument();
+    expect(authService.register).not.toHaveBeenCalled();
+
+    await user.clear(screen.getByLabelText('Matrícula'));
+    await user.type(screen.getByLabelText('Matrícula'), '20249999');
+
+    expect(
+      screen.queryByText(
+        'O e-mail do aluno deve corresponder à matrícula informada (<matrícula>@discente.uefs.br).',
+      ),
+    ).not.toBeInTheDocument();
   });
 
   it('registers a professor without registration number nor photo', async () => {

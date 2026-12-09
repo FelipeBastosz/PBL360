@@ -60,7 +60,6 @@ describe('Room Performance Tables (e2e)', () => {
   beforeEach(async () => {
     await cleanDatabase(dataSource);
 
-    // 1. Criar usuários
     const [owner] = await dataSource.query<[{ id: string }]>(
       `INSERT INTO users (name, email, password_hash, type, active)
        VALUES ('Carlos Mendes', 'carlos.tutor@uefs.br', 'hash', $1, true)
@@ -100,7 +99,6 @@ describe('Room Performance Tables (e2e)', () => {
     otherTutorToken = signAccessToken(app, otherTutorId, 'lucas.other@uefs.br', UserType.TUTOR);
     studentToken = signAccessToken(app, studentId, 'pedro.student@uefs.br', UserType.STUDENT);
 
-    // 2. Criar sala e vincular co-tutor
     const [room] = await dataSource.query<[{ id: string }]>(
       `INSERT INTO rooms (tutor_id, name, course_code, room_code, semester, active)
        VALUES ($1, 'Engenharia de Software', 'EXA123', 'ROOM336A', '2026.2', true)
@@ -116,7 +114,6 @@ describe('Room Performance Tables (e2e)', () => {
 
     defaultTableId = SYSTEM_TABLE_IDS.standard;
 
-    // 4. Criar tabela pessoal de Carlos (PESSOAL - sem room_id)
     const [ownerPersonal] = await dataSource.query<[{ id: string }]>(
       `INSERT INTO performance_tables (tutor_id, name, is_default)
        VALUES ($1, 'Barema Pessoal do Carlos', false)
@@ -131,7 +128,6 @@ describe('Room Performance Tables (e2e)', () => {
       [ownerPersonalTableId],
     );
 
-    // 5. Criar tabela pessoal de Maria (PESSOAL - sem room_id)
     const [coTutorPersonal] = await dataSource.query<[{ id: string }]>(
       `INSERT INTO performance_tables (tutor_id, name, is_default)
        VALUES ($1, 'Barema Pessoal da Maria', false)
@@ -148,9 +144,6 @@ describe('Room Performance Tables (e2e)', () => {
   });
 
   it('completes the full shared room performance tables lifecycle (MEL02.1)', async () => {
-    // -----------------------------------------------------------------
-    // 1. Criar tabela vinculada à sala via POST /salas/:salaId/tabelas-desempenho
-    // -----------------------------------------------------------------
     const createRes = await server()
       .post(`/api/salas/${roomId}/tabelas-desempenho`)
       .set('Authorization', `Bearer ${ownerToken}`)
@@ -169,16 +162,12 @@ describe('Room Performance Tables (e2e)', () => {
     expect(roomTableId).toBeDefined();
     expect(createdBody.nome).toBe('Barema do Módulo 1 (Turma)');
 
-    // Verificar que room_id foi persistido corretamente no banco
     const [persistedTable] = await dataSource.query<[{ room_id: string }]>(
       `SELECT room_id FROM performance_tables WHERE id = $1;`,
       [roomTableId],
     );
     expect(persistedTable.room_id).toBe(roomId);
 
-    // -----------------------------------------------------------------
-    // 2. Co-tutor Maria recém-adicionada lista tabelas da turma
-    // -----------------------------------------------------------------
     const listRes = await server()
       .get(`/api/salas/${roomId}/tabelas-desempenho`)
       .set('Authorization', `Bearer ${coTutorToken}`)
@@ -186,8 +175,6 @@ describe('Room Performance Tables (e2e)', () => {
 
     const tables = listRes.body as RoomPerformanceTableResponseItem[];
 
-    // Maria sees the room table, her personal table and both system defaults.
-    // Carlos's personal table remains private.
     expect(tables).toHaveLength(4);
 
     const roomTable = tables.find((t) => t.id === roomTableId);
@@ -211,9 +198,6 @@ describe('Room Performance Tables (e2e)', () => {
     const carlosPersonal = tables.find((t) => t.id === ownerPersonalTableId);
     expect(carlosPersonal).toBeUndefined(); // Tabela pessoal de outro tutor não deve aparecer
 
-    // -----------------------------------------------------------------
-    // 3. Vincular a tabela da turma a um problema com 2 sessões e verificar emUso
-    // -----------------------------------------------------------------
     const [problem] = await dataSource.query<[{ id: string }]>(
       `INSERT INTO problems (room_id, title, description, order_index, created_by)
        VALUES ($1, 'Problema 1', 'Descrição', 1, $2)
@@ -238,9 +222,6 @@ describe('Room Performance Tables (e2e)', () => {
     );
     expect(updatedRoomTable?.emUso).toBe(2);
 
-    // -----------------------------------------------------------------
-    // 4. Co-tutor Maria edita a tabela da turma
-    // -----------------------------------------------------------------
     await server()
       .put(`/api/tabelas-desempenho/${roomTableId}`)
       .set('Authorization', `Bearer ${coTutorToken}`)
@@ -260,17 +241,11 @@ describe('Room Performance Tables (e2e)', () => {
     );
     expect(updatedInDb.name).toBe('Barema do Módulo 1 (Revisado pela Co-tutora)');
 
-    // -----------------------------------------------------------------
-    // 5. Co-tutor Maria tenta excluir a tabela criada por Carlos -> 403 Forbidden
-    // -----------------------------------------------------------------
     await server()
       .delete(`/api/tabelas-desempenho/${roomTableId}`)
       .set('Authorization', `Bearer ${coTutorToken}`)
       .expect(403);
 
-    // -----------------------------------------------------------------
-    // 6. Carlos exclui uma tabela de turma própria -> 204 No Content
-    // -----------------------------------------------------------------
     const tempTableRes = await server()
       .post(`/api/salas/${roomId}/tabelas-desempenho`)
       .set('Authorization', `Bearer ${ownerToken}`)
@@ -286,9 +261,6 @@ describe('Room Performance Tables (e2e)', () => {
       .set('Authorization', `Bearer ${ownerToken}`)
       .expect(204);
 
-    // -----------------------------------------------------------------
-    // 7. Remover Co-tutor Maria da turma -> deixa de ter acesso às tabelas da turma
-    // -----------------------------------------------------------------
     await dataSource.query(`DELETE FROM room_tutors WHERE room_id = $1 AND tutor_id = $2;`, [
       roomId,
       coTutorId,
@@ -299,7 +271,6 @@ describe('Room Performance Tables (e2e)', () => {
       .set('Authorization', `Bearer ${coTutorToken}`)
       .expect(403);
 
-    // Carlos continua vendo as tabelas da turma
     const ownerListRes = await server()
       .get(`/api/salas/${roomId}/tabelas-desempenho`)
       .set('Authorization', `Bearer ${ownerToken}`)
@@ -308,9 +279,6 @@ describe('Room Performance Tables (e2e)', () => {
     const ownerTables = ownerListRes.body as RoomPerformanceTableResponseItem[];
     expect(ownerTables.some((t) => t.id === roomTableId)).toBe(true);
 
-    // -----------------------------------------------------------------
-    // 8. Validações de controle de acesso (Aluno e Tutor de outra turma)
-    // -----------------------------------------------------------------
     await server()
       .get(`/api/salas/${roomId}/tabelas-desempenho`)
       .set('Authorization', `Bearer ${studentToken}`)

@@ -58,8 +58,11 @@ describe('planning poker rounds', () => {
     it('opens the next student of the queue in sequential mode', async () => {
       rounds.open.mockResolvedValue(aRound({ studentId: 'bruno' }));
 
-      await useCase().execute({ sessionId: 'session-1', tutorId: 'tutor-1', studentId: null });
+      await expect(
+        useCase().execute({ sessionId: 'session-1', tutorId: 'tutor-1', studentId: null }),
+      ).resolves.toEqual({ roundId: 'round-1', status: PokerRoundStatus.VOTING, reveal: {} });
 
+      expect(state.roundView).toHaveBeenCalledWith(aPoker(), aRound({ studentId: 'bruno' }));
       expect(rounds.open).toHaveBeenCalledWith(
         expect.objectContaining({ studentId: 'bruno', number: 1 }),
         ['carla'],
@@ -100,17 +103,20 @@ describe('planning poker rounds', () => {
 
     beforeEach(() => rounds.findById.mockResolvedValue(aRound()));
 
-    it('records the vote and announces only the seats that voted', async () => {
+    it('records the vote returning its score', async () => {
       rounds.findVotes.mockResolvedValue([{ voterId: 'bruno', score: 8.5 }]);
 
       await expect(vote('bruno')).resolves.toBe(8.5);
+    });
 
-      expect(events.publish).toHaveBeenCalledWith('session-1', {
-        type: 'VOTE_CAST',
-        roundId: 'round-1',
-        votedSeats: [2],
-        expected: 2,
-      });
+    it('announces only the seats that voted', async () => {
+      rounds.findVotes.mockResolvedValue([{ voterId: 'bruno', score: 8.5 }]);
+
+      await vote('bruno');
+
+      expect(events.publish.mock.calls).toEqual([
+        ['session-1', { type: 'VOTE_CAST', roundId: 'round-1', votedSeats: [2], expected: 2 }],
+      ]);
     });
 
     it('forbids the evaluated student from voting', async () => {
@@ -143,8 +149,12 @@ describe('planning poker rounds', () => {
       ]);
       const useCase = new RevealPokerRoundUseCase(asContext(), asState(), rounds, events);
 
-      await useCase.execute(ROUND_REF);
+      await expect(useCase.execute(ROUND_REF)).resolves.toEqual({});
 
+      expect(state.roundView).toHaveBeenCalledWith(
+        aPoker(),
+        expect.objectContaining({ status: PokerRoundStatus.REVEALED, average: 8.75 }),
+      );
       expect(rounds.reveal).toHaveBeenCalledWith('round-1', 8.75);
       expect(events.publish).toHaveBeenCalledWith(
         'session-1',

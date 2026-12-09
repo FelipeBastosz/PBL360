@@ -63,7 +63,7 @@ function FilterChip(props: { label: string; isActive: boolean; onClick: () => vo
       className={cn(
         CHIP_CLASS,
         props.isActive
-          ? 'border-brand-primary bg-brand-primary text-brand-on-primary'
+          ? 'border-brand-primary-border bg-brand-primary text-brand-on-primary'
           : 'border-border bg-elevated text-ink hover:border-brand-border',
       )}
     >

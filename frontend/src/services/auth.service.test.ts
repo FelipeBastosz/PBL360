@@ -31,7 +31,7 @@ describe('authService.register', () => {
     aceitaTermos: true,
   };
 
-  it('sends the registration as multipart form data with the photo file and terms fields', async () => {
+  it('sends the registration as multipart form data carrying the photo file', async () => {
     const adapter = respondWith({ mensagem: 'ok' });
     const foto = new File(['png'], 'ana.png', { type: 'image/png' });
 
@@ -41,10 +41,17 @@ describe('authService.register', () => {
 
     expect(request).toMatchObject({ method: 'post', url: '/autenticacao/registro' });
     expect(body).toBeInstanceOf(FormData);
-    expect(body.get('nome')).toBe('Ana Souza');
-    expect(body.get('versaoTermo')).toBe('1.2');
-    expect(body.get('aceitaTermos')).toBe('true');
-    expect(body.get('matricula')).toBe('20240001');
+    expect({
+      nome: body.get('nome'),
+      versaoTermo: body.get('versaoTermo'),
+      aceitaTermos: body.get('aceitaTermos'),
+      matricula: body.get('matricula'),
+    }).toEqual({
+      nome: 'Ana Souza',
+      versaoTermo: '1.2',
+      aceitaTermos: 'true',
+      matricula: '20240001',
+    });
     expect(body.get('foto')).toBeInstanceOf(File);
     expect((body.get('foto') as File).name).toBe('ana.png');
   });

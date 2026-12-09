@@ -23,7 +23,7 @@ describe('useSessionGeneralEvaluations', () => {
     vi.clearAllMocks();
   });
 
-  it('fetches and returns evaluations for sessionId', async () => {
+  it('loads the evaluations of the session', async () => {
     vi.mocked(sessionService.getGeneralEvaluations).mockResolvedValueOnce([mockEvaluation]);
 
     const { result } = renderHook(() => useSessionGeneralEvaluations('sess-1'));

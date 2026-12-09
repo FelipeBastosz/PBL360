@@ -11,6 +11,14 @@ function Target({ onClick, ...options }: PointerGestureOptions & { onClick: () =
   );
 }
 
+function mockDropTarget(dropId: string) {
+  const seat = document.createElement('div');
+  seat.dataset.drop = dropId;
+  document.body.append(seat);
+  Object.defineProperty(document, 'elementFromPoint', { value: () => seat, configurable: true });
+  return seat;
+}
+
 function setup() {
   const handlers = {
     onClick: vi.fn(),
@@ -40,28 +48,38 @@ describe('usePointerGesture', () => {
     fireEvent.pointerUp(button, { clientX: 10, clientY: 10 });
     fireEvent.click(button);
 
-    expect(handlers.onClick).toHaveBeenCalledOnce();
-    expect(handlers.onLongPress).not.toHaveBeenCalled();
-    expect(handlers.onDrop).not.toHaveBeenCalled();
+    expect(handlers.onClick.mock.calls).toHaveLength(1);
+    expect(handlers.onLongPress.mock.calls).toEqual([]);
+    expect(handlers.onDrop.mock.calls).toEqual([]);
   });
 
-  it('fires a long press after half a second and swallows the click that follows', () => {
-    const { handlers, button } = setup();
+  describe('long press', () => {
+    function longPress(button: HTMLElement) {
+      fireEvent.pointerDown(button, { button: 0, clientX: 10, clientY: 10 });
+      act(() => vi.advanceTimersByTime(500));
+      fireEvent.pointerUp(button, { clientX: 10, clientY: 10 });
+      fireEvent.click(button);
+    }
 
-    fireEvent.pointerDown(button, { button: 0, clientX: 10, clientY: 10 });
-    act(() => vi.advanceTimersByTime(500));
-    fireEvent.pointerUp(button, { clientX: 10, clientY: 10 });
-    fireEvent.click(button);
+    it('fires a long press after half a second', () => {
+      const { handlers, button } = setup();
 
-    expect(handlers.onLongPress).toHaveBeenCalledOnce();
-    expect(handlers.onClick).not.toHaveBeenCalled();
+      longPress(button);
+
+      expect(handlers.onLongPress.mock.calls).toHaveLength(1);
+    });
+
+    it('swallows the click that follows a long press', () => {
+      const { handlers, button } = setup();
+
+      longPress(button);
+
+      expect(handlers.onClick.mock.calls).toEqual([]);
+    });
   });
 
   it('drags to the drop target under the pointer instead of clicking', () => {
-    const seat = document.createElement('div');
-    seat.dataset.drop = 'seat-3';
-    document.body.append(seat);
-    Object.defineProperty(document, 'elementFromPoint', { value: () => seat, configurable: true });
+    const seat = mockDropTarget('seat-3');
     const { handlers, button } = setup();
 
     fireEvent.pointerDown(button, { button: 0, clientX: 10, clientY: 10 });
@@ -71,9 +89,9 @@ describe('usePointerGesture', () => {
     act(() => vi.advanceTimersByTime(600));
 
     expect(handlers.onDragStart).toHaveBeenCalledWith({ x: 60, y: 80 });
-    expect(handlers.onDrop).toHaveBeenCalledWith('seat-3');
-    expect(handlers.onLongPress).not.toHaveBeenCalled();
-    expect(handlers.onClick).not.toHaveBeenCalled();
+    expect(handlers.onDrop.mock.calls).toEqual([['seat-3']]);
+    expect(handlers.onLongPress.mock.calls).toEqual([]);
+    expect(handlers.onClick.mock.calls).toEqual([]);
     seat.remove();
   });
 
@@ -85,7 +103,7 @@ describe('usePointerGesture', () => {
     fireEvent.pointerUp(button, { clientX: 13, clientY: 12 });
     fireEvent.click(button);
 
-    expect(handlers.onDragStart).not.toHaveBeenCalled();
-    expect(handlers.onClick).toHaveBeenCalledOnce();
+    expect(handlers.onDragStart.mock.calls).toEqual([]);
+    expect(handlers.onClick.mock.calls).toHaveLength(1);
   });
 });

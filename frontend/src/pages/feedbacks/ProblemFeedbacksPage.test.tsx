@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { feedbackService } from '@/services/feedback.service';
 import ProblemFeedbacksPage from './ProblemFeedbacksPage';
 
+import { stub } from '@/testing/stub';
 vi.mock('@/services/feedback.service', () => ({
   feedbackService: {
     getMyProblemFeedbacks: vi.fn(),
@@ -101,7 +102,7 @@ describe('ProblemFeedbacksPage', () => {
       geral: null,
       sessoes: [],
     };
-    vi.mocked(feedbackService.getMyProblemFeedbacks).mockResolvedValueOnce(legacyResponse as never);
+    vi.mocked(feedbackService.getMyProblemFeedbacks).mockResolvedValueOnce(stub(legacyResponse));
 
     renderPage();
 
@@ -248,5 +249,54 @@ describe('ProblemFeedbacksPage', () => {
     await user.click(screen.getByRole('button', { name: 'Voltar' }));
 
     expect(await screen.findByText('Tela do Problema')).toBeInTheDocument();
+  });
+
+  it('shows only the latest change of each session, and nothing for unchanged sessions', async () => {
+    const author = { id: 'prof-1', nome: 'Prof. Silva' };
+    vi.mocked(feedbackService.getMyProblemFeedbacks).mockResolvedValueOnce({
+      notaFinal: 8,
+      geral: null,
+      sessoes: [
+        {
+          sessaoId: 'sess-1',
+          rotulo: 'Sessão 1',
+          data: '01-11-2026',
+          feedback: {
+            id: 'fb-s1',
+            autor: author,
+            texto: 'Feedback da primeira sessão.',
+            criadoEm: '2026-11-02T10:00:00Z',
+            editadoEm: null,
+            novo: false,
+            nota: 9,
+          },
+          alteracaoNota: {
+            justificativa: 'Segunda revisão da nota.',
+            alteradaEm: '2026-11-27T15:30:00.000Z',
+          },
+        },
+        {
+          sessaoId: 'sess-2',
+          rotulo: 'Sessão 2',
+          data: '08-11-2026',
+          feedback: {
+            id: 'fb-s2',
+            autor: author,
+            texto: 'Feedback da segunda sessão.',
+            criadoEm: '2026-11-09T10:00:00Z',
+            editadoEm: null,
+            novo: false,
+            nota: 7,
+          },
+          alteracaoNota: null,
+        },
+      ],
+    });
+
+    renderPage();
+
+    const notices = await screen.findAllByRole('region', { name: 'Alteração da nota' });
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toHaveTextContent('Justificativa: Segunda revisão da nota.');
   });
 });

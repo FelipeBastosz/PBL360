@@ -10,7 +10,9 @@ interface RouteArgumentMetadata {
 
 const parameterPipe = (version?: '3' | '4' | '5' | '7'): ParseUUIDPipe => {
   class TestController {
-    handler(_id: string): void {}
+    handler(_id: string): void {
+      return undefined;
+    }
   }
   UuidParam('id', version)(TestController.prototype, 'handler', 0);
   const metadata = Reflect.getMetadata(ROUTE_ARGS_METADATA, TestController, 'handler') as Record<

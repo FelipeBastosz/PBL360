@@ -22,7 +22,7 @@ describe('ExportConfigModal', () => {
 
     await user.click(screen.getByRole('button', { name: 'Confirmar Exportação' }));
 
-    expect(handleConfirm).toHaveBeenCalledWith({ ocultarNomes: false });
+    expect(handleConfirm.mock.calls).toEqual([[{ ocultarNomes: false }]]);
   });
 
   it('submits configuration with ocultarNomes: true when "Apenas Matrícula" is selected', async () => {
@@ -36,7 +36,7 @@ describe('ExportConfigModal', () => {
     await user.click(screen.getByRole('radio', { name: 'Apenas Matrícula' }));
     await user.click(screen.getByRole('button', { name: 'Confirmar Exportação' }));
 
-    expect(handleConfirm).toHaveBeenCalledWith({ ocultarNomes: true });
+    expect(handleConfirm.mock.calls).toEqual([[{ ocultarNomes: true }]]);
   });
 
   it('calls onClose when clicking Cancel button', async () => {
@@ -49,7 +49,7 @@ describe('ExportConfigModal', () => {
 
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
 
-    expect(handleClose).toHaveBeenCalledTimes(1);
+    expect(handleClose.mock.calls).toHaveLength(1);
   });
 
   it('disables buttons when loading', () => {

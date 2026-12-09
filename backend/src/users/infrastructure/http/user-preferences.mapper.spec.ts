@@ -18,15 +18,18 @@ describe('user-preferences.mapper', () => {
       userId: 'user-2',
       theme: UserTheme.DARK,
       color: '#ff00aa',
+      favoriteColors: ['#1e88e5', '#2e7d32'],
     });
 
     expect(toUserPreferencesResponse(lightDefaults)).toEqual({
       tema: UserThemePayload.CLARO,
       cor: DEFAULT_SYSTEM_COLOR,
+      coresFavoritas: [],
     });
     expect(toUserPreferencesResponse(customDark)).toEqual({
       tema: UserThemePayload.ESCURO,
       cor: '#FF00AA',
+      coresFavoritas: ['#1E88E5', '#2E7D32'],
     });
   });
 });

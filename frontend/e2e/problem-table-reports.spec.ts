@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { signInViaApi } from './helpers/api';
 import {
   createIsolatedRoom,
   loginAsStudent,
@@ -28,7 +29,7 @@ async function getAuthSession(page: Page): Promise<{ token: string; firstName: s
 async function sendApi<T>(
   request: APIRequestContext,
   token: string,
-  method: 'GET' | 'POST' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   data?: unknown,
 ): Promise<T> {
@@ -42,6 +43,36 @@ async function sendApi<T>(
   }
   const text = await res.text();
   return (text ? JSON.parse(text) : undefined) as T;
+}
+
+async function loginViaApi(
+  _request: APIRequestContext,
+  email: string,
+): Promise<{ token: string; userId: string; firstName: string }> {
+  const session = await signInViaApi(email);
+  return {
+    token: session.token,
+    userId: session.usuario.id,
+    firstName: session.usuario.nome.trim().split(/\s+/)[0] ?? '',
+  };
+}
+
+async function assignTableSecretary(
+  request: APIRequestContext,
+  teacherToken: string,
+  sessionId: string,
+  studentId: string,
+) {
+  await sendApi<void>(
+    request,
+    teacherToken,
+    'PUT',
+    `/api/sessoes/${sessionId}/papeis/${studentId}`,
+    {
+      papel: 'SECRETARIO_MESA',
+      transferir: true,
+    },
+  );
 }
 
 async function getRoomCode(
@@ -147,11 +178,11 @@ test.describe('E2E Full-Stack: relatórios de mesa por problema', () => {
     page,
   }) => {
     await loginAsTeacher(page);
-    const {
-      room,
-      token,
-      firstName: teacherFirstName,
-    } = await createTrackedRoom(page, `Turma Relatórios Mesa ${Date.now()}`);
+    const { room, token } = await createTrackedRoom(page, `Turma Relatórios Mesa ${Date.now()}`);
+    const codigoSala = await getRoomCode(page.request, token, room.id);
+    const studentApi = await loginViaApi(page.request, '20240001@discente.uefs.br');
+    await joinRoomByCode(page.request, studentApi.token, codigoSala);
+
     const problem1 = await createProblem(page.request, token, room.id, {
       titulo: 'Problema 1 - Relatórios de Mesa',
       descricao: 'Problema para teste E2E de relatórios de mesa.',
@@ -170,7 +201,8 @@ test.describe('E2E Full-Stack: relatórios de mesa por problema', () => {
       data: '10-04-2026',
     });
 
-    await uploadSessionAttachment(page.request, token, session1.id, {
+    await assignTableSecretary(page.request, token, session1.id, studentApi.userId);
+    await uploadSessionAttachment(page.request, studentApi.token, session1.id, {
       fileName: 'relatorio-mesa-s1.pdf',
       category: 'RELATORIO_MESA',
     });
@@ -196,7 +228,7 @@ test.describe('E2E Full-Stack: relatórios de mesa por problema', () => {
     const session1Section = page.getByRole('region', { name: /^Sessão 1\b/ });
     await expect(session1Section.getByText('relatorio-mesa-s1.pdf')).toBeVisible();
     await expect(
-      session1Section.getByText(new RegExp(`Enviado por ${escapeRegExp(teacherFirstName)}`)),
+      session1Section.getByText(new RegExp(`Enviado por ${escapeRegExp(studentApi.firstName)}`)),
     ).toBeVisible();
     await expect(session1Section.getByText('anexo-comum-s1.pdf')).toHaveCount(0);
     await expect(
@@ -231,6 +263,8 @@ test.describe('E2E Full-Stack: relatórios de mesa por problema', () => {
     await loginAsTeacher(page);
     const { room, token } = await createTrackedRoom(page, `Turma Aluno Mesa ${Date.now()}`);
     const codigoSala = await getRoomCode(page.request, token, room.id);
+    const studentApi = await loginViaApi(page.request, '20240001@discente.uefs.br');
+    await joinRoomByCode(page.request, studentApi.token, codigoSala);
 
     const problem1 = await createProblem(page.request, token, room.id, {
       titulo: 'Problema 1 - Aluno',
@@ -256,19 +290,19 @@ test.describe('E2E Full-Stack: relatórios de mesa por problema', () => {
       data: '20-04-2026',
     });
 
-    await uploadSessionAttachment(page.request, token, session1.id, {
+    await assignTableSecretary(page.request, token, session1.id, studentApi.userId);
+    await uploadSessionAttachment(page.request, studentApi.token, session1.id, {
       fileName: 'relatorio-mesa-s1.pdf',
       category: 'RELATORIO_MESA',
     });
-    await uploadSessionAttachment(page.request, token, otherSession.id, {
+    await assignTableSecretary(page.request, token, otherSession.id, studentApi.userId);
+    await uploadSessionAttachment(page.request, studentApi.token, otherSession.id, {
       fileName: 'relatorio-mesa-p2.pdf',
       category: 'RELATORIO_MESA',
     });
 
     await logout(page);
     await loginAsStudent(page);
-    const studentAuth = await getAuthSession(page);
-    await joinRoomByCode(page.request, studentAuth.token, codigoSala);
 
     await page.goto(`/turmas/${room.id}/problemas/${problem1.id}`);
 

@@ -3,6 +3,7 @@ import { type RoomAccessService } from '@/rooms/application/services/room-access
 import { Formula, FormulaScope } from '../../domain/entities/formula.entity';
 import { FinalGradeFormulaUseCase } from './final-grade-formula.use-case';
 
+import { stub } from '@/shared/testing/stub';
 describe('FinalGradeFormulaUseCase', () => {
   let useCase: FinalGradeFormulaUseCase;
   let active: Formula | null;
@@ -18,7 +19,7 @@ describe('FinalGradeFormulaUseCase', () => {
     findActiveByProblemAndScope: jest.fn(() => Promise.resolve(active)),
     saveNewVersion,
     deactivate: jest.fn((formula: Formula) => {
-      if (active === formula) active = null;
+      active = active === formula ? null : active;
       return Promise.resolve();
     }),
   };
@@ -45,7 +46,7 @@ describe('FinalGradeFormulaUseCase', () => {
     active = null;
     jest.clearAllMocks();
     useCase = new FinalGradeFormulaUseCase(
-      problems as never,
+      stub(problems),
       formulas,
       roomAccess as unknown as RoomAccessService,
     );

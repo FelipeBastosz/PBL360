@@ -1,13 +1,16 @@
 import { PgGradesRepository } from './pg-grades.repository';
 
+import { stub } from '@/shared/testing/stub';
 describe('PgGradesRepository', () => {
   it('looks up problem ownership and returns empty session details without querying', async () => {
     const query = jest.fn().mockResolvedValueOnce([{ id: 'p1' }]);
-    const repository = new PgGradesRepository({
-      query,
-      manager: { query },
-      transaction: jest.fn(),
-    } as never);
+    const repository = new PgGradesRepository(
+      stub({
+        query,
+        manager: { query },
+        transaction: jest.fn(),
+      }),
+    );
 
     await expect(repository.findProblem('p1', 'r1')).resolves.toEqual({ id: 'p1' });
     await expect(repository.findStudentSessionDetails('r1', 's1', [])).resolves.toEqual([]);
@@ -18,7 +21,7 @@ describe('PgGradesRepository', () => {
   it('reads formula components and student session details when ids are provided', async () => {
     const managerQuery = jest.fn().mockResolvedValue([{ formula_id: 'f1', type: 'CRITERIO' }]);
     const query = jest.fn().mockResolvedValue([{ sessionId: 'sess1', attendance: 'PRESENT' }]);
-    const repository = new PgGradesRepository({ query, manager: { query: managerQuery } } as never);
+    const repository = new PgGradesRepository(stub({ query, manager: { query: managerQuery } }));
 
     await expect(repository.findFormulaComponents(['f1'])).resolves.toEqual([
       { formula_id: 'f1', type: 'CRITERIO' },
@@ -64,13 +67,15 @@ describe('PgGradesRepository', () => {
       .mockResolvedValue(undefined);
     const managerQuery = jest.fn().mockResolvedValue([]);
     const transaction = jest.fn(async (operation: (manager: never) => Promise<void>) =>
-      operation({ query: managerQuery } as never),
+      operation(stub({ query: managerQuery })),
     );
-    const repository = new PgGradesRepository({
-      query,
-      manager: { query: managerQuery },
-      transaction,
-    } as never);
+    const repository = new PgGradesRepository(
+      stub({
+        query,
+        manager: { query: managerQuery },
+        transaction,
+      }),
+    );
 
     await expect(repository.findProblemObservationTags('p1')).resolves.toMatchObject([
       { tags: ['A'] },
@@ -108,13 +113,15 @@ describe('PgGradesRepository', () => {
     const managerQuery = jest.fn().mockResolvedValue([]);
     const transaction = jest.fn(
       async (_isolation: string, operation: (manager: never) => Promise<unknown>) =>
-        operation({ query: managerQuery } as never),
+        operation(stub({ query: managerQuery })),
     );
-    const repository = new PgGradesRepository({
-      query: jest.fn(),
-      manager: { query: managerQuery },
-      transaction,
-    } as never);
+    const repository = new PgGradesRepository(
+      stub({
+        query: jest.fn(),
+        manager: { query: managerQuery },
+        transaction,
+      }),
+    );
 
     await expect(repository.findFormulaComponents([])).resolves.toEqual([]);
     const result = await repository.findProblemData('r1', 'p1');

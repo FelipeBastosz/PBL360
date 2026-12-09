@@ -99,12 +99,17 @@ function ActionButton({
   }
 
   if (disabled) {
-    return <DisabledActionButton label="Avaliar" className="bg-brand-primary/40 text-white" />;
+    return (
+      <DisabledActionButton
+        label="Avaliar"
+        className="border border-brand-primary-border bg-brand-primary/40 text-brand-on-primary"
+      />
+    );
   }
 
   const linkStyle = isEnviada
     ? 'border border-brand-accent bg-elevated text-brand-accent hover:bg-brand-soft'
-    : 'bg-brand-primary text-white hover:bg-brand-primary-hover';
+    : 'border border-brand-primary-border bg-brand-primary text-brand-on-primary hover:bg-brand-primary-hover';
 
   const label = isEnviada ? 'Editar' : isRascunho ? 'Continuar' : 'Avaliar';
 
@@ -132,7 +137,7 @@ export function StudentEvaluationCard({
       <div className="flex min-w-0 items-center gap-3">
         <UserAvatar
           user={{ id: student.alunoId, nome: student.nome, possuiFoto: true }}
-          className="size-11 bg-brand-primary-hover text-white"
+          className="size-11 bg-brand-primary-hover text-brand-on-primary"
         />
         <div className="flex min-w-0 flex-col">
           <h3 className="line-clamp-2 text-base font-bold break-words text-ink">{student.nome}</h3>

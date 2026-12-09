@@ -3,14 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { SessionsEmptyState } from './SessionsEmptyState';
 
 describe('SessionsEmptyState', () => {
-  it('renders teacher-specific message and prompt to schedule first session', () => {
+  it('invites the teacher to schedule the first session', () => {
     render(<SessionsEmptyState isProfessor={true} />);
 
     expect(screen.getByText('Nenhuma sessão cadastrada neste problema.')).toBeInTheDocument();
     expect(screen.getByText(/para agendar a primeira sessão/i)).toBeInTheDocument();
   });
 
-  it('renders student-specific message and waiting advice', () => {
+  it('asks the student to wait for scheduled sessions', () => {
     render(<SessionsEmptyState isProfessor={false} />);
 
     expect(

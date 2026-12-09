@@ -1,5 +1,6 @@
 import type {
   ReceivedFeedback,
+  ReceivedGradeChange,
   ReceivedProblemFeedbacks,
   ReceivedSessionComponents,
 } from '../../domain/repositories/received-feedback.repository';
@@ -75,13 +76,14 @@ export function toReceivedProblem(
   newlyRead: Set<string>,
   grades: ReceivedFeedbackGrades,
   evaluations: SubmittedSessionEvaluationRow[] = [],
+  gradeChanges: Map<string, ReceivedGradeChange> = new Map(),
 ): ReceivedProblemFeedbacks {
   const general = rows.find((row) => row.scope === 'PROBLEMA');
   return {
     finalScore: grades.finalScore,
     general: general ? toReceivedFeedback(general, newlyRead, grades.finalScore) : null,
     sessions: sessions.map((session) =>
-      toSessionFeedback(session, rows, newlyRead, grades, evaluations),
+      toSessionFeedback(session, { rows, newlyRead, grades, evaluations, gradeChanges }),
     ),
   };
 }
@@ -99,12 +101,17 @@ function resolveSessionFeedback(
   return null;
 }
 
+interface SessionFeedbackContext {
+  rows: ReceivedFeedbackRow[];
+  newlyRead: Set<string>;
+  grades: ReceivedFeedbackGrades;
+  evaluations: SubmittedSessionEvaluationRow[];
+  gradeChanges: Map<string, ReceivedGradeChange>;
+}
+
 function toSessionFeedback(
   session: ReceivedSessionRow,
-  rows: ReceivedFeedbackRow[],
-  newlyRead: Set<string>,
-  grades: ReceivedFeedbackGrades,
-  evaluations: SubmittedSessionEvaluationRow[],
+  { rows, newlyRead, grades, evaluations, gradeChanges }: SessionFeedbackContext,
 ) {
   const row = rows.find((item) => item.scope === 'SESSAO' && item.sessionId === session.sessionId);
   const evaluation = evaluations.find((item) => item.sessionId === session.sessionId);
@@ -113,6 +120,16 @@ function toSessionFeedback(
   return {
     ...session,
     feedback: resolveSessionFeedback(row, evaluation, newlyRead, score, components),
+    gradeChange: visibleGradeChange(gradeChanges, session.sessionId, score),
     ...(components ? { score, components } : {}),
   };
+}
+
+// A change is shown only alongside a grade the student can already see.
+export function visibleGradeChange(
+  gradeChanges: Map<string, ReceivedGradeChange>,
+  sessionId: string,
+  score: number | null,
+): ReceivedGradeChange | null {
+  return score === null ? null : (gradeChanges.get(sessionId) ?? null);
 }

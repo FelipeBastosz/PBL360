@@ -32,8 +32,8 @@ interface StudentRoomBody {
 interface RoomStudentBody {
   id: string;
   nome: string;
-  email: string;
-  matricula: string | null;
+  email?: string;
+  matricula?: string | null;
   dataEntrada: string;
 }
 
@@ -126,7 +126,7 @@ describe('Rooms (e2e)', () => {
       await api(app, student).post('/salas', NEW_ROOM).expect(403);
     });
 
-    it('requires authentication', async () => {
+    it('requires authentication to create a room', async () => {
       await api(app).post('/salas', NEW_ROOM).expect(401);
     });
   });
@@ -274,10 +274,18 @@ describe('Rooms (e2e)', () => {
         ]),
       );
 
-      await api(app, student).get(`/salas/${room.id}/alunos`).expect(200, listedStudents);
+      const studentResponse = await api(app, student).get(`/salas/${room.id}/alunos`).expect(200);
+      const studentView = studentResponse.body as RoomStudentBody[];
+
+      expect(studentView).toEqual(
+        listedStudents.map(({ id, nome, dataEntrada }) => ({ id, nome, dataEntrada })),
+      );
+      expect(studentView.every((entry) => !('email' in entry) && !('matricula' in entry))).toBe(
+        true,
+      );
     });
 
-    it('is forbidden to a tutor not linked to the room', async () => {
+    it('is forbidden to a tutor not linked to the room (GET /salas/:id/alunos)', async () => {
       const room = await createRoom();
 
       await api(app, colleague).get(`/salas/${room.id}/alunos`).expect(403);
@@ -300,7 +308,7 @@ describe('Rooms (e2e)', () => {
       expect(response.body).toEqual(room);
     });
 
-    it('is forbidden to a tutor not linked to the room', async () => {
+    it('is forbidden to a tutor not linked to the room (GET /salas/:id)', async () => {
       const room = await createRoom();
 
       await api(app, colleague).get(`/salas/${room.id}`).expect(403);
@@ -313,7 +321,7 @@ describe('Rooms (e2e)', () => {
       await api(app, owner).get(`/salas/${room.id}`).expect(404);
     });
 
-    it('answers 400 for an id that is not a UUID', async () => {
+    it('answers 400 for an id that is not a UUID (GET /salas/:id)', async () => {
       await api(app, owner).get('/salas/abc').expect(400);
     });
   });
@@ -335,11 +343,11 @@ describe('Rooms (e2e)', () => {
       await api(app, owner).patch(`/salas/${room.id}`, { nome: '' }).expect(400);
     });
 
-    it('answers 400 for an id that is not a UUID', async () => {
+    it('answers 400 for an id that is not a UUID (PATCH /salas/:id)', async () => {
       await api(app, owner).patch('/salas/abc', { nome: 'x' }).expect(400);
     });
 
-    it('is forbidden to a tutor not linked to the room', async () => {
+    it('is forbidden to a tutor not linked to the room (PATCH /salas/:id)', async () => {
       const room = await createRoom();
 
       await api(app, colleague).patch(`/salas/${room.id}`, { nome: 'x' }).expect(403);

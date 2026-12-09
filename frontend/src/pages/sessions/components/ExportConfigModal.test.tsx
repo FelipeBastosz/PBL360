@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ExportConfigModal } from './ExportConfigModal';
 
 describe('ExportConfigModal', () => {
-  it('renders with default configuration and format title', () => {
+  it('renders the default configuration under the format title', () => {
     render(<ExportConfigModal isOpen onClose={vi.fn()} onConfirm={vi.fn()} format="PDF" />);
 
     expect(screen.getByRole('heading', { level: 2, name: 'Exportar em PDF' })).toBeInTheDocument();
@@ -33,14 +33,12 @@ describe('ExportConfigModal', () => {
 
     await user.click(screen.getByRole('button', { name: 'Confirmar Exportação' }));
 
-    expect(onConfirm).toHaveBeenCalledWith({
-      ocultarNome: false,
-      mostrarFeedBack: true,
-      mostrarMarcacoes: true,
-    });
+    expect(onConfirm.mock.calls).toEqual([
+      [{ ocultarNome: false, mostrarFeedBack: true, mostrarMarcacoes: true }],
+    ]);
   });
 
-  it('allows selecting Apenas Matrícula and toggling sections off', async () => {
+  it('confirms the chosen identification with the sections toggled off', async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn();
     render(<ExportConfigModal isOpen onClose={vi.fn()} onConfirm={onConfirm} format="XLSX" />);
@@ -51,23 +49,18 @@ describe('ExportConfigModal', () => {
 
     await user.click(screen.getByRole('button', { name: 'Confirmar Exportação' }));
 
-    expect(onConfirm).toHaveBeenCalledWith({
-      ocultarNome: true,
-      mostrarFeedBack: false,
-      mostrarMarcacoes: false,
-    });
+    expect(onConfirm.mock.calls).toEqual([
+      [{ ocultarNome: true, mostrarFeedBack: false, mostrarMarcacoes: false }],
+    ]);
   });
 
-  it('calls onClose when clicking Cancelar or X button', async () => {
+  it.each(['Cancelar', 'Fechar'])('calls onClose when clicking the %s button', async (name) => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     render(<ExportConfigModal isOpen onClose={onClose} onConfirm={vi.fn()} format="PDF" />);
 
-    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
-    expect(onClose).toHaveBeenCalledOnce();
-
-    await user.click(screen.getByRole('button', { name: 'Fechar' }));
-    expect(onClose).toHaveBeenCalledTimes(2);
+    await user.click(screen.getByRole('button', { name }));
+    expect(onClose.mock.calls).toEqual([[expect.objectContaining({ type: 'click' })]]);
   });
 
   it('disables actions when isLoading is true', () => {

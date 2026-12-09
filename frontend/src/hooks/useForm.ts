@@ -14,11 +14,15 @@ export function useForm<T extends Record<string, unknown>>(
     setErrors((current) => ({ ...current, [field]: undefined }));
   }, []);
 
+  const clearError = useCallback((field: keyof T) => {
+    setErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
+  }, []);
+
   const validateAll = useCallback(() => {
     const nextErrors = validate(values);
     setErrors(nextErrors);
     return Object.values(nextErrors).every((error) => !error);
   }, [validate, values]);
 
-  return { values, errors, setValue, validateAll };
+  return { values, errors, setValue, clearError, validateAll };
 }

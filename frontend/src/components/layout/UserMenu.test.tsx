@@ -3,6 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { AuthContext } from '@/contexts/authContext';
+import {
+  DEFAULT_PREFERENCES_CONTEXT,
+  PreferencesContext,
+  type PreferencesContextValue,
+} from '@/contexts/preferencesContext';
 import { UserMenuButton } from './UserMenu';
 import { ROUTES } from '@/routes/paths';
 import type { UserResponse } from '@/types/auth';
@@ -18,8 +23,13 @@ const mockUser: UserResponse = {
   criadoEm: '2026-01-01',
 };
 
-function renderUserMenu() {
-  return render(
+function renderUserMenu(prefOverrides: Partial<PreferencesContextValue> = {}) {
+  const prefValue: PreferencesContextValue = {
+    ...DEFAULT_PREFERENCES_CONTEXT,
+    clearError: vi.fn(),
+    ...prefOverrides,
+  };
+  const result = render(
     <AuthContext.Provider
       value={{
         user: mockUser,
@@ -29,11 +39,14 @@ function renderUserMenu() {
         updateUser: vi.fn(),
       }}
     >
-      <MemoryRouter>
-        <UserMenuButton user={mockUser} />
-      </MemoryRouter>
+      <PreferencesContext.Provider value={prefValue}>
+        <MemoryRouter>
+          <UserMenuButton user={mockUser} />
+        </MemoryRouter>
+      </PreferencesContext.Provider>
     </AuthContext.Provider>,
   );
+  return { ...result, prefValue };
 }
 
 describe('UserMenu', () => {
@@ -104,5 +117,25 @@ describe('UserMenu', () => {
 
     await user.click(screen.getByRole('button', { name: 'Fechar personalização' }));
     expect(screen.queryByRole('heading', { name: 'Personalização' })).not.toBeInTheDocument();
+    expect(appearanceButton).toHaveFocus();
+  });
+
+  it('closes Personalização modal on Escape without closing the drawer, restores focus, and clears errors', async () => {
+    const user = userEvent.setup();
+    const { prefValue } = renderUserMenu();
+
+    await user.click(screen.getByRole('button', { name: /abrir menu da conta/i }));
+    const appearanceButton = screen.getByRole('button', { name: /personalização/i });
+    await user.click(appearanceButton);
+
+    expect(screen.getByRole('heading', { name: 'Personalização' })).toBeInTheDocument();
+    expect(prefValue.clearError).toHaveBeenCalledTimes(1);
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('heading', { name: 'Personalização' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: mockUser.nome })).toBeInTheDocument();
+    expect(appearanceButton).toHaveFocus();
+    expect(prefValue.clearError).toHaveBeenCalledTimes(2);
   });
 });

@@ -35,7 +35,7 @@ function TagEditRow({
         <button
           type="submit"
           disabled={!name.trim()}
-          className="h-10 rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white transition hover:bg-brand-primary-hover active:scale-95 disabled:opacity-50"
+          className="h-10 rounded-xl border border-brand-primary-border bg-brand-primary px-4 text-sm font-semibold text-brand-on-primary transition hover:bg-brand-primary-hover active:scale-95 disabled:opacity-50"
         >
           Salvar
         </button>

@@ -55,7 +55,7 @@ describe('StudentObservationTagsPage', () => {
     expect(screen.getByRole('button', { name: /criar nova marcação/i })).toBeInTheDocument();
   });
 
-  it('creates and marks a new custom tag', async () => {
+  async function createCustomTag() {
     const createdTag = { id: 't3', nome: 'Iniciativa' };
     vi.mocked(observationService.createTag).mockResolvedValue(createdTag);
     vi.mocked(observationService.registerObservation).mockResolvedValue({
@@ -67,22 +67,30 @@ describe('StudentObservationTagsPage', () => {
 
     renderPage();
 
-    await screen.findByRole('button', { name: /criar nova marcação/i });
-    await userEvent.click(screen.getByRole('button', { name: /criar nova marcação/i }));
-
-    const input = screen.getByPlaceholderText('Nome da nova marcação');
-    await userEvent.type(input, 'Iniciativa');
+    await userEvent.click(await screen.findByRole('button', { name: /criar nova marcação/i }));
+    await userEvent.type(screen.getByPlaceholderText('Nome da nova marcação'), 'Iniciativa');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  }
+
+  it('creates a custom tag with the typed name', async () => {
+    await createCustomTag();
 
     await waitFor(() => {
-      expect(observationService.createTag).toHaveBeenCalledWith('Iniciativa');
-      expect(observationService.registerObservation).toHaveBeenCalledWith('s1', 'st1', {
-        marcacaoIds: ['t3'],
-      });
+      expect(vi.mocked(observationService.createTag).mock.calls).toEqual([['Iniciativa']]);
     });
   });
 
-  it('keeps form open and shows error message on 409 duplicate active tag', async () => {
+  it('marks the newly created tag for the student', async () => {
+    await createCustomTag();
+
+    await waitFor(() => {
+      expect(vi.mocked(observationService.registerObservation).mock.calls).toEqual([
+        ['s1', 'st1', { marcacaoIds: ['t3'] }],
+      ]);
+    });
+  });
+
+  it('keeps the typed name in the form after a 409 duplicate tag error', async () => {
     vi.mocked(observationService.createTag).mockRejectedValue(
       new ApiError(409, ['Você já tem uma marcação com esse nome.']),
     );
@@ -98,7 +106,7 @@ describe('StudentObservationTagsPage', () => {
     expect(screen.getByPlaceholderText('Nome da nova marcação')).toHaveValue('Atraso');
   });
 
-  it('rolls back optimistic decrement and displays 403 co-tutor error', async () => {
+  it('restores the count after a 403 co-tutor undo error', async () => {
     vi.mocked(observationService.listStudentObservations).mockResolvedValue({
       observacoes: [
         {
@@ -120,6 +128,6 @@ describe('StudentObservationTagsPage', () => {
     expect(
       await screen.findByText('Só quem registrou a observação pode desfazê-la.'),
     ).toBeInTheDocument();
-    expect(screen.getByText('1 marcações')).toBeInTheDocument();
+    expect(screen.getByText('1 marcação')).toBeInTheDocument();
   });
 });

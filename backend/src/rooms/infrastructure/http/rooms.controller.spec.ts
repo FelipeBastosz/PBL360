@@ -139,6 +139,29 @@ describe('RoomsController', () => {
     });
   });
 
+  it('omits email and matricula in response when the use case hides them for a student', async () => {
+    const { controller, listRoomStudents, createdAt } = createController();
+    listRoomStudents.execute.mockResolvedValueOnce([
+      {
+        id: 's1',
+        name: 'Aluno',
+        joinedAt: createdAt,
+      },
+    ]);
+
+    const result = await controller.listRoomStudents('r1', { id: 's2', type: UserType.STUDENT });
+
+    expect(result).toEqual([
+      {
+        id: 's1',
+        nome: 'Aluno',
+        dataEntrada: createdAt,
+      },
+    ]);
+    expect(result[0]).not.toHaveProperty('email');
+    expect(result[0]).not.toHaveProperty('matricula');
+  });
+
   it('lists rooms owned by a tutor', async () => {
     const { controller, listRooms } = createController();
 

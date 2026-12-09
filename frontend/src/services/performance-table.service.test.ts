@@ -104,7 +104,7 @@ describe('performanceTableService', () => {
 });
 
 describe('mockPerformanceTableService', () => {
-  it('lists the demo tables with criteria and usage counters', async () => {
+  it('lists the demo tables with their usage counters', async () => {
     const service = createMockPerformanceTableService();
 
     const tables = await service.list();
@@ -117,21 +117,34 @@ describe('mockPerformanceTableService', () => {
     ]);
   });
 
-  it('creates, updates and removes a table', async () => {
+  it('creates a table holding its criteria', async () => {
     const service = createMockPerformanceTableService();
 
     const created = await service.create(payload);
+
     expect(created.criterios).toHaveLength(1);
     expect(await service.list()).toHaveLength(3);
+  });
+
+  it('updates a table keeping its criteria', async () => {
+    const service = createMockPerformanceTableService();
+    const created = await service.create(payload);
 
     const updated = await service.update(created.id, {
       nome: 'Renomeada',
       criterios: created.criterios,
     });
+
     expect(updated.nome).toBe('Renomeada');
     expect(updated.criterios).toEqual(created.criterios);
+  });
+
+  it('removes a created table from the list', async () => {
+    const service = createMockPerformanceTableService();
+    const created = await service.create(payload);
 
     await service.remove(created.id);
+
     expect(await service.list()).toHaveLength(2);
   });
 

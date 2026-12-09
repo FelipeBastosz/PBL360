@@ -37,7 +37,7 @@ export function SessionGeneralEvaluationItem({
       <header className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <UserAvatar
-            user={{ id: evaluation.autor.id, nome: evaluation.autor.nome, possuiFoto: false }}
+            user={{ id: evaluation.autor.id, nome: evaluation.autor.nome, possuiFoto: true }}
             className="size-8 text-xs"
           />
           <div className="flex flex-col min-w-0">

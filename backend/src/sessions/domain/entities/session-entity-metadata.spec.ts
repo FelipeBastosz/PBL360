@@ -10,71 +10,82 @@ describe('session and room entity metadata', () => {
     storage.columns
       .filter((column) => column.target === target)
       .map((column) => column.propertyName);
+  const tableNames = (target: object) =>
+    storage.tables.filter((table) => table.target === target).map((table) => table.name);
+  const uniqueNames = (target: object) =>
+    storage.uniques.filter((unique) => unique.target === target).map((unique) => unique.name);
+  const checkExpressions = (target: object) =>
+    storage.checks.filter((check) => check.target === target).map((check) => check.expression);
 
-  it('models attendance identity, seat and excused-absence invariants', () => {
-    expect(
-      storage.tables.some((table) => table.target === Attendance && table.name === 'attendances'),
-    ).toBe(true);
-    expect(columnNames(Attendance)).toEqual(
-      expect.arrayContaining(['sessionId', 'studentId', 'status', 'seatNumber', 'justification']),
-    );
-    const attendanceChecks = storage.checks
-      .filter((check) => check.target === Attendance)
-      .map((check) => check.expression);
-    expect(attendanceChecks).toEqual(
-      expect.arrayContaining([
-        'seat_number IS NULL OR seat_number >= 1',
-        expect.stringContaining("status IN ('PRESENT', 'LATE')"),
-        expect.stringContaining("status = 'EXCUSED'"),
-      ]),
-    );
+  describe('attendance', () => {
+    it('maps attendances to the attendances table', () => {
+      expect(tableNames(Attendance)).toEqual(['attendances']);
+    });
+
+    it('declares the attendance identity with seat columns', () => {
+      expect(columnNames(Attendance)).toEqual(
+        expect.arrayContaining(['sessionId', 'studentId', 'status', 'seatNumber', 'justification']),
+      );
+    });
+
+    it('guards seat numbers with excused-absence invariants', () => {
+      expect(checkExpressions(Attendance)).toEqual(
+        expect.arrayContaining([
+          'seat_number IS NULL OR seat_number >= 1',
+          expect.stringContaining("status IN ('PRESENT', 'LATE')"),
+          expect.stringContaining("status = 'EXCUSED'"),
+        ]),
+      );
+    });
   });
 
-  it('enforces unique student roles and bounded role scores', () => {
-    expect(
-      storage.tables.some(
-        (table) => table.target === SessionRoleAssignment && table.name === 'session_roles',
-      ),
-    ).toBe(true);
-    expect(columnNames(SessionRoleAssignment)).toEqual(
-      expect.arrayContaining(['sessionId', 'studentId', 'role', 'roleScore']),
-    );
-    expect(
-      storage.checks.find((check) => check.target === SessionRoleAssignment)?.expression,
-    ).toContain('role_score');
-    expect(
-      storage.uniques.some(
-        (unique) =>
-          unique.target === SessionRoleAssignment &&
-          unique.name === 'uq_session_roles_session_role',
-      ),
-    ).toBe(true);
+  describe('session roles', () => {
+    it('maps role assignments to the session_roles table', () => {
+      expect(tableNames(SessionRoleAssignment)).toEqual(['session_roles']);
+    });
+
+    it('declares the role assignment columns', () => {
+      expect(columnNames(SessionRoleAssignment)).toEqual(
+        expect.arrayContaining(['sessionId', 'studentId', 'role', 'roleScore']),
+      );
+    });
+
+    it('bounds role scores with a check constraint', () => {
+      expect(checkExpressions(SessionRoleAssignment)[0]).toContain('role_score');
+    });
+
+    it('keeps each role unique within a session', () => {
+      expect(uniqueNames(SessionRoleAssignment)).toContain('uq_session_roles_session_role');
+    });
   });
 
-  it('models one general evaluation per session and author and room membership keys', () => {
-    expect(
-      storage.tables.some(
-        (table) =>
-          table.target === SessionGeneralEvaluation && table.name === 'session_general_evaluations',
-      ),
-    ).toBe(true);
-    expect(
-      storage.uniques.some(
-        (unique) =>
-          unique.target === SessionGeneralEvaluation &&
-          unique.name === 'uq_session_general_evaluations_session_author',
-      ),
-    ).toBe(true);
-    expect(columnNames(SessionGeneralEvaluation)).toEqual(
-      expect.arrayContaining(['sessionId', 'text', 'createdBy', 'updatedBy']),
-    );
-    expect(
-      storage.tables.some(
-        (table) => table.target === RoomStudent && table.name === 'room_students',
-      ),
-    ).toBe(true);
-    expect(columnNames(RoomStudent)).toEqual(
-      expect.arrayContaining(['roomId', 'studentId', 'joinedAt']),
-    );
+  describe('general evaluations', () => {
+    it('maps general evaluations to the session_general_evaluations table', () => {
+      expect(tableNames(SessionGeneralEvaluation)).toEqual(['session_general_evaluations']);
+    });
+
+    it('keeps one general evaluation per session author', () => {
+      expect(uniqueNames(SessionGeneralEvaluation)).toContain(
+        'uq_session_general_evaluations_session_author',
+      );
+    });
+
+    it('declares the general evaluation columns', () => {
+      expect(columnNames(SessionGeneralEvaluation)).toEqual(
+        expect.arrayContaining(['sessionId', 'text', 'createdBy', 'updatedBy']),
+      );
+    });
+  });
+
+  describe('room membership', () => {
+    it('maps room memberships to the room_students table', () => {
+      expect(tableNames(RoomStudent)).toEqual(['room_students']);
+    });
+
+    it('declares the room membership key columns', () => {
+      expect(columnNames(RoomStudent)).toEqual(
+        expect.arrayContaining(['roomId', 'studentId', 'joinedAt']),
+      );
+    });
   });
 });

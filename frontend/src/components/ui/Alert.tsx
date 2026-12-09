@@ -1,30 +1,53 @@
 import {
   CheckCircleIcon,
   ExclamationCircleIcon,
+  ExclamationTriangleIcon,
   InformationCircleIcon,
 } from '@heroicons/react/24/outline';
 import type { ReactNode } from 'react';
 import { cn } from '@/utils/cn';
 
-export type AlertTone = 'success' | 'error' | 'info';
+export type AlertTone = 'success' | 'error' | 'warning' | 'info';
+export type AlertSurface = 'soft' | 'solid';
 
 type AlertProps = {
   tone: AlertTone;
+  surface?: AlertSurface;
   children: ReactNode;
   className?: string;
 };
 
-const TONES: Record<AlertTone, { className: string; Icon: typeof CheckCircleIcon }> = {
-  success: { className: 'border-success/30 text-success bg-success-soft', Icon: CheckCircleIcon },
-  error: { className: 'border-danger/30 text-danger bg-danger-soft', Icon: ExclamationCircleIcon },
+type ToneConfig = {
+  soft: string;
+  solid: string;
+  Icon: typeof CheckCircleIcon;
+};
+
+const TONES: Record<AlertTone, ToneConfig> = {
+  success: {
+    soft: 'border-success/30 text-success bg-success-soft',
+    solid: 'border-success/50 text-success bg-success-surface',
+    Icon: CheckCircleIcon,
+  },
+  error: {
+    soft: 'border-danger/30 text-danger bg-danger-soft',
+    solid: 'border-danger/50 text-danger bg-danger-surface',
+    Icon: ExclamationCircleIcon,
+  },
+  warning: {
+    soft: 'border-warning-line text-warning bg-warning-soft',
+    solid: 'border-warning-line text-warning bg-warning-surface',
+    Icon: ExclamationTriangleIcon,
+  },
   info: {
-    className: 'border-brand-border text-brand-accent bg-brand-soft',
+    soft: 'border-brand-border text-brand-accent bg-brand-soft',
+    solid: 'border-brand-border text-brand-accent bg-brand-soft',
     Icon: InformationCircleIcon,
   },
 };
 
-export function Alert({ tone, children, className }: AlertProps) {
-  const { className: toneClassName, Icon } = TONES[tone];
+export function Alert({ tone, surface = 'soft', children, className }: AlertProps) {
+  const { [surface]: toneClassName, Icon } = TONES[tone];
 
   return (
     <div

@@ -21,7 +21,7 @@ function RadioOption({ selected, label, onSelect }: RadioOptionProps) {
       )}
     >
       <span className="flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-brand-accent">
-        <span className={cn('size-2.5 rounded-full bg-brand-primary', !selected && 'opacity-0')} />
+        <span className={cn('size-2.5 rounded-full bg-brand-accent', !selected && 'opacity-0')} />
       </span>
       <span className="text-sm font-medium text-ink">{label}</span>
     </button>

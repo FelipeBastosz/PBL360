@@ -6,29 +6,29 @@ import type {
 } from '../../domain/repositories/grades.repository';
 import { GetProblemGradesUseCase } from './get-problem-grades.use-case';
 
+const input = {
+  roomId: 'room-1',
+  problemId: 'problem-1',
+  tutorId: 'tutor-1',
+};
+
+const emptyData: ProblemGradeData = {
+  sessions: [],
+  students: [],
+  formulas: [],
+  scores: [],
+  attendances: [],
+  roles: [],
+  criteria: [],
+  selfScores: [],
+  peerScores: [],
+  pokerScores: [],
+};
+
 describe('GetProblemGradesUseCase', () => {
   let useCase: GetProblemGradesUseCase;
   let gradesRepository: jest.Mocked<GradesRepository>;
   let roomAccess: jest.Mocked<Pick<RoomAccessService, 'assertTutorCanAccessRoom'>>;
-
-  const input = {
-    roomId: 'room-1',
-    problemId: 'problem-1',
-    tutorId: 'tutor-1',
-  };
-
-  const emptyData: ProblemGradeData = {
-    sessions: [],
-    students: [],
-    formulas: [],
-    scores: [],
-    attendances: [],
-    roles: [],
-    criteria: [],
-    selfScores: [],
-    peerScores: [],
-    pokerScores: [],
-  };
 
   beforeEach(() => {
     gradesRepository = {
@@ -49,25 +49,27 @@ describe('GetProblemGradesUseCase', () => {
     );
   });
 
-  it('checks room access before reading the problem', async () => {
-    const error = new ForbiddenError('Acesso negado.');
-    roomAccess.assertTutorCanAccessRoom.mockRejectedValue(error);
+  describe('access checks', () => {
+    it('checks room access before reading the problem', async () => {
+      const error = new ForbiddenError('Acesso negado.');
+      roomAccess.assertTutorCanAccessRoom.mockRejectedValue(error);
 
-    await expect(useCase.execute(input)).rejects.toBe(error);
-    expect(roomAccess.assertTutorCanAccessRoom).toHaveBeenCalledWith(input.roomId, input.tutorId);
-    expect(gradesRepository.findProblem).not.toHaveBeenCalled();
+      await expect(useCase.execute(input)).rejects.toBe(error);
+      expect(roomAccess.assertTutorCanAccessRoom).toHaveBeenCalledWith(input.roomId, input.tutorId);
+      expect(gradesRepository.findProblem).not.toHaveBeenCalled();
+    });
+
+    it('throws when the problem does not belong to the room', async () => {
+      gradesRepository.findProblem.mockResolvedValue(null);
+
+      await expect(useCase.execute(input)).rejects.toEqual(
+        new NotFoundError('Problema não encontrado na sala informada.'),
+      );
+      expect(gradesRepository.findProblem).toHaveBeenCalledWith(input.problemId, input.roomId);
+    });
   });
 
-  it('throws when the problem does not belong to the room', async () => {
-    gradesRepository.findProblem.mockResolvedValue(null);
-
-    await expect(useCase.execute(input)).rejects.toEqual(
-      new NotFoundError('Problema não encontrado na sala informada.'),
-    );
-    expect(gradesRepository.findProblem).toHaveBeenCalledWith(input.problemId, input.roomId);
-  });
-
-  it('calculates grades with default formulas and saves them through the repository', async () => {
+  it('persists the grades calculated with the default formulas', async () => {
     gradesRepository.findProblem.mockResolvedValue({
       id: input.problemId,
     });
@@ -116,65 +118,79 @@ describe('GetProblemGradesUseCase', () => {
     });
   });
 
-  it('returns the standardized session grades alongside the rounded response', async () => {
-    gradesRepository.findProblem.mockResolvedValue({ id: input.problemId });
-    gradesRepository.findProblemData.mockResolvedValue({
-      ...emptyData,
-      sessions: [{ id: 'session-1', date: '2026-10-02' }],
-      students: [{ id: 'student-1', name: 'Ana Souza', matricula: '20260001' }],
-      scores: [
-        { session_id: 'session-1', student_id: 'student-1', criterion_id: 'c1', score: 7.66 },
-      ],
-      criteria: [{ id: 'c1', session_id: 'session-1', weight: 1 }],
+  describe('response mapping', () => {
+    it('returns the standardized session grades alongside the rounded response', async () => {
+      gradesRepository.findProblem.mockResolvedValue({ id: input.problemId });
+      gradesRepository.findProblemData.mockResolvedValue({
+        ...emptyData,
+        sessions: [{ id: 'session-1', date: '2026-10-02' }],
+        students: [{ id: 'student-1', name: 'Ana Souza', matricula: '20260001' }],
+        scores: [
+          { session_id: 'session-1', student_id: 'student-1', criterion_id: 'c1', score: 7.66 },
+        ],
+        criteria: [{ id: 'c1', session_id: 'session-1', weight: 1 }],
+      });
+
+      const result = await useCase.executeWithSessionGrades(input);
+
+      expect(result.response.alunos[0]?.sessoes[0]?.nota).toBe(7.7);
+      expect(result.sessionGrades).toEqual([
+        expect.objectContaining({ session_id: 'session-1', student_id: 'student-1', grade: 7.7 }),
+      ]);
     });
 
-    const result = await useCase.executeWithSessionGrades(input);
+    it('uses the versions from active formulas', async () => {
+      gradesRepository.findProblem.mockResolvedValue({ id: input.problemId });
+      gradesRepository.findProblemData.mockResolvedValue({
+        ...emptyData,
+        sessions: [{ id: 'session-1', date: '2026-10-02' }],
+        formulas: [
+          { id: 'formula-session', scope: 'SESSAO', session_id: 'session-1', version: 3 },
+          { id: 'formula-problem', scope: 'PROBLEMA', version: 4 },
+        ],
+      });
 
-    expect(result.response.alunos[0]?.sessoes[0]?.nota).toBe(7.7);
-    expect(result.sessionGrades).toEqual([
-      expect.objectContaining({ session_id: 'session-1', student_id: 'student-1', grade: 7.7 }),
-    ]);
-  });
+      const result = await useCase.execute(input);
 
-  it('uses the versions from active formulas', async () => {
-    gradesRepository.findProblem.mockResolvedValue({ id: input.problemId });
-    gradesRepository.findProblemData.mockResolvedValue({
-      ...emptyData,
-      sessions: [{ id: 'session-1', date: '2026-10-02' }],
-      formulas: [
-        { id: 'formula-session', scope: 'SESSAO', session_id: 'session-1', version: 3 },
-        { id: 'formula-problem', scope: 'PROBLEMA', version: 4 },
-      ],
+      expect(result.versoesFormula).toEqual({ sessao: 3, problema: 4 });
+      expect(gradesRepository.findFormulaComponents).toHaveBeenCalledWith([
+        'formula-session',
+        'formula-problem',
+      ]);
     });
 
-    const result = await useCase.execute(input);
+    it('maps custom session titles to every session label field of the response', async () => {
+      gradesRepository.findProblem.mockResolvedValue({ id: input.problemId });
+      gradesRepository.findProblemData.mockResolvedValue({
+        ...emptyData,
+        sessions: [
+          { id: 'sess-1', title: 'Sessão 1', date: '2026-10-06', order_index: 1 },
+          { id: 'sess-4', title: 'Sessão 4', date: '2026-10-12', order_index: 4 },
+        ],
+      });
 
-    expect(result.versoesFormula).toEqual({ sessao: 3, problema: 4 });
-    expect(gradesRepository.findFormulaComponents).toHaveBeenCalledWith([
-      'formula-session',
-      'formula-problem',
-    ]);
-  });
+      const result = await useCase.execute(input);
 
-  it('maps custom session titles to rotulo, title and nome in the response', async () => {
-    gradesRepository.findProblem.mockResolvedValue({ id: input.problemId });
-    gradesRepository.findProblemData.mockResolvedValue({
-      ...emptyData,
-      sessions: [
-        { id: 'sess-1', title: 'Sessão 1', date: '2026-10-06', order_index: 1 },
-        { id: 'sess-4', title: 'Sessão 4', date: '2026-10-12', order_index: 4 },
-      ],
+      expect(result.sessoes).toEqual([
+        {
+          id: 'sess-1',
+          rotulo: 'Sessão 1',
+          title: 'Sessão 1',
+          nome: 'Sessão 1',
+          data: '06-10-2026',
+        },
+        {
+          id: 'sess-4',
+          rotulo: 'Sessão 4',
+          title: 'Sessão 4',
+          nome: 'Sessão 4',
+          data: '12-10-2026',
+        },
+      ]);
     });
-
-    const result = await useCase.execute(input);
-
-    expect(result.sessoes).toEqual([
-      { id: 'sess-1', rotulo: 'Sessão 1', title: 'Sessão 1', nome: 'Sessão 1', data: '06-10-2026' },
-      { id: 'sess-4', rotulo: 'Sessão 4', title: 'Sessão 4', nome: 'Sessão 4', data: '12-10-2026' },
-    ]);
   });
 
-  it('keeps self and peer grades at session scope and excludes them from the final grade', async () => {
+  it('keeps self-assessment with peer grades at session scope without affecting the final grade', async () => {
     const now = new Date('2026-10-12T12:00:00.000Z');
     gradesRepository.findProblem.mockResolvedValue({ id: input.problemId });
     gradesRepository.findProblemData.mockResolvedValue({
@@ -393,7 +409,7 @@ describe('GetProblemGradesUseCase', () => {
       expect(result.alunos[0]?.notaFinal).toBe(8.5);
     });
 
-    it('overrides peer original score with tutor adjustment in session and problem grades', async () => {
+    it('uses the tutor adjustment instead of the peer original score at every grade level', async () => {
       gradesRepository.findProblem.mockResolvedValue({ id: input.problemId });
       gradesRepository.findProblemData.mockResolvedValue({
         ...emptyData,
@@ -467,7 +483,7 @@ describe('GetProblemGradesUseCase', () => {
   });
 
   describe('feedback grade overrides', () => {
-    it('overrides session grade and recalculates problem average without assigning session score to final grade', async () => {
+    it('recalculates the problem average from the feedback session grade override', async () => {
       gradesRepository.findProblem.mockResolvedValue({ id: input.problemId });
       gradesRepository.findProblemData.mockResolvedValue({
         ...emptyData,

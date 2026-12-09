@@ -21,7 +21,9 @@ export function buildChatContacts(people: ChatPerson[], conversations: Conversat
   const byPerson = new Map(conversations.map((item) => [item.interlocutor.id, item]));
   return people.map((person): ChatContact => {
     const conversation = byPerson.get(person.id) ?? null;
-    return { ...person, possuiFoto: conversation?.interlocutor.possuiFoto ?? false, conversation };
+    // The room lists do not tell who has a photo, so without a conversation the avatar has to
+    // try to load it; a missing photo falls back to the initials.
+    return { ...person, possuiFoto: conversation?.interlocutor.possuiFoto ?? true, conversation };
   });
 }
 

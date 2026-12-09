@@ -44,7 +44,7 @@ describe('useSessionGeneralEvaluationForm', () => {
     expect(result.current.isSubmitting).toBe(false);
   });
 
-  it('initializes with existing text and formatted date', () => {
+  it('initializes from the existing evaluation', () => {
     const { result } = renderHook(() =>
       useSessionGeneralEvaluationForm({
         sessionId: 'sess-1',
@@ -111,7 +111,7 @@ describe('useSessionGeneralEvaluationForm', () => {
     expect(sessionService.saveGeneralEvaluation).not.toHaveBeenCalled();
   });
 
-  it('submits trimmed text, calls onSaved and onClose on success', async () => {
+  it('submits the trimmed text on success', async () => {
     const onSaved = vi.fn();
     const onClose = vi.fn();
     vi.mocked(sessionService.saveGeneralEvaluation).mockResolvedValueOnce({
@@ -136,17 +136,17 @@ describe('useSessionGeneralEvaluationForm', () => {
       await result.current.handleSubmit({ preventDefault: vi.fn() } as unknown as React.FormEvent);
     });
 
-    expect(sessionService.saveGeneralEvaluation).toHaveBeenCalledWith('sess-1', {
-      texto: 'Novo parecer.',
-    });
+    expect(vi.mocked(sessionService.saveGeneralEvaluation).mock.calls).toEqual([
+      ['sess-1', { texto: 'Novo parecer.' }],
+    ]);
     expect(mockNotify).toHaveBeenCalledWith(
       expect.objectContaining({ tone: 'success', message: 'Feedback geral salvo com sucesso!' }),
     );
-    expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ texto: 'Novo parecer.' }));
+    expect(onSaved.mock.calls).toEqual([[{ ...mockEvaluation, texto: 'Novo parecer.' }]]);
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('sets apiError and notifies error on submission rejection', async () => {
+  it('exposes the API error when the submission is rejected', async () => {
     vi.mocked(sessionService.saveGeneralEvaluation).mockRejectedValueOnce(
       new Error('Erro interno ao salvar parecer.'),
     );

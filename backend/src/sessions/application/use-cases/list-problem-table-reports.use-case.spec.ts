@@ -40,7 +40,7 @@ describe('ListProblemTableReportsUseCase', () => {
     );
   });
 
-  it('validates room and problem membership before listing table reports', async () => {
+  it('lists table reports of a problem the member can access', async () => {
     const reports = [sampleReport()];
     attachments.listTableReportsByProblem.mockResolvedValue(reports);
 

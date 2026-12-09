@@ -2,6 +2,7 @@ import type { EntityManager } from 'typeorm';
 import { InvalidPerformanceTableError } from '../../domain/errors/invalid-performance-table.error';
 import { assertPastSessionUpdateAllowed } from './performance-table-update.validation';
 
+import { stub } from '@/shared/testing/stub';
 describe('assertPastSessionUpdateAllowed', () => {
   const table = (overrides: Record<string, unknown> = {}) => ({
     id: 'pt1',
@@ -17,7 +18,7 @@ describe('assertPastSessionUpdateAllowed', () => {
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ pastSessionCount: 0 }]);
     await expect(
-      assertPastSessionUpdateAllowed({ query } as unknown as EntityManager, table() as never),
+      assertPastSessionUpdateAllowed({ query } as unknown as EntityManager, stub(table())),
     ).resolves.toBeUndefined();
     expect(query).toHaveBeenCalledTimes(2);
   });
@@ -47,9 +48,11 @@ describe('assertPastSessionUpdateAllowed', () => {
     await expect(
       assertPastSessionUpdateAllowed(
         { query } as unknown as EntityManager,
-        table({
-          criteria: [{ id: 'c1', name: 'Presença', description: null, orderIndex: 1, weight: 4 }],
-        }) as never,
+        stub(
+          table({
+            criteria: [{ id: 'c1', name: 'Presença', description: null, orderIndex: 1, weight: 4 }],
+          }),
+        ),
       ),
     ).resolves.toBeUndefined();
     expect(query).toHaveBeenCalledTimes(3);
@@ -80,7 +83,7 @@ describe('assertPastSessionUpdateAllowed', () => {
     await expect(
       assertPastSessionUpdateAllowed(
         { query } as unknown as EntityManager,
-        table({ name: 'Renomeada', criteria: [] }) as never,
+        stub(table({ name: 'Renomeada', criteria: [] })),
       ),
     ).rejects.toThrow(
       new InvalidPerformanceTableError(

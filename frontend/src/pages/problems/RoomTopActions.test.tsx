@@ -1,11 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { RoomTopActions } from './RoomTopActions';
 
 describe('RoomTopActions', () => {
-  it('renders both Relatório Final and Turma when user is professor', () => {
+  it('shows the final report action next to the class link for a professor', () => {
     render(
       <MemoryRouter>
         <RoomTopActions isProfessor={true} roomId="room-123" />
@@ -16,7 +16,7 @@ describe('RoomTopActions', () => {
     expect(screen.getByRole('link', { name: /turma/i })).toBeInTheDocument();
   });
 
-  it('renders only Turma and hides Relatório Final when user is not professor', () => {
+  it('hides the final report action from a student', () => {
     render(
       <MemoryRouter>
         <RoomTopActions isProfessor={false} roomId="room-123" />
@@ -54,11 +54,19 @@ describe('RoomTopActions', () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter initialEntries={['/turmas/room-123/problemas']}>
-        <RoomTopActions isProfessor={true} roomId="room-123" />
+        <Routes>
+          <Route
+            path="/turmas/:id/problemas"
+            element={<RoomTopActions isProfessor={true} roomId="room-123" />}
+          />
+          <Route path="/turmas/:id/relatorio-final" element={<p>Página do relatório final</p>} />
+        </Routes>
       </MemoryRouter>,
     );
 
     const reportBtn = screen.getByRole('button', { name: /relatório final/i });
     await user.click(reportBtn);
+
+    expect(screen.getByText('Página do relatório final')).toBeInTheDocument();
   });
 });

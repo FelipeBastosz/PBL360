@@ -67,6 +67,8 @@ function useRegisterController(profileParam: string | null) {
   ) {
     if (field === 'termosAceitos' && value === true) setConflictMessages(null);
     form.setValue(field, value);
+    if (field === 'email') form.clearError('matricula');
+    if (field === 'matricula') form.clearError('email');
   }
 
   async function handleSubmit() {

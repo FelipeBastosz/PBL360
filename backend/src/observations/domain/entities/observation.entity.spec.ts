@@ -1,3 +1,4 @@
+import { resolveRelationType } from '@/shared/testing/typeorm-metadata';
 import { getMetadataArgsStorage } from 'typeorm';
 import { Session } from '@/sessions/domain/entities/session.entity';
 import { User } from '@/users/domain/entities/user.entity';
@@ -59,9 +60,7 @@ describe('Observation (Domain)', () => {
   it('maps session, student and author relationships', () => {
     const targets = getMetadataArgsStorage()
       .relations.filter((relation) => relation.target === Observation)
-      .map((relation) =>
-        typeof relation.type === 'function' ? (relation.type() as unknown) : relation.type,
-      );
+      .map(resolveRelationType);
 
     expect(targets).toEqual([Session, User, User]);
   });

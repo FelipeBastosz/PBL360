@@ -1,6 +1,7 @@
 import { ForbiddenError } from '@/shared/errors/application.error';
 import { UserType } from '@/users/domain/enums/user-type.enum';
 import type { SessionAccessService } from '../services/session-access.service';
+import { SessionGeneralEvaluation } from '../../domain/entities/session-general-evaluation.entity';
 import type { SessionGeneralEvaluationRepository } from '../../domain/repositories/session-general-evaluation.repository';
 import { SaveSessionGeneralEvaluationUseCase } from './save-session-general-evaluation.use-case';
 
@@ -22,8 +23,18 @@ describe('SaveSessionGeneralEvaluationUseCase', () => {
     );
 
   it('saves a tutor evaluation using that tutor as the owner of the record', async () => {
+    const saved = Object.assign(new SessionGeneralEvaluation(), {
+      sessionId: 'session-id',
+      text: 'Relato do professor.',
+      createdBy: 'tutor-id',
+      author: { id: 'tutor-id', name: 'Tutor' },
+    });
+    evaluations.save.mockResolvedValue(saved);
     const useCase = createUseCase();
-    await useCase.execute('session-id', '  Relato do professor.  ', 'tutor-id', UserType.TUTOR);
+
+    await expect(
+      useCase.execute('session-id', '  Relato do professor.  ', 'tutor-id', UserType.TUTOR),
+    ).resolves.toBe(saved);
 
     expect(access.assertMemberCanAccessSession).toHaveBeenCalledWith('session-id', {
       id: 'tutor-id',
@@ -45,14 +56,14 @@ describe('SaveSessionGeneralEvaluationUseCase', () => {
     },
   );
 
-  it('rejects student writes and does not persist them', async () => {
+  it.each([
+    ['with text', 'Relato do aluno.'],
+    ['without text', ''],
+  ])('rejects a student write %s without persisting it', async (_label, text) => {
     const useCase = createUseCase();
 
     await expect(
-      useCase.execute('session-id', 'Relato do aluno.', 'student-id', UserType.STUDENT),
-    ).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(
-      useCase.execute('session-id', '', 'student-id', UserType.STUDENT),
+      useCase.execute('session-id', text, 'student-id', UserType.STUDENT),
     ).rejects.toBeInstanceOf(ForbiddenError);
     expect(evaluations.save).not.toHaveBeenCalled();
     expect(evaluations.deleteBySessionAndTutor).not.toHaveBeenCalled();

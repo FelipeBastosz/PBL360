@@ -9,10 +9,14 @@ type AuthShellProps = {
 
 function DesktopHero() {
   return (
-    <aside className="hidden flex-col items-center justify-center gap-8 p-12 text-white bg-brand-primary lg:flex">
-      <LogoMark animated className="size-64 text-brand-primary" discClassName="fill-white" />
+    <aside className="hidden flex-col items-center justify-center gap-8 border-r border-brand-primary-border p-12 text-brand-on-primary bg-brand-primary lg:flex">
+      <LogoMark
+        animated
+        className="size-64 text-brand-primary"
+        discClassName="fill-brand-on-primary"
+      />
       <Wordmark className="h-14 w-auto" />
-      <p className="max-w-sm text-center text-xl text-white/80">{APP_TAGLINE}</p>
+      <p className="max-w-sm text-center text-xl text-brand-on-primary/80">{APP_TAGLINE}</p>
     </aside>
   );
 }

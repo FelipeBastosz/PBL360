@@ -5,6 +5,7 @@ import { readSessionDeletionImpact } from './session-deletion-impact.queries';
 import { countReleaseSubmissions } from './evaluation-release.queries';
 import { PgSessionRepository } from './pg-session.repository';
 
+import { stub } from '@/shared/testing/stub';
 jest.mock('./session-table-lock.persistence', () => ({ lockProblemPerformanceTables: jest.fn() }));
 jest.mock('./default-session-tables.persistence', () => ({
   reapplyDefaultSessionTables: jest.fn(),
@@ -44,7 +45,7 @@ describe('PgSessionRepository', () => {
       .mockResolvedValueOnce([row])
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([row]);
-    const repository = new PgSessionRepository({ query, manager: { query: jest.fn() } } as never);
+    const repository = new PgSessionRepository(stub({ query, manager: { query: jest.fn() } }));
 
     await expect(repository.findById('session-1')).resolves.toMatchObject({
       id: 'session-1',
@@ -59,15 +60,15 @@ describe('PgSessionRepository', () => {
   it('creates within a transaction and re-applies default tables', async () => {
     const manager = { query: jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([row]) };
     const transaction = jest.fn((work: (tx: typeof manager) => unknown) => work(manager));
-    const repository = new PgSessionRepository({ manager: { transaction } } as never);
+    const repository = new PgSessionRepository(stub({ manager: { transaction } }));
 
-    await expect(repository.create({ problemId: 'problem-1' } as never)).resolves.toMatchObject({
+    await expect(repository.create(stub({ problemId: 'problem-1' }))).resolves.toMatchObject({
       id: 'session-1',
     });
     expect(lockProblemPerformanceTables).toHaveBeenCalledWith(
       manager,
       'problem-1',
-      expect.any(String),
+      expect.stringMatching(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/),
     );
     expect(manager.query).toHaveBeenNthCalledWith(
       2,
@@ -83,10 +84,10 @@ describe('PgSessionRepository', () => {
       save: jest.fn(),
     };
     const transaction = jest.fn((work: (tx: typeof manager) => unknown) => work(manager));
-    const repository = new PgSessionRepository({ manager: { transaction } } as never);
+    const repository = new PgSessionRepository(stub({ manager: { transaction } }));
     const session = { ...row, id: 'session-1' };
 
-    await expect(repository.save(session as never)).resolves.toMatchObject({
+    await expect(repository.save(stub(session))).resolves.toMatchObject({
       id: 'session-1',
       orderIndex: 2,
     });
@@ -102,9 +103,9 @@ describe('PgSessionRepository', () => {
 
   it('delegates deletion impact and release submission count', async () => {
     const manager = { query: jest.fn(), transaction: jest.fn() };
-    const repository = new PgSessionRepository({ manager } as never);
-    jest.mocked(readSessionDeletionImpact).mockResolvedValue({} as never);
-    jest.mocked(countReleaseSubmissions).mockResolvedValue({} as never);
+    const repository = new PgSessionRepository(stub({ manager }));
+    jest.mocked(readSessionDeletionImpact).mockResolvedValue(stub({}));
+    jest.mocked(countReleaseSubmissions).mockResolvedValue(stub({}));
 
     await expect(repository.getDeletionImpact('session-1')).resolves.toEqual({});
     await expect(repository.countReleaseSubmissions('session-1')).resolves.toEqual({});
@@ -115,7 +116,7 @@ describe('PgSessionRepository', () => {
   it('skips deletion for missing targets and deletes existing sessions while compacting order', async () => {
     const manager = { query: jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([]) };
     const transaction = jest.fn((work: (tx: typeof manager) => unknown) => work(manager));
-    const repository = new PgSessionRepository({ manager: { transaction } } as never);
+    const repository = new PgSessionRepository(stub({ manager: { transaction } }));
     await repository.delete('missing', 'problem-1');
     expect(readSessionDeletionImpact).not.toHaveBeenCalled();
 
@@ -124,7 +125,7 @@ describe('PgSessionRepository', () => {
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ orderIndex: '2' }])
       .mockResolvedValue([]);
-    jest.mocked(readSessionDeletionImpact).mockResolvedValue({} as never);
+    jest.mocked(readSessionDeletionImpact).mockResolvedValue(stub({}));
     await repository.delete('session-1', 'problem-1');
     expect(assertSessionCanBeDeleted).toHaveBeenCalled();
     expect(

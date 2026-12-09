@@ -14,7 +14,7 @@ export type TransferRoomConfirmModalProps = {
 
 function ConfirmIcon() {
   return (
-    <div className="flex size-12 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+    <div className="flex size-12 items-center justify-center rounded-full bg-warning-soft text-warning">
       <ExclamationTriangleIcon className="size-7" aria-hidden="true" />
     </div>
   );
@@ -33,7 +33,7 @@ function ConfirmContent({
       <h2 id="transfer-confirm-title" className="text-xl font-bold text-ink">
         Confirmar transferência
       </h2>
-      <p className="text-base font-semibold text-brand-900">{targetTutorName}</p>
+      <p className="text-base font-semibold text-brand-accent">{targetTutorName}</p>
       <div className="rounded-xl bg-surface p-3 text-center">
         <p className="text-xs text-muted leading-relaxed">
           Tem certeza que deseja transferir a propriedade da turma? Você passará a atuar como{' '}
@@ -60,12 +60,7 @@ function ConfirmActions({
 }) {
   return (
     <div className="mt-4 flex w-full flex-col gap-2">
-      <Button
-        type="button"
-        isLoading={isLoading}
-        onClick={onConfirm}
-        className="w-full bg-brand-900 text-white hover:bg-brand-800"
-      >
+      <Button type="button" isLoading={isLoading} onClick={onConfirm} className="w-full">
         Confirmar transferência
       </Button>
       <Button
@@ -99,13 +94,13 @@ export function TransferRoomConfirmModal({
       aria-labelledby="transfer-confirm-title"
       className="fixed inset-0 z-60 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-fade-in"
     >
-      <div className="relative max-h-full w-full max-w-sm overflow-y-auto rounded-[24px] border border-black/5 bg-white p-6 shadow-2xl animate-pop-in">
+      <div className="relative max-h-full w-full max-w-sm overflow-y-auto rounded-[24px] border border-border-subtle bg-elevated p-6 shadow-2xl animate-pop-in">
         <button
           type="button"
           onClick={isLoading ? undefined : onClose}
           disabled={isLoading}
           aria-label="Fechar confirmação"
-          className="absolute right-4 top-4 rounded-full p-1 text-ink/60 hover:bg-black/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-900"
+          className="absolute right-4 top-4 rounded-full p-1 text-ink/60 hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-accent"
         >
           <XMarkIcon className="size-6" />
         </button>

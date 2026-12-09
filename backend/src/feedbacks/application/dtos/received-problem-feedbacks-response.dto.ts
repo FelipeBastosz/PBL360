@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ReceivedFeedbackResponseDto,
+  ReceivedGradeChangeDto,
   ReceivedSessionComponentsDto,
 } from './received-feedback-response.dto';
 
@@ -23,6 +24,14 @@ export class ReceivedSessionFeedbackDto {
     description: 'Nota da sessão quando a modalidade ativa é autoavaliação ou pares.',
   })
   nota?: number | null;
+
+  @ApiProperty({
+    type: ReceivedGradeChangeDto,
+    nullable: true,
+    description:
+      'Alteração mais recente da nota da sessão feita pelo tutor. Nula quando a nota não foi alterada ou ainda não foi liberada.',
+  })
+  alteracaoNota!: ReceivedGradeChangeDto | null;
 
   @ApiPropertyOptional({ type: ReceivedSessionComponentsDto })
   avaliacoes?: ReceivedSessionComponentsDto;

@@ -94,7 +94,6 @@ describe('Review Walkthrough Flow & Calculation Verification (e2e)', () => {
     tutorToken = signAccessToken(app, tutorId, 'carlos.review@uefs.br', UserType.TUTOR);
     coTutorToken = signAccessToken(app, coTutorId, 'maria.review@uefs.br', UserType.TUTOR);
 
-    // Create the room and enroll its members.
     const [room] = await dataSource.query<[{ id: string }]>(
       `INSERT INTO rooms (tutor_id, name, course_code, room_code, semester, active)
        VALUES ($1, 'Engenharia de Software - Turma Review', 'EXA123', 'REV2026A', '2026.2', true)
@@ -254,14 +253,6 @@ describe('Review Walkthrough Flow & Calculation Verification (e2e)', () => {
       })
       .expect(200);
 
-    // Default formula: 70% weighted criteria + 30% role score (scaled from 0..1 to 0..10).
-    // Ana S1: ((9 * 3 + 8 * 2) / 5) * 0.7 + 5 * 0.3 = 7.52 -> 7.5.
-    // Ana S2: ((9.5 * 3 + 9 * 2) / 5) * 0.7 + 2 * 0.3 = 7.11 -> 7.1.
-    // Ana final: (7.52 + 7.11) / 2 = 7.315 -> 7.3.
-    // Joao S1: ((7 * 3 + 9 * 2) / 5) * 0.7 + 3 * 0.3 = 6.36 -> 6.4.
-    // Joao S2 is excused and does not enter his final grade: 6.36 -> 6.4.
-    // The existing class average uses presented final grades: (7.3 + 6.4) / 2 -> 6.9.
-    // Read grades directly from submitted evaluations, without duplicating criterion_grades.
     const gradesRes = await server()
       .get(`/api/salas/${roomId}/problemas/${problemId}/notas`)
       .set('Authorization', `Bearer ${tutorToken}`)

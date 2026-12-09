@@ -13,6 +13,8 @@ const mockImpact: SessionDeletionImpact = {
   feedbacks: 0,
 };
 
+const clickEvent = expect.objectContaining({ type: 'click' });
+
 describe('DeleteSessionModal', () => {
   it('does not render when isOpen is false', () => {
     render(
@@ -29,24 +31,34 @@ describe('DeleteSessionModal', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('renders session title and impact counts when open', () => {
-    render(
-      <DeleteSessionModal
-        sessionTitle="Sessão 1 - Abertura"
-        impact={mockImpact}
-        isOpen={true}
-        isLoading={false}
-        onConfirm={vi.fn()}
-        onCancel={vi.fn()}
-      />,
-    );
+  describe('when open', () => {
+    const renderOpen = () =>
+      render(
+        <DeleteSessionModal
+          sessionTitle="Sessão 1 - Abertura"
+          impact={mockImpact}
+          isOpen={true}
+          isLoading={false}
+          onConfirm={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
 
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Excluir sessão?' })).toBeInTheDocument();
-    expect(screen.getByText('Sessão 1 - Abertura')).toBeInTheDocument();
-    expect(screen.getByText(/3 papéis atribuídos/i)).toBeInTheDocument();
-    expect(screen.getByText(/12 registros de chamada/i)).toBeInTheDocument();
-    expect(screen.getByText(/8 avaliações/i)).toBeInTheDocument();
+    it('renders the dialog titled with the session name', () => {
+      renderOpen();
+
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Excluir sessão?' })).toBeInTheDocument();
+      expect(screen.getByText('Sessão 1 - Abertura')).toBeInTheDocument();
+    });
+
+    it('lists the impact counts of the deletion', () => {
+      renderOpen();
+
+      expect(screen.getByText(/3 papéis atribuídos/i)).toBeInTheDocument();
+      expect(screen.getByText(/12 registros de chamada/i)).toBeInTheDocument();
+      expect(screen.getByText(/8 avaliações/i)).toBeInTheDocument();
+    });
   });
 
   it('calls onConfirm when clicking confirm button', async () => {
@@ -65,30 +77,30 @@ describe('DeleteSessionModal', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'Sim, excluir sessão' }));
-    expect(onConfirm).toHaveBeenCalledOnce();
+    expect(onConfirm.mock.calls).toEqual([[clickEvent]]);
   });
 
-  it('calls onCancel when clicking safe cancel button or close button', async () => {
-    const user = userEvent.setup();
-    const onCancel = vi.fn();
+  it.each(['Cancelar', 'Fechar confirmação'])(
+    'calls onCancel when clicking the %s button',
+    async (buttonName) => {
+      const user = userEvent.setup();
+      const onCancel = vi.fn();
 
-    render(
-      <DeleteSessionModal
-        sessionTitle="Sessão 1"
-        impact={mockImpact}
-        isOpen={true}
-        isLoading={false}
-        onConfirm={vi.fn()}
-        onCancel={onCancel}
-      />,
-    );
+      render(
+        <DeleteSessionModal
+          sessionTitle="Sessão 1"
+          impact={mockImpact}
+          isOpen={true}
+          isLoading={false}
+          onConfirm={vi.fn()}
+          onCancel={onCancel}
+        />,
+      );
 
-    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
-    expect(onCancel).toHaveBeenCalledTimes(1);
-
-    await user.click(screen.getByRole('button', { name: 'Fechar confirmação' }));
-    expect(onCancel).toHaveBeenCalledTimes(2);
-  });
+      await user.click(screen.getByRole('button', { name: buttonName }));
+      expect(onCancel.mock.calls).toEqual([[clickEvent]]);
+    },
+  );
 
   it('cancels on Escape unless the deletion is in progress', async () => {
     const user = userEvent.setup();
@@ -105,36 +117,42 @@ describe('DeleteSessionModal', () => {
       <DeleteSessionModal {...props} isLoading={false} onConfirm={vi.fn()} onCancel={onCancel} />,
     );
     await user.keyboard('{Escape}');
-    expect(onCancel).toHaveBeenCalledOnce();
+    expect(onCancel.mock.calls).toEqual([[]]);
   });
 
-  it('renders contextual error alert and Entendi button when errorMessage is provided', async () => {
-    const user = userEvent.setup();
-    const onCancel = vi.fn();
+  describe('with an errorMessage', () => {
+    const errorMessage =
+      'Não é possível excluir: existem 3 feedbacks e 5 avaliações vinculados a esta sessão.';
+    const renderBlocked = (onCancel = vi.fn()) =>
+      render(
+        <DeleteSessionModal
+          sessionTitle="Sessão 1"
+          impact={mockImpact}
+          isOpen={true}
+          isLoading={false}
+          errorMessage={errorMessage}
+          onConfirm={vi.fn()}
+          onCancel={onCancel}
+        />,
+      );
 
-    render(
-      <DeleteSessionModal
-        sessionTitle="Sessão 1"
-        impact={mockImpact}
-        isOpen={true}
-        isLoading={false}
-        errorMessage="Não é possível excluir: existem 3 feedbacks e 5 avaliações vinculados a esta sessão."
-        onConfirm={vi.fn()}
-        onCancel={onCancel}
-      />,
-    );
+    it('renders the contextual error alert instead of the confirm button', () => {
+      renderBlocked();
 
-    expect(
-      screen.getByRole('heading', { name: 'Não é possível excluir a sessão' }),
-    ).toBeInTheDocument();
-    const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent(
-      'Não é possível excluir: existem 3 feedbacks e 5 avaliações vinculados a esta sessão.',
-    );
-    expect(screen.queryByRole('button', { name: 'Sim, excluir sessão' })).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { name: 'Não é possível excluir a sessão' }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent(errorMessage);
+      expect(screen.queryByRole('button', { name: 'Sim, excluir sessão' })).not.toBeInTheDocument();
+    });
 
-    const entendiBtn = screen.getByRole('button', { name: 'Entendi' });
-    await user.click(entendiBtn);
-    expect(onCancel).toHaveBeenCalledOnce();
+    it('closes through the Entendi button', async () => {
+      const user = userEvent.setup();
+      const onCancel = vi.fn();
+      renderBlocked(onCancel);
+
+      await user.click(screen.getByRole('button', { name: 'Entendi' }));
+      expect(onCancel.mock.calls).toEqual([[clickEvent]]);
+    });
   });
 });

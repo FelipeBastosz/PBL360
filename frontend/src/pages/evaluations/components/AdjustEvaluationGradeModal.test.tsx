@@ -44,7 +44,7 @@ describe('AdjustEvaluationGradeModal', () => {
       expect(screen.getByLabelText('Nova nota')).toHaveValue(8);
     });
 
-    it('displays the student matricula and hides the student name when hideNames is true', () => {
+    it('shows the student matricula in place of the name when hideNames is true', () => {
       render(
         <AdjustEvaluationGradeModal
           isOpen={true}
@@ -60,7 +60,7 @@ describe('AdjustEvaluationGradeModal', () => {
       expect(screen.getByText('EN')).toBeInTheDocument();
     });
 
-    it('displays "Sem matrícula" when hideNames is true and matricula is null', () => {
+    it('shows a Sem matrícula heading for a hidden student without matricula', () => {
       render(
         <AdjustEvaluationGradeModal
           isOpen={true}
@@ -151,7 +151,7 @@ describe('AdjustEvaluationGradeModal', () => {
   });
 
   describe('Validação de Input (Botão Desabilitado)', () => {
-    it('disables "Salvar ajuste" button upon opening (grade unchanged and no justification)', () => {
+    it('disables the save button on open with an empty justification', () => {
       render(
         <AdjustEvaluationGradeModal
           isOpen={true}
@@ -212,7 +212,7 @@ describe('AdjustEvaluationGradeModal', () => {
   });
 
   describe('Validação de Sucesso e Submissão', () => {
-    it('enables the button when both new grade differs and justification has at least 10 characters', async () => {
+    it('enables the button once a changed grade has a justification of at least 10 characters', async () => {
       render(
         <AdjustEvaluationGradeModal
           isOpen={true}
@@ -260,11 +260,14 @@ describe('AdjustEvaluationGradeModal', () => {
 
       await userEvent.click(saveButton);
 
-      expect(onSubmit).toHaveBeenCalledTimes(1);
-      expect(onSubmit).toHaveBeenCalledWith({
-        novaNota: 7.5,
-        justificativa: 'Critérios revisados após verificação dos apontamentos da mesa.',
-      });
+      expect(onSubmit.mock.calls).toEqual([
+        [
+          {
+            novaNota: 7.5,
+            justificativa: 'Critérios revisados após verificação dos apontamentos da mesa.',
+          },
+        ],
+      ]);
     });
 
     it('calls onClose when close button is clicked', async () => {
@@ -279,7 +282,7 @@ describe('AdjustEvaluationGradeModal', () => {
       );
 
       await userEvent.click(screen.getByRole('button', { name: 'Fechar' }));
-      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(onClose.mock.calls).toHaveLength(1);
     });
   });
 });

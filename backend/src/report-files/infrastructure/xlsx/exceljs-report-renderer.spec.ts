@@ -30,24 +30,20 @@ const renderWorkbook = async (document: ReportDocument): Promise<Workbook> => {
   return workbook;
 };
 
-const sheetOf = (workbook: Workbook, name: string): Worksheet => {
-  const sheet = workbook.getWorksheet(name);
-  if (!sheet) throw new Error(`Missing sheet ${name}`);
-  return sheet;
+const missingSheet = (name: string): never => {
+  throw new Error(`Missing sheet ${name}`);
 };
+
+const sheetOf = (workbook: Workbook, name: string): Worksheet =>
+  workbook.getWorksheet(name) ?? missingSheet(name);
 
 const rowValues = (sheet: Worksheet, rowNumber: number): unknown[] => {
   const values = sheet.getRow(rowNumber).values;
   return Array.isArray(values) ? values.slice(1) : [];
 };
 
-const headerRowNumber = (sheet: Worksheet, firstHeader: string): number => {
-  let found = -1;
-  sheet.eachRow((row, rowNumber) => {
-    if (found === -1 && row.getCell(1).value === firstHeader) found = rowNumber;
-  });
-  return found;
-};
+const headerRowNumber = (sheet: Worksheet, firstHeader: string): number =>
+  (sheet.getColumn(1).values as unknown[]).indexOf(firstHeader);
 
 describe('ExceljsReportRenderer', () => {
   describe('session report', () => {

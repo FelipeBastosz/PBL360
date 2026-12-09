@@ -1,3 +1,4 @@
+import { resolveRelationType } from '@/shared/testing/typeorm-metadata';
 import { getMetadataArgsStorage } from 'typeorm';
 import { Room } from '@/rooms/domain/entities/room.entity';
 import { User } from '@/users/domain/entities/user.entity';
@@ -9,9 +10,7 @@ describe('Conversation mapping', () => {
     const relations = getMetadataArgsStorage().relations.filter(
       (relation) => relation.target === Conversation,
     );
-    const targets = relations.map((relation) =>
-      typeof relation.type === 'function' ? (relation.type() as unknown) : relation.type,
-    );
+    const targets = relations.map(resolveRelationType);
     const messages = relations.find((relation) => relation.propertyName === 'messages');
     const inverse = messages?.inverseSideProperty as
       ((message: { conversation: string }) => string) | undefined;

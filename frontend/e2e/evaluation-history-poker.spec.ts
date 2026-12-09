@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { skipIfBackendUnavailable } from './helpers/fullstack';
+import { applySession, signInViaApi, skipIfBackendUnavailable } from './helpers/api';
 
 const API = process.env.E2E_API_URL ?? 'http://localhost:3000/api';
 const PASSWORD = 'senha-secreta';
@@ -32,25 +32,8 @@ async function send<T>(
   return (text ? JSON.parse(text) : null) as T;
 }
 
-async function signIn(request: APIRequestContext, email: string): Promise<Account> {
-  const { token, usuario } = await send<{ token: string; usuario: { id: string; nome: string } }>(
-    request,
-    null,
-    'POST',
-    '/autenticacao/login',
-    { email, senha: PASSWORD },
-  );
-  const terms = await send<{ aceito: boolean; versaoVigente: string }>(
-    request,
-    token,
-    'GET',
-    '/usuarios/meu-aceite-termo',
-  );
-  if (!terms.aceito) {
-    await send(request, token, 'POST', '/usuarios/meu-aceite-termo', {
-      versao: terms.versaoVigente,
-    });
-  }
+async function signIn(_request: APIRequestContext, email: string): Promise<Account> {
+  const { token, usuario } = await signInViaApi(email, PASSWORD);
   return { token, id: usuario.id, nome: usuario.nome };
 }
 
@@ -139,10 +122,9 @@ async function createScenario(request: APIRequestContext): Promise<Scenario> {
 }
 
 async function loginAsTutor(page: Page) {
-  await page.goto('/entrar');
-  await page.getByLabel('Email Institucional').fill(TUTOR_EMAIL);
-  await page.getByPlaceholder('Informe sua senha').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Entrar' }).click();
+  const session = await signInViaApi(TUTOR_EMAIL, PASSWORD);
+  await applySession(page, session);
+  await page.goto('/turmas');
   await expect(page).toHaveURL(/\/turmas/, { timeout: 10_000 });
 }
 

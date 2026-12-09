@@ -1,3 +1,4 @@
+import { resolveRelationType } from '@/shared/testing/typeorm-metadata';
 import { getMetadataArgsStorage } from 'typeorm';
 import { Room } from '@/rooms/domain/entities/room.entity';
 import { User } from '@/users/domain/entities/user.entity';
@@ -252,7 +253,10 @@ describe('PerformanceTable', () => {
     expect(table.criteria.map((criterion) => criterion.weight)).toEqual([6, 4]);
   });
 
-  it.each(['name', 'description'])('rejects changing the default table %s', (field) => {
+  it.each<[string, { name: string; description: string }]>([
+    ['name', { name: 'Outra', description: 'Critérios padrão de avaliação.' }],
+    ['description', { name: 'Fórmula Padrão', description: 'Outra' }],
+  ])('rejects changing the default table %s', (_field, changed) => {
     const table = PerformanceTable.create({
       ...validTableData(),
       isDefault: true,
@@ -263,8 +267,7 @@ describe('PerformanceTable', () => {
 
     expect(() =>
       table.update({
-        name: field === 'name' ? 'Outra' : 'Fórmula Padrão',
-        description: field === 'description' ? 'Outra' : 'Critérios padrão de avaliação.',
+        ...changed,
         criteria: [{ id: 'criterion-1', name: 'Participação', weight: 10 }],
       }),
     ).toThrow('somente leitura');
@@ -413,9 +416,7 @@ describe('PerformanceTable', () => {
     const relations = getMetadataArgsStorage().relations.filter(
       (relation) => relation.target === PerformanceTable,
     );
-    const targets = relations.map((relation) =>
-      typeof relation.type === 'function' ? (relation.type() as unknown) : relation.type,
-    );
+    const targets = relations.map(resolveRelationType);
     const criteriaRel = relations.find((relation) => relation.propertyName === 'criteria');
     const inverse = criteriaRel?.inverseSideProperty as
       ((criterion: { performanceTable: string }) => string) | undefined;

@@ -9,82 +9,82 @@ import type { GradesResponseDto } from '../dtos/grades-response.dto';
 import type { GetProblemGradesUseCase } from './get-problem-grades.use-case';
 import { GetStudentPerformanceUseCase } from './get-student-performance.use-case';
 
-describe('GetStudentPerformanceUseCase', () => {
-  const roomId = 'room-1';
-  const studentId = 'student-1';
-  const tutorId = 'tutor-1';
+const roomId = 'room-1';
+const studentId = 'student-1';
+const tutorId = 'tutor-1';
 
-  const makeProblem = (id: string, title: string, orderIndex = 1): Problem =>
-    Object.assign({} as Problem, { id, title, orderIndex });
+const makeProblem = (id: string, title: string, orderIndex = 1): Problem =>
+  Object.assign({} as Problem, { id, title, orderIndex });
 
-  const makeGradeResponse = (
-    sessions: Array<{
-      id: string;
-      rotulo: string;
-      data: string;
-      nota: number | null;
-      situacao: string;
-      modalidade?: 'TUTOR' | 'AUTOAVALIACAO' | 'PARES';
-      paresOrigem?: 'FORMULARIO' | 'PLANNING_POKER';
-    }>,
-    includeStudent = true,
-  ): GradesResponseDto => ({
-    sessoes: sessions.map((s) => ({ id: s.id, rotulo: s.rotulo, data: s.data })),
-    alunos: includeStudent
-      ? [
-          {
-            alunoId: studentId,
-            nome: 'Ana',
-            matricula: null,
-            sessoes: sessions.map((s) => ({
-              sessaoId: s.id,
-              nota: s.nota,
-              situacao: s.situacao,
-              modalidade: s.modalidade ?? 'TUTOR',
-              autoavaliacao: { nota: null, situacao: 'NAO_LIBERADA' },
-              pares: {
-                nota: null,
-                situacao: 'NAO_LIBERADA',
-                ...(s.paresOrigem ? { origem: s.paresOrigem } : {}),
-              },
-            })),
-            notaFinal: 0,
-            autoavaliacao: { nota: null, situacao: 'PENDENTE' },
-            pares: { nota: null, situacao: 'PENDENTE' },
-          },
-        ]
-      : [],
-    mediaTurma: 0,
-    versoesFormula: { sessao: null, problema: 1 },
-  });
+const makeGradeResponse = (
+  sessions: Array<{
+    id: string;
+    rotulo: string;
+    data: string;
+    nota: number | null;
+    situacao: string;
+    modalidade?: 'TUTOR' | 'AUTOAVALIACAO' | 'PARES';
+    paresOrigem?: 'FORMULARIO' | 'PLANNING_POKER';
+  }>,
+  includeStudent = true,
+): GradesResponseDto => ({
+  sessoes: sessions.map((s) => ({ id: s.id, rotulo: s.rotulo, data: s.data })),
+  alunos: includeStudent
+    ? [
+        {
+          alunoId: studentId,
+          nome: 'Ana',
+          matricula: null,
+          sessoes: sessions.map((s) => ({
+            sessaoId: s.id,
+            nota: s.nota,
+            situacao: s.situacao,
+            modalidade: s.modalidade ?? 'TUTOR',
+            autoavaliacao: { nota: null, situacao: 'NAO_LIBERADA' },
+            pares: {
+              nota: null,
+              situacao: 'NAO_LIBERADA',
+              ...(s.paresOrigem ? { origem: s.paresOrigem } : {}),
+            },
+          })),
+          notaFinal: 0,
+          autoavaliacao: { nota: null, situacao: 'PENDENTE' },
+          pares: { nota: null, situacao: 'PENDENTE' },
+        },
+      ]
+    : [],
+  mediaTurma: 0,
+  versoesFormula: { sessao: null, problema: 1 },
+});
 
-  const makeDeps = () => {
-    const roomAccess = {
-      assertTutorCanAccessRoom: jest
-        .fn()
-        .mockResolvedValue(Object.assign({} as Room, { id: roomId, name: 'Turma 1' })),
-    };
-    const rooms = {
-      findStudents: jest.fn().mockResolvedValue([{ id: studentId, name: 'Ana' }]),
-    };
-    const problems = {
-      findByRoomId: jest.fn().mockResolvedValue([makeProblem('problem-1', 'Problema 1')]),
-    };
-    const details = {
-      findStudentSessionDetails: jest.fn().mockResolvedValue([]),
-    };
-    const grades = { execute: jest.fn() };
-    const useCase = new GetStudentPerformanceUseCase(
-      roomAccess as unknown as RoomAccessService,
-      rooms as unknown as RoomRepository,
-      problems as unknown as ProblemRepository,
-      details as unknown as GradesRepository,
-      grades as unknown as GetProblemGradesUseCase,
-    );
-    return { roomAccess, rooms, problems, details, grades, useCase };
+const makeDeps = () => {
+  const roomAccess = {
+    assertTutorCanAccessRoom: jest
+      .fn()
+      .mockResolvedValue(Object.assign({} as Room, { id: roomId, name: 'Turma 1' })),
   };
+  const rooms = {
+    findStudents: jest.fn().mockResolvedValue([{ id: studentId, name: 'Ana' }]),
+  };
+  const problems = {
+    findByRoomId: jest.fn().mockResolvedValue([makeProblem('problem-1', 'Problema 1')]),
+  };
+  const details = {
+    findStudentSessionDetails: jest.fn().mockResolvedValue([]),
+  };
+  const grades = { execute: jest.fn() };
+  const useCase = new GetStudentPerformanceUseCase(
+    roomAccess as unknown as RoomAccessService,
+    rooms as unknown as RoomRepository,
+    problems as unknown as ProblemRepository,
+    details as unknown as GradesRepository,
+    grades as unknown as GetProblemGradesUseCase,
+  );
+  return { roomAccess, rooms, problems, details, grades, useCase };
+};
 
-  it('reuses calculated grades and orders sessions by date before order indexes', async () => {
+describe('GetStudentPerformanceUseCase', () => {
+  it('orders sessions from the calculated grades by date before order indexes', async () => {
     const { details, grades, useCase } = makeDeps();
     const earlierSessionId = 'session-early';
     const laterSessionId = 'session-late';
@@ -149,7 +149,7 @@ describe('GetStudentPerformanceUseCase', () => {
     });
   });
 
-  it('breaks same-date ties by problemOrderIndex, sessionOrderIndex and sessionId', async () => {
+  it('breaks same-date ties by problem order index then session order index then session id', async () => {
     const { problems, details, grades, useCase } = makeDeps();
     problems.findByRoomId.mockResolvedValue([
       makeProblem('problem-2', 'Problema 2', 2),
@@ -263,7 +263,7 @@ describe('GetStudentPerformanceUseCase', () => {
     expect(response.sessoes.map((s) => s.modalidade)).toEqual(['PLANNING_POKER', 'PARES']);
   });
 
-  it('filters calculations and session details when problemId is provided', async () => {
+  it('restricts the calculation to the requested problemId', async () => {
     const { problems, details, grades, useCase } = makeDeps();
     problems.findByRoomId.mockResolvedValue([
       makeProblem('problem-1', 'Problema 1', 1),

@@ -1,3 +1,4 @@
+import { routedManager } from '@/shared/testing/sql-router';
 import { syncPerformanceCriteria } from '@/performance-tables/infrastructure/database/performance-criteria.persistence';
 import {
   replaceSessionSnapshot,
@@ -6,6 +7,7 @@ import {
 import { assertTutorItemsRemainValid } from './session-table-editing.validation';
 import { persistSessionTableEdit } from './session-table-editing.persistence';
 
+import { stub } from '@/shared/testing/stub';
 jest.mock('@/performance-tables/infrastructure/database/performance-criteria.persistence', () => ({
   syncPerformanceCriteria: jest.fn(),
 }));
@@ -40,7 +42,7 @@ describe('persistSessionTableEdit', () => {
     const manager = { query: jest.fn().mockResolvedValue([]) };
     const plan = { table, sessions: [usage], copy: false };
 
-    await expect(persistSessionTableEdit(manager as never, plan as never)).resolves.toEqual({
+    await expect(persistSessionTableEdit(stub(manager), stub(plan))).resolves.toEqual({
       table: { id: 'table-1', name: 'Nova' },
       sessions: [usage],
     });
@@ -59,20 +61,16 @@ describe('persistSessionTableEdit', () => {
   });
 
   it('copies the table, remaps criterion references, and refreshes existing snapshots', async () => {
-    const manager = {
-      query: jest.fn((sql: string) =>
-        sql.includes('SELECT session_id FROM session_evaluation_configs')
-          ? Promise.resolve([{ session_id: 'session-1' }])
-          : Promise.resolve([]),
-      ),
-    };
+    const manager = routedManager([
+      ['SELECT session_id FROM session_evaluation_configs', [{ session_id: 'session-1' }]],
+    ]);
     const plan = {
       table: { ...table, criteria: [...table.criteria] },
       sessions: [usage],
       copy: true,
     };
 
-    await persistSessionTableEdit(manager as never, plan as never);
+    await persistSessionTableEdit(stub(manager), stub(plan));
 
     expect(manager.query.mock.calls[0][0]).toContain('INSERT INTO performance_tables');
     expect(manager.query.mock.calls[0][1]).toEqual(

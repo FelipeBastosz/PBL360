@@ -56,12 +56,12 @@ describe('toApiError', () => {
     );
   });
 
-  it('reports connection error for proxy 500 without JSON body and 502/503/504', () => {
-    expect(toApiError(axiosErrorWith(500, '')).message).toBe(NETWORK_ERROR_MESSAGE);
-    expect(toApiError(axiosErrorWith(502, '')).message).toBe(NETWORK_ERROR_MESSAGE);
-    expect(toApiError(axiosErrorWith(503, '')).message).toBe(NETWORK_ERROR_MESSAGE);
-    expect(toApiError(axiosErrorWith(504, '')).message).toBe(NETWORK_ERROR_MESSAGE);
-  });
+  it.each([500, 502, 503, 504])(
+    'reports a connection error for an empty proxy response with status %i',
+    (status) => {
+      expect(toApiError(axiosErrorWith(status, '')).message).toBe(NETWORK_ERROR_MESSAGE);
+    },
+  );
 
   it('reports a network failure when there is no response', () => {
     const error = toApiError(new AxiosError('Network Error', 'ERR_NETWORK'));
@@ -102,28 +102,27 @@ describe('getPendingVerification', () => {
 });
 
 describe('isServerUnavailableError', () => {
-  it('detects network errors, gateway errors, and empty 500 proxy responses', () => {
-    expect(isServerUnavailableError(new ApiError(0, [NETWORK_ERROR_MESSAGE]))).toBe(true);
-    expect(
-      isServerUnavailableError(toApiError(new AxiosError('Network Error', 'ERR_NETWORK'))),
-    ).toBe(true);
-    expect(isServerUnavailableError(new ApiError(502, [SERVER_ERROR_MESSAGE]))).toBe(true);
-    expect(isServerUnavailableError(new ApiError(503, [SERVER_ERROR_MESSAGE]))).toBe(true);
-    expect(isServerUnavailableError(new ApiError(504, [SERVER_ERROR_MESSAGE]))).toBe(true);
-    expect(isServerUnavailableError(new ApiError(500, [SERVER_ERROR_MESSAGE], ''))).toBe(true);
+  it.each([
+    ['a network error ApiError', new ApiError(0, [NETWORK_ERROR_MESSAGE])],
+    ['a converted network failure', toApiError(new AxiosError('Network Error', 'ERR_NETWORK'))],
+    ['a 502 gateway error', new ApiError(502, [SERVER_ERROR_MESSAGE])],
+    ['a 503 gateway error', new ApiError(503, [SERVER_ERROR_MESSAGE])],
+    ['a 504 gateway error', new ApiError(504, [SERVER_ERROR_MESSAGE])],
+    ['an empty 500 proxy response', new ApiError(500, [SERVER_ERROR_MESSAGE], '')],
+  ])('treats %s as server unavailable', (_label, error) => {
+    expect(isServerUnavailableError(error)).toBe(true);
   });
 
-  it('returns false for backend 500 errors, unknown client errors, and non-ApiError values', () => {
-    expect(
-      isServerUnavailableError(
-        new ApiError(500, [SERVER_ERROR_MESSAGE], { statusCode: 500, message: 'Internal error' }),
-      ),
-    ).toBe(false);
-    expect(isServerUnavailableError(toApiError(axiosErrorWith(500, { error: 'Unexpected' })))).toBe(
-      false,
-    );
-    expect(isServerUnavailableError(toApiError(new Error('boom')))).toBe(false);
-    expect(isServerUnavailableError(new ApiError(400, ['Bad request']))).toBe(false);
-    expect(isServerUnavailableError(new Error('boom'))).toBe(false);
+  it.each([
+    [
+      'a backend 500 with body',
+      new ApiError(500, [SERVER_ERROR_MESSAGE], { statusCode: 500, message: 'Internal error' }),
+    ],
+    ['a converted backend 500', toApiError(axiosErrorWith(500, { error: 'Unexpected' }))],
+    ['a converted unknown error', toApiError(new Error('boom'))],
+    ['a 400 client error', new ApiError(400, ['Bad request'])],
+    ['a plain Error', new Error('boom')],
+  ])('does not treat %s as server unavailable', (_label, error) => {
+    expect(isServerUnavailableError(error)).toBe(false);
   });
 });

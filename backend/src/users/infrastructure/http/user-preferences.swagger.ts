@@ -9,7 +9,10 @@ import {
 } from '@nestjs/swagger';
 import { JWT_SECURITY_SCHEME } from '@/config/swagger.config';
 import { ErrorResponseDto } from '@/shared/dtos/error-response.dto';
-import { DEFAULT_SYSTEM_COLOR } from '../../domain/entities/user-preferences.entity';
+import {
+  DEFAULT_SYSTEM_COLOR,
+  MAX_FAVORITE_COLORS,
+} from '../../domain/entities/user-preferences.entity';
 import { UpdateUserPreferencesDto } from '../../application/dtos/update-user-preferences.dto';
 import { UserPreferencesResponseDto } from '../../application/dtos/user-preferences-response.dto';
 
@@ -24,6 +27,7 @@ const BAD_REQUEST_EXAMPLE = {
   message: [
     'O tema deve ser CLARO ou ESCURO.',
     'A cor deve estar no formato hexadecimal completo #RRGGBB.',
+    'Cada cor favorita deve estar no formato hexadecimal completo #RRGGBB.',
   ],
   error: 'Bad Request',
 };
@@ -31,10 +35,11 @@ const BAD_REQUEST_EXAMPLE = {
 export const GetUserPreferencesSwaggerDocs = applyDecorators(
   ApiBearerAuth(JWT_SECURITY_SCHEME),
   ApiOperation({
-    summary: 'Consulta as preferências de tema e cor da conta autenticada',
+    summary: 'Consulta as preferências de tema, cor e cores favoritas da conta autenticada',
     description:
-      'Retorna o tema (`CLARO` ou `ESCURO`) e a cor hexadecimal `#RRGGBB` salvos para o usuário autenticado ' +
-      `(professor ou aluno). Quando ainda não há preferências salvas, retorna \`CLARO\` e \`${DEFAULT_SYSTEM_COLOR}\`.`,
+      'Retorna o tema (`CLARO` ou `ESCURO`), a cor hexadecimal `#RRGGBB` e a lista de cores favoritas ' +
+      'salvos para o usuário autenticado (professor ou aluno). Quando ainda não há preferências salvas, ' +
+      `retorna \`CLARO\`, \`${DEFAULT_SYSTEM_COLOR}\` e \`[]\`.`,
   }),
   ApiOkResponse({
     description: 'Preferências atuais da conta autenticada.',
@@ -50,12 +55,13 @@ export const GetUserPreferencesSwaggerDocs = applyDecorators(
 export const UpdateUserPreferencesSwaggerDocs = applyDecorators(
   ApiBearerAuth(JWT_SECURITY_SCHEME),
   ApiOperation({
-    summary: 'Atualiza as preferências de tema e cor da conta autenticada',
+    summary: 'Atualiza as preferências de tema, cor e cores favoritas da conta autenticada',
     description:
-      'Aceita atualização parcial (`tema` e/ou `cor`). O campo omitido preserva o valor atual ' +
-      `(ou assume o padrão inicial: \`CLARO\` e \`${DEFAULT_SYSTEM_COLOR}\`). ` +
+      'Aceita atualização parcial (`tema`, `cor` e/ou `coresFavoritas`). O campo omitido preserva o valor atual ' +
+      `(ou assume o padrão inicial: \`CLARO\`, \`${DEFAULT_SYSTEM_COLOR}\` e \`[]\`). ` +
       `Para restaurar a cor padrão do sistema, envie \`${DEFAULT_SYSTEM_COLOR}\`. ` +
-      'Campos extras ou valores `null` são rejeitados com 400.',
+      `\`coresFavoritas\` aceita até ${MAX_FAVORITE_COLORS} cores \`#RRGGBB\` (normalizadas para maiúsculas e sem duplicatas) ` +
+      'ou `[]` para limpar os favoritos. Campos extras ou valores `null` são rejeitados com 400.',
   }),
   ApiBody({ type: UpdateUserPreferencesDto }),
   ApiOkResponse({
@@ -63,7 +69,8 @@ export const UpdateUserPreferencesSwaggerDocs = applyDecorators(
     type: UserPreferencesResponseDto,
   }),
   ApiBadRequestResponse({
-    description: 'Tema inválido, cor fora do padrão #RRGGBB, valor null ou campo não permitido.',
+    description:
+      'Tema inválido, cor ou cor favorita fora do padrão #RRGGBB, excesso de cores favoritas, valor null ou campo não permitido.',
     type: ErrorResponseDto,
     example: BAD_REQUEST_EXAMPLE,
   }),

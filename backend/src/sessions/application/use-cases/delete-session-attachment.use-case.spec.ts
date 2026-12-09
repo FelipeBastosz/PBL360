@@ -35,11 +35,11 @@ describe('DeleteSessionAttachmentUseCase', () => {
     ).execute({ sessionId: 'session-1', attachmentId: 'a1', member });
 
   it('lets a student delete an attachment they sent', async () => {
-    await remove(student);
+    await expect(remove(student)).resolves.toBeUndefined();
 
     expect(access.assertMemberCanAccessSession).toHaveBeenCalledWith('session-1', student);
     expect(attachments.findDetails).toHaveBeenCalledWith('session-1', 'a1');
-    expect(attachments.delete).toHaveBeenCalledWith('a1');
+    expect(attachments.delete.mock.calls).toEqual([['a1']]);
   });
 
   it('keeps a student from deleting an attachment sent by someone else', async () => {
@@ -55,9 +55,9 @@ describe('DeleteSessionAttachmentUseCase', () => {
   });
 
   it('lets a tutor delete an attachment sent by anyone', async () => {
-    await remove(tutor);
+    await expect(remove(tutor)).resolves.toBeUndefined();
 
-    expect(attachments.delete).toHaveBeenCalledWith('a1');
+    expect(attachments.delete.mock.calls).toEqual([['a1']]);
   });
 
   it('allows only the assigned table secretary to delete a table report', async () => {

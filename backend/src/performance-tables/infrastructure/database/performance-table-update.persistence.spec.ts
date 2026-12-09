@@ -5,6 +5,7 @@ import { propagatePerformanceTableSessions } from './performance-table-session.p
 import { lockPerformanceTableSessions } from './performance-table-lock.persistence';
 import { persistTableUpdate } from './performance-table-update.persistence';
 
+import { stub } from '@/shared/testing/stub';
 jest.mock('./performance-criteria.persistence', () => ({ syncPerformanceCriteria: jest.fn() }));
 jest.mock('./performance-table-update.validation', () => ({
   assertPastSessionUpdateAllowed: jest.fn(),
@@ -17,20 +18,20 @@ jest.mock('./performance-table-lock.persistence', () => ({
 }));
 
 describe('persistTableUpdate', () => {
-  const table = {
+  const table = stub<PerformanceTable>({
     id: 'table-1',
     tutorId: 'tutor-1',
     name: 'Atualizada',
     description: null,
     criteria: [],
-  } as never as PerformanceTable;
+  });
 
   beforeEach(() => jest.clearAllMocks());
 
   it('locks and updates an owned table, syncs criteria, and optionally propagates', async () => {
     const manager = { query: jest.fn().mockResolvedValue([{ id: table.id }]) };
 
-    await persistTableUpdate(manager as never, table, true, 'tutor-1');
+    await persistTableUpdate(stub(manager), table, true, 'tutor-1');
 
     expect(manager.query).toHaveBeenCalledWith(expect.stringContaining('FOR UPDATE'), [
       table.id,
@@ -49,7 +50,7 @@ describe('persistTableUpdate', () => {
   it('does not propagate when propagation was not requested', async () => {
     const manager = { query: jest.fn().mockResolvedValue([{ id: table.id }]) };
 
-    await persistTableUpdate(manager as never, table, false, 'tutor-1');
+    await persistTableUpdate(stub(manager), table, false, 'tutor-1');
 
     expect(syncPerformanceCriteria).toHaveBeenCalledTimes(1);
     expect(propagatePerformanceTableSessions).not.toHaveBeenCalled();
@@ -58,7 +59,7 @@ describe('persistTableUpdate', () => {
   it('rejects when the tutor does not own an active table', async () => {
     const manager = { query: jest.fn().mockResolvedValue([]) };
 
-    await expect(persistTableUpdate(manager as never, table, false, 'tutor-1')).rejects.toThrow(
+    await expect(persistTableUpdate(stub(manager), table, false, 'tutor-1')).rejects.toThrow(
       'Tabela de desempenho não encontrada.',
     );
     expect(lockPerformanceTableSessions).not.toHaveBeenCalled();

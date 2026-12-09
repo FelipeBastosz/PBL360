@@ -14,7 +14,7 @@ const baseStudent: SessionEvaluationSummary = {
 };
 
 describe('StudentEvaluationCard', () => {
-  it('renders PENDENTE status with "Pendente" badge and "Avaliar" button', () => {
+  it('renders a pending student with the Avaliar link', () => {
     render(
       <MemoryRouter>
         <StudentEvaluationCard student={baseStudent} evaluationUrl="/avaliar/1" />
@@ -26,7 +26,7 @@ describe('StudentEvaluationCard', () => {
     expect(screen.getByRole('link', { name: 'Avaliar' })).toHaveAttribute('href', '/avaliar/1');
   });
 
-  it('renders RASCUNHO status with "Rascunho" badge and "Continuar" button', () => {
+  it('renders a draft student with the Continuar link', () => {
     const draftStudent = { ...baseStudent, status: 'RASCUNHO' as const };
 
     render(
@@ -39,7 +39,7 @@ describe('StudentEvaluationCard', () => {
     expect(screen.getByRole('link', { name: 'Continuar' })).toHaveAttribute('href', '/avaliar/1');
   });
 
-  it('renders ENVIADA status with "Enviada · Nota" badge and "Editar" button', () => {
+  it('renders a sent student with the grade badge next to the Editar link', () => {
     const sentStudent = {
       ...baseStudent,
       status: 'ENVIADA' as const,
@@ -56,18 +56,20 @@ describe('StudentEvaluationCard', () => {
     expect(screen.getByRole('link', { name: 'Editar' })).toHaveAttribute('href', '/avaliar/1');
   });
 
-  it('renders attendance badges for absent and justified students', () => {
+  it('renders the Falta badge for an absent student', () => {
     const absentStudent = { ...baseStudent, presenca: 'ausente' as const };
-    const { rerender } = render(
+    render(
       <MemoryRouter>
         <StudentEvaluationCard student={absentStudent} evaluationUrl="/avaliar/1" />
       </MemoryRouter>,
     );
 
     expect(screen.getByText('Falta')).toBeInTheDocument();
+  });
 
+  it('renders the Falta justificada badge for a justified absence', () => {
     const justifiedStudent = { ...baseStudent, presenca: 'justificado' as const };
-    rerender(
+    render(
       <MemoryRouter>
         <StudentEvaluationCard student={justifiedStudent} evaluationUrl="/avaliar/1" />
       </MemoryRouter>,

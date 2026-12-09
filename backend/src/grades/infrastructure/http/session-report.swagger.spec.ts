@@ -30,6 +30,9 @@ describe('SessionReport Swagger Docs', () => {
     const op = path!.get!;
     expect(op.tags).toContain('Sessões');
     expect(op.summary).toBe('Exporta o relatório da sessão em PDF ou Excel');
+    expect(op.description).toBeDefined();
+    expect(op.description).toMatch(/papéis/i);
+    expect(op.description).not.toMatch(/notas adicionais de papel/i);
     expect(op.security).toEqual(expect.arrayContaining([{ [JWT_SECURITY_SCHEME]: [] }]));
 
     const responses = Object.keys(op.responses);

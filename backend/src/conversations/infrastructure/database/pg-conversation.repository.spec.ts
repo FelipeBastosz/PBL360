@@ -1,13 +1,14 @@
 import { Conversation } from '../../domain/entities/conversation.entity';
 import { PgConversationRepository } from './pg-conversation.repository';
 
+import { stub } from '@/shared/testing/stub';
 describe('PgConversationRepository', () => {
   const conversation = { id: 'c1', roomId: 'r1', tutorId: 't1', studentId: 's1' } as Conversation;
   const setup = () => {
     const findOne = jest.fn();
     const getRepository = jest.fn().mockReturnValue({ findOne });
     const query = jest.fn();
-    const repository = new PgConversationRepository({ getRepository, query } as never);
+    const repository = new PgConversationRepository(stub({ getRepository, query }));
     return { repository, findOne, getRepository, query };
   };
 

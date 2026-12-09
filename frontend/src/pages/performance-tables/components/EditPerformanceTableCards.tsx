@@ -57,7 +57,7 @@ export function EditActions({
         type="button"
         disabled={disabled}
         onClick={onSave}
-        className="w-full rounded-[14px] bg-brand-primary py-3.5 text-base font-bold text-white shadow-lg hover:bg-brand-primary-hover disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-brand-primary"
+        className="w-full rounded-[14px] border border-brand-primary-border bg-brand-primary py-3.5 text-base font-bold text-brand-on-primary shadow-lg hover:bg-brand-primary-hover disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-brand-primary"
       >
         Concluir edição
       </button>

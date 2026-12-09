@@ -5,7 +5,7 @@ import type { PasswordHasher } from '../../domain/services/password-hasher';
 import { buildActiveStudent, buildStudent, userRepositoryStub } from '../../testing/auth-fixtures';
 import { LoginUseCase } from './login.use-case';
 
-const credentials = { email: ' ANA@discente.uefs.br ', password: 'senha-secreta' };
+const credentials = { email: ' 20240001@DISCENTE.UEFS.BR ', password: 'senha-secreta' };
 const accessToken = { value: 'jwt', expiresAt: new Date('2026-01-02') };
 
 describe('LoginUseCase', () => {
@@ -30,7 +30,7 @@ describe('LoginUseCase', () => {
     users.findByEmail.mockResolvedValue(user);
 
     await expect(useCase.execute(credentials)).resolves.toEqual({ user, accessToken });
-    expect(users.findByEmail).toHaveBeenCalledWith('ana@discente.uefs.br');
+    expect(users.findByEmail).toHaveBeenCalledWith('20240001@discente.uefs.br');
     expect(passwords.matches).toHaveBeenCalledWith('senha-secreta', 'stored-hash');
   });
 
@@ -66,7 +66,7 @@ describe('LoginUseCase', () => {
     const error = await useCase.execute(credentials).catch((thrown: unknown) => thrown);
 
     expect(error).toBeInstanceOf(AccountPendingVerificationError);
-    expect(error).toMatchObject({ userId: 'user-1', email: 'ana@discente.uefs.br' });
+    expect(error).toMatchObject({ userId: 'user-1', email: '20240001@discente.uefs.br' });
     expect(tokens.issueFor).not.toHaveBeenCalled();
   });
 });

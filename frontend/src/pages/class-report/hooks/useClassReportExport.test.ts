@@ -27,13 +27,19 @@ describe('useClassReportExport', () => {
     vi.clearAllMocks();
   });
 
-  it('manages modal open and close states', () => {
-    const { result } = renderHook(() =>
-      useClassReportExport('room-1', 'EXA123', 'Engenharia de Software'),
-    );
+  function renderExportHook() {
+    return renderHook(() => useClassReportExport('room-1', 'EXA123', 'Engenharia de Software'));
+  }
+
+  it('starts with the export modal closed', () => {
+    const { result } = renderExportHook();
 
     expect(result.current.isModalOpen).toBe(false);
     expect(result.current.selectedFormat).toBeNull();
+  });
+
+  it('opens the modal with the chosen format on handleExport', () => {
+    const { result } = renderExportHook();
 
     act(() => {
       result.current.handleExport('PDF');
@@ -41,7 +47,14 @@ describe('useClassReportExport', () => {
 
     expect(result.current.isModalOpen).toBe(true);
     expect(result.current.selectedFormat).toBe('PDF');
+  });
 
+  it('clears the selected format on closeModal', () => {
+    const { result } = renderExportHook();
+
+    act(() => {
+      result.current.handleExport('PDF');
+    });
     act(() => {
       result.current.closeModal();
     });
@@ -102,7 +115,7 @@ describe('useClassReportExport', () => {
     expect(result.current.isModalOpen).toBe(false);
   });
 
-  it('notifies error and preserves modal state when export fails', async () => {
+  it('reports the export failure through an error toast', async () => {
     vi.mocked(classReportService.exportFinalReport).mockRejectedValue(new Error('Falha'));
 
     const { result } = renderHook(() => useClassReportExport('room-1', 'EXA123', 'Turma A'));

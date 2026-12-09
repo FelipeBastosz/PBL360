@@ -65,7 +65,7 @@ describe('AppHeader', () => {
     expect(sessionStore.getToken()).toBeNull();
   });
 
-  it('renders title, subtitle and back link instead of logo when provided', () => {
+  it('shows the page heading with a back link in place of the logo', () => {
     render(
       <AuthContext.Provider
         value={{
@@ -98,8 +98,7 @@ describe('AppHeader', () => {
     );
   });
 
-  it('renders BackHeader with a back button and calls onBack when clicked', async () => {
-    const onBack = vi.fn();
+  function renderBackHeader(onBack: () => void) {
     render(
       <AuthContext.Provider
         value={{
@@ -114,13 +113,23 @@ describe('AppHeader', () => {
         </MemoryRouter>
       </AuthContext.Provider>,
     );
+  }
+
+  it('renders BackHeader with a back button instead of a back link', () => {
+    renderBackHeader(vi.fn());
 
     expect(screen.getByRole('heading', { level: 1, name: 'Planning poker' })).toBeInTheDocument();
     expect(screen.getByText('Sessão 1')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /voltar/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Voltar' })).toBeInTheDocument();
+  });
+
+  it('calls onBack once when the BackHeader back button is clicked', async () => {
+    const onBack = vi.fn();
+    renderBackHeader(onBack);
 
     await userEvent.click(screen.getByRole('button', { name: 'Voltar' }));
 
-    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(onBack.mock.calls).toHaveLength(1);
   });
 });

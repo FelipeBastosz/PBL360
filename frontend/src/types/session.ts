@@ -90,14 +90,16 @@ export type RoleConflictResponse = {
   ocupadoPor?: { studentId: string; name: string };
 };
 
-export type AttachmentCategory = 'RELATORIO_MESA' | 'ANEXO_SESSAO';
+export type SessionAttachmentCategory = 'RELATORIO_MESA' | 'ANEXO_SESSAO';
+
+export type AttachmentCategory = SessionAttachmentCategory;
 
 export type SessionAttachment = {
   id: string;
   nomeArquivo: string;
   tipo: string;
   tamanho: number;
-  categoria?: AttachmentCategory;
+  categoria?: SessionAttachmentCategory;
   enviadoPor: { id: string; nome: string };
   enviadoEm: string;
 };

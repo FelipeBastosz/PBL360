@@ -19,18 +19,18 @@ export default function SplashPage() {
   }, [isAuthenticated, navigate]);
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center px-6 text-card bg-brand-primary">
+    <main className="flex min-h-dvh flex-col items-center justify-center px-6 text-brand-on-primary bg-brand-primary">
       <h1 className="sr-only">PBL360</h1>
       <LogoMark
         animated
-        className="size-[min(293px,75vw)] animate-fade-up text-brand-accent lg:size-80"
-        discClassName="fill-card"
+        className="size-[min(293px,75vw)] animate-fade-up text-brand-primary lg:size-80"
+        discClassName="fill-brand-on-primary"
       />
       <Wordmark
         decorative
         className="mt-6 h-12 w-auto animate-fade-up [animation-delay:400ms] lg:h-14"
       />
-      <p className="mt-4 hidden animate-fade-up text-xl text-card/80 [animation-delay:700ms] lg:block">
+      <p className="mt-4 hidden animate-fade-up text-xl text-brand-on-primary/80 [animation-delay:700ms] lg:block">
         {APP_TAGLINE}
       </p>
     </main>

@@ -4,6 +4,7 @@ import { AttachmentCategoryPayload } from '../../application/dtos/session-attach
 import { AttachmentCategory } from '../../domain/enums/attachment-category.enum';
 import { SessionAttachmentsController } from './session-attachments.controller';
 
+import { stub } from '@/shared/testing/stub';
 describe('SessionAttachmentsController', () => {
   const member = { id: 'u1', type: UserType.TUTOR };
   const attachment = {
@@ -18,12 +19,7 @@ describe('SessionAttachmentsController', () => {
 
   it('uploads an attachment and maps its summary', async () => {
     const upload = { execute: jest.fn().mockResolvedValue(attachment) };
-    const controller = new SessionAttachmentsController(
-      upload as never,
-      {} as never,
-      {} as never,
-      {} as never,
-    );
+    const controller = new SessionAttachmentsController(stub(upload), stub({}), stub({}), stub({}));
     const file = { originalname: 'documento.pdf', buffer: Buffer.from('pdf') };
 
     await expect(
@@ -48,12 +44,7 @@ describe('SessionAttachmentsController', () => {
 
   it('lists mapped attachments for the current member', async () => {
     const list = { execute: jest.fn().mockResolvedValue([attachment]) };
-    const controller = new SessionAttachmentsController(
-      {} as never,
-      list as never,
-      {} as never,
-      {} as never,
-    );
+    const controller = new SessionAttachmentsController(stub({}), stub(list), stub({}), stub({}));
 
     await expect(controller.list('sess1', member)).resolves.toMatchObject([
       {
@@ -75,10 +66,10 @@ describe('SessionAttachmentsController', () => {
     };
     const remove = { execute: jest.fn() };
     const controller = new SessionAttachmentsController(
-      {} as never,
-      {} as never,
-      download as never,
-      remove as never,
+      stub({}),
+      stub({}),
+      stub(download),
+      stub(remove),
     );
 
     const file = await controller.download('sess1', 'a1', member);

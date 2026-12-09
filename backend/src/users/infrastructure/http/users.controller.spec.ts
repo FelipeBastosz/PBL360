@@ -17,40 +17,33 @@ import { UserType } from '../../domain/enums/user-type.enum';
 import { UserTypePayload } from '@/auth/application/dtos/user-type-payload.enum';
 import { UsersController } from './users.controller';
 
-describe('UsersController (preferences)', () => {
-  let controller: UsersController;
-  let getUserPhoto: { execute: jest.Mock };
-  let getUserProfile: { execute: jest.Mock };
-  let updateUserProfile: { execute: jest.Mock };
-  let uploadUserPhoto: { execute: jest.Mock };
-  let deleteUserPhoto: { execute: jest.Mock };
-  let changeUserPassword: { execute: jest.Mock };
-  let getUserPreferences: { execute: jest.Mock };
-  let updateUserPreferences: { execute: jest.Mock };
+const setup = () => {
+  const doubles = {
+    getUserPhoto: { execute: jest.fn() },
+    getUserProfile: { execute: jest.fn() },
+    updateUserProfile: { execute: jest.fn() },
+    uploadUserPhoto: { execute: jest.fn() },
+    deleteUserPhoto: { execute: jest.fn() },
+    changeUserPassword: { execute: jest.fn() },
+    getUserPreferences: { execute: jest.fn() },
+    updateUserPreferences: { execute: jest.fn() },
+  };
+  const controller = new UsersController(
+    doubles.getUserPhoto as unknown as GetUserPhotoUseCase,
+    doubles.getUserProfile as unknown as GetUserProfileUseCase,
+    doubles.updateUserProfile as unknown as UpdateUserProfileUseCase,
+    doubles.uploadUserPhoto as unknown as UploadUserPhotoUseCase,
+    doubles.deleteUserPhoto as unknown as DeleteUserPhotoUseCase,
+    doubles.changeUserPassword as unknown as ChangeUserPasswordUseCase,
+    doubles.getUserPreferences as unknown as GetUserPreferencesUseCase,
+    doubles.updateUserPreferences as unknown as UpdateUserPreferencesUseCase,
+  );
+  return { controller, ...doubles };
+};
 
-  beforeEach(() => {
-    getUserPhoto = { execute: jest.fn() };
-    getUserProfile = { execute: jest.fn() };
-    updateUserProfile = { execute: jest.fn() };
-    uploadUserPhoto = { execute: jest.fn() };
-    deleteUserPhoto = { execute: jest.fn() };
-    changeUserPassword = { execute: jest.fn() };
-    getUserPreferences = { execute: jest.fn() };
-    updateUserPreferences = { execute: jest.fn() };
-
-    controller = new UsersController(
-      getUserPhoto as unknown as GetUserPhotoUseCase,
-      getUserProfile as unknown as GetUserProfileUseCase,
-      updateUserProfile as unknown as UpdateUserProfileUseCase,
-      uploadUserPhoto as unknown as UploadUserPhotoUseCase,
-      deleteUserPhoto as unknown as DeleteUserPhotoUseCase,
-      changeUserPassword as unknown as ChangeUserPasswordUseCase,
-      getUserPreferences as unknown as GetUserPreferencesUseCase,
-      updateUserPreferences as unknown as UpdateUserPreferencesUseCase,
-    );
-  });
-
-  it('gets the authenticated user profile and maps its public fields', async () => {
+describe('UsersController', () => {
+  it('returns the public profile of the authenticated user', async () => {
+    const { controller, getUserProfile } = setup();
     getUserProfile.execute.mockResolvedValue({
       id: 'user-1',
       name: 'Ana Souza',
@@ -71,7 +64,8 @@ describe('UsersController (preferences)', () => {
     expect(getUserProfile.execute).toHaveBeenCalledWith({ userId: 'user-1' });
   });
 
-  it('updates the profile name and returns the mapped profile', async () => {
+  it('returns the profile with the updated name', async () => {
+    const { controller, updateUserProfile } = setup();
     updateUserProfile.execute.mockResolvedValue({
       id: 'user-1',
       name: 'Ana Silva',
@@ -89,7 +83,8 @@ describe('UsersController (preferences)', () => {
     expect(updateUserProfile.execute).toHaveBeenCalledWith({ userId: 'user-1', name: 'Ana Silva' });
   });
 
-  it('changes the password and delegates both password values', async () => {
+  it('changes the password from the current to the new value', async () => {
+    const { controller, changeUserPassword } = setup();
     await expect(
       controller.changePassword('user-1', {
         senhaAtual: 'old-password',
@@ -104,22 +99,27 @@ describe('UsersController (preferences)', () => {
   });
 
   it('uploads a photo for the authenticated user', async () => {
+    const { controller, uploadUserPhoto } = setup();
     const buffer = Buffer.from('photo-bytes');
-    await controller.uploadPhoto('user-1', { buffer });
-    expect(uploadUserPhoto.execute).toHaveBeenCalledWith({ userId: 'user-1', bytes: buffer });
+
+    await expect(controller.uploadPhoto('user-1', { buffer })).resolves.toBeUndefined();
+    expect(uploadUserPhoto.execute.mock.calls).toEqual([[{ userId: 'user-1', bytes: buffer }]]);
   });
 
   it('forwards a missing photo buffer to the upload use case', async () => {
-    await controller.uploadPhoto('user-1');
-    expect(uploadUserPhoto.execute).toHaveBeenCalledWith({ userId: 'user-1', bytes: undefined });
+    const { controller, uploadUserPhoto } = setup();
+    await expect(controller.uploadPhoto('user-1')).resolves.toBeUndefined();
+    expect(uploadUserPhoto.execute.mock.calls).toEqual([[{ userId: 'user-1', bytes: undefined }]]);
   });
 
   it('deletes the authenticated user photo', async () => {
+    const { controller, deleteUserPhoto } = setup();
     await expect(controller.deletePhoto('user-1')).resolves.toBeUndefined();
     expect(deleteUserPhoto.execute).toHaveBeenCalledWith({ userId: 'user-1' });
   });
 
   it('returns another user photo as an inline stream', async () => {
+    const { controller, getUserPhoto } = setup();
     const content = Buffer.from('photo-bytes');
     getUserPhoto.execute.mockResolvedValue({ content, mimeType: 'image/png' });
 
@@ -128,7 +128,8 @@ describe('UsersController (preferences)', () => {
     expect(getUserPhoto.execute).toHaveBeenCalledWith({ userId: 'user-2', requesterId: 'user-1' });
   });
 
-  it('delegates getPreferences with authenticated userId and maps response', async () => {
+  it('maps the preferences of the authenticated user', async () => {
+    const { controller, getUserPreferences } = setup();
     getUserPreferences.execute.mockResolvedValue(UserPreferences.defaults('user-1'));
 
     const response = await controller.getPreferences('user-1');
@@ -137,40 +138,48 @@ describe('UsersController (preferences)', () => {
     expect(response).toEqual({
       tema: UserThemePayload.CLARO,
       cor: DEFAULT_SYSTEM_COLOR,
+      coresFavoritas: [],
     });
   });
 
-  it('delegates updatePreferences with mapped domain theme and color', async () => {
+  it('maps the payload theme, color and favorite colors to domain fields on update', async () => {
+    const { controller, updateUserPreferences } = setup();
     updateUserPreferences.execute.mockResolvedValue(
       UserPreferences.create({
         userId: 'user-1',
         theme: UserTheme.DARK,
         color: '#FF00AA',
+        favoriteColors: ['#1E88E5', '#2E7D32'],
       }),
     );
 
     const response = await controller.updatePreferences('user-1', {
       tema: UserThemePayload.ESCURO,
       cor: '#ff00aa',
+      coresFavoritas: ['#1e88e5', '#2e7d32'],
     });
 
     expect(updateUserPreferences.execute).toHaveBeenCalledWith({
       userId: 'user-1',
       theme: UserTheme.DARK,
       color: '#ff00aa',
+      favoriteColors: ['#1e88e5', '#2e7d32'],
     });
     expect(response).toEqual({
       tema: UserThemePayload.ESCURO,
       cor: '#FF00AA',
+      coresFavoritas: ['#1E88E5', '#2E7D32'],
     });
   });
 
-  it('leaves theme undefined when omitted in partial update', async () => {
+  it('leaves theme and favoriteColors undefined when omitted in partial update', async () => {
+    const { controller, updateUserPreferences } = setup();
     updateUserPreferences.execute.mockResolvedValue(
       UserPreferences.create({
         userId: 'user-1',
         theme: UserTheme.LIGHT,
         color: '#112233',
+        favoriteColors: ['#1E88E5'],
       }),
     );
 
@@ -180,10 +189,12 @@ describe('UsersController (preferences)', () => {
       userId: 'user-1',
       theme: undefined,
       color: '#112233',
+      favoriteColors: undefined,
     });
     expect(response).toEqual({
       tema: UserThemePayload.CLARO,
       cor: '#112233',
+      coresFavoritas: ['#1E88E5'],
     });
   });
 });

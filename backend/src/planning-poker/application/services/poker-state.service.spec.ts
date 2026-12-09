@@ -72,13 +72,13 @@ describe('PokerStateService', () => {
     );
   });
 
-  it('indexes participants and absentees by student id', async () => {
+  it('indexes every roster student by student id', async () => {
     const students = await service.students('session-1');
     expect([...students.keys()]).toEqual(['student-1', 'student-2']);
     expect(students.get('student-1')).toMatchObject({ initials: 'AS', hasPhoto: true });
   });
 
-  it('builds a round view from the current roster and votes', async () => {
+  it('builds a round view from the current roster with its votes', async () => {
     const view = await service.roundView(poker, currentRound);
     expect(view).toMatchObject({
       roundId: 'round-1',
@@ -89,7 +89,7 @@ describe('PokerStateService', () => {
     expect(rounds.findVotes).toHaveBeenCalledWith('round-1');
   });
 
-  it('builds tutor state with a current round and completed rounds', async () => {
+  it('builds tutor state with the current round plus completed rounds', async () => {
     const state = await service.forTutor(poker);
     expect(state.current?.roundId).toBe('round-1');
     expect(state.participants).toHaveLength(1);

@@ -5,7 +5,7 @@ import { commitmentTermsService } from './commitmentTerms.service';
 vi.mock('./api');
 
 describe('commitmentTermsService', () => {
-  it('calls /termos-compromisso/vigente and returns current term data', async () => {
+  it('returns the current term read from /termos-compromisso/vigente', async () => {
     const mockTerm = {
       versao: '1.2',
       titulo: 'Termos de Uso e Política de Privacidade – PBL360',
@@ -19,7 +19,7 @@ describe('commitmentTermsService', () => {
     expect(result).toEqual(mockTerm);
   });
 
-  it('calls GET /usuarios/meu-aceite-termo and returns acceptance status', async () => {
+  it('returns the acceptance status read from GET /usuarios/meu-aceite-termo', async () => {
     const mockStatus = {
       aceito: false,
       versaoAceita: '1.1',
@@ -34,7 +34,7 @@ describe('commitmentTermsService', () => {
     expect(result).toEqual(mockStatus);
   });
 
-  it('calls POST /usuarios/meu-aceite-termo and returns updated acceptance status', async () => {
+  it('returns the updated acceptance status after POST /usuarios/meu-aceite-termo', async () => {
     const mockStatus = {
       aceito: true,
       versaoAceita: '1.2',

@@ -3,6 +3,7 @@ import { EMPTY_TABLE_MESSAGE, MISSING_VALUE_LABEL } from '../report-cell';
 import { BRAND_900, CARD, STRIPE } from '../report-palette';
 import { groupRows, tableContent, tableLayout } from './pdf-table-content';
 
+import { stub } from '@/shared/testing/stub';
 const section = (overrides: Partial<ReportTableSection> = {}): ReportTableSection => ({
   kind: 'table',
   title: 'Notas',
@@ -162,7 +163,7 @@ describe('PDF table content', () => {
     });
 
     const layout = tableLayout([CARD, STRIPE]);
-    const node = { table: { body: [['A', 'B']] } } as never;
+    const node = stub({ table: { body: [['A', 'B']] } });
     expect(layout.fillColor(1)).toBe(CARD);
     expect(layout.paddingLeft(0)).toBe(12);
     expect(layout.paddingLeft(1)).toBe(4.5);

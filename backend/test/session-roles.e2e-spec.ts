@@ -191,7 +191,7 @@ describe('Session Roles (e2e)', () => {
 
   describe('Authorization matrix for session roles', () => {
     describe('GET /api/sessoes/:sessionId/papeis', () => {
-      it('returns 401 Unauthorized when request lacks authorization token', async () => {
+      it('returns 401 Unauthorized when request lacks authorization token (GET /api/sessoes/:sessionId/papeis)', async () => {
         const response = await server().get(`/api/sessoes/${sessionId}/papeis`);
         expect(response.status).toBe(401);
       });
@@ -218,7 +218,7 @@ describe('Session Roles (e2e)', () => {
     });
 
     describe('PUT /api/sessoes/:sessionId/papeis/:studentId', () => {
-      it('returns 401 Unauthorized when request lacks authorization token', async () => {
+      it('returns 401 Unauthorized when request lacks authorization token (PUT /api/sessoes/:sessionId/papeis/:studentId)', async () => {
         const response = await server()
           .put(`/api/sessoes/${sessionId}/papeis/${student1Id}`)
           .send({ papel: 'COORDENADOR', notaPapel: 5 });
@@ -304,7 +304,7 @@ describe('Session Roles (e2e)', () => {
       });
     });
 
-    it('returns 404 Not Found when session does not exist', async () => {
+    it('returns 404 Not Found when session does not exist (GET /api/sessoes/:sessionId/papeis)', async () => {
       const nonExistentSessionId = '00000000-0000-0000-0000-000000000000';
       const response = await listRolesHelper(nonExistentSessionId);
       expect(response.status).toBe(404);
@@ -522,7 +522,7 @@ describe('Session Roles (e2e)', () => {
       expect(response.status).toBe(400);
     });
 
-    it('returns 404 Not Found when session does not exist', async () => {
+    it('returns 404 Not Found when session does not exist (PUT /api/sessoes/:sessionId/papeis/:studentId)', async () => {
       const nonExistentSessionId = '00000000-0000-0000-0000-000000000000';
       const response = await assignRoleHelper(nonExistentSessionId, student1Id, {
         papel: 'COORDENADOR',

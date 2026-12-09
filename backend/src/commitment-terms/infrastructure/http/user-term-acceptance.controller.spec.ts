@@ -1,5 +1,6 @@
 import { UserTermAcceptancesController } from './user-term-acceptance.controller';
 
+import { stub } from '@/shared/testing/stub';
 describe('UserTermAcceptancesController', () => {
   it('returns the authenticated user acceptance status', async () => {
     const status = {
@@ -10,10 +11,7 @@ describe('UserTermAcceptancesController', () => {
     };
     const getAcceptance = { execute: jest.fn().mockResolvedValue(status) };
     const acceptTerm = { execute: jest.fn() };
-    const controller = new UserTermAcceptancesController(
-      getAcceptance as never,
-      acceptTerm as never,
-    );
+    const controller = new UserTermAcceptancesController(stub(getAcceptance), stub(acceptTerm));
 
     await expect(controller.getMyAcceptance('user-1')).resolves.toBe(status);
     expect(getAcceptance.execute).toHaveBeenCalledWith('user-1');
@@ -28,10 +26,7 @@ describe('UserTermAcceptancesController', () => {
     };
     const getAcceptance = { execute: jest.fn() };
     const acceptTerm = { execute: jest.fn().mockResolvedValue(status) };
-    const controller = new UserTermAcceptancesController(
-      getAcceptance as never,
-      acceptTerm as never,
-    );
+    const controller = new UserTermAcceptancesController(stub(getAcceptance), stub(acceptTerm));
 
     await expect(controller.accept('authenticated-user', { versao: '1.2' })).resolves.toBe(status);
     expect(acceptTerm.execute).toHaveBeenCalledWith({

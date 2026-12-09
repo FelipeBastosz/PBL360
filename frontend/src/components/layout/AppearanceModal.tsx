@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import { Spinner } from '@/components/ui/Spinner';
 import { useEscapeKey } from '@/hooks/useEscapeKey';
@@ -41,17 +42,29 @@ function AppearanceModalHeader({ isSaving, onClose }: { isSaving: boolean; onClo
 }
 
 export function AppearanceModal({ isOpen, onClose }: AppearanceModalProps) {
-  const { isSaving } = useUserPreferences();
+  const { isSaving, clearError } = useUserPreferences();
+  const dialogRef = useRef<HTMLDivElement>(null);
   useEscapeKey(isOpen, onClose);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    clearError();
+    dialogRef.current?.focus();
+    return () => {
+      clearError();
+    };
+  }, [isOpen, clearError]);
 
   if (!isOpen) return null;
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="appearance-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 focus:outline-none"
     >
       <button
         type="button"
@@ -60,7 +73,7 @@ export function AppearanceModal({ isOpen, onClose }: AppearanceModalProps) {
         onClick={onClose}
         className="absolute inset-0 cursor-default bg-black/50 backdrop-blur-xs animate-fade-in"
       />
-      <div className="relative flex max-h-[90vh] w-full max-w-sm flex-col overflow-y-auto rounded-3xl border border-border-subtle bg-elevated p-5 shadow-2xl animate-pop-in">
+      <div className="relative flex max-h-[90dvh] w-full max-w-sm flex-col overflow-y-auto rounded-3xl border border-border-subtle bg-elevated p-5 shadow-2xl animate-pop-in md:max-w-2xl md:p-6">
         <AppearanceModalHeader isSaving={isSaving} onClose={onClose} />
         <div className="mt-4">
           <AppearanceSection showHeader={false} />

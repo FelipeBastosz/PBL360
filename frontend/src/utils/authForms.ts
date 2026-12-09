@@ -49,11 +49,34 @@ export function validateNewPasswordForm(
   };
 }
 
+const STUDENT_EMAIL_DOMAIN = '@discente.uefs.br';
+const REGISTRATION_NUMBER = /^\d{8}$/;
+
+function validateRegisterEmail(values: RegisterFormValues): string | undefined {
+  const baseError = validateInstitutionalEmail(values.email);
+  if (baseError || values.tipo !== 'ALUNO') return baseError;
+
+  const normalizedEmail = values.email.trim().toLowerCase();
+  if (!normalizedEmail.endsWith(STUDENT_EMAIL_DOMAIN)) {
+    return 'Alunos devem usar o e-mail institucional @discente.uefs.br.';
+  }
+
+  const registration = values.matricula.trim();
+  if (
+    REGISTRATION_NUMBER.test(registration) &&
+    normalizedEmail !== `${registration}${STUDENT_EMAIL_DOMAIN}`
+  ) {
+    return 'O e-mail do aluno deve corresponder à matrícula informada (<matrícula>@discente.uefs.br).';
+  }
+
+  return undefined;
+}
+
 export function validateRegisterForm(values: RegisterFormValues): Errors<RegisterFormValues> {
   const isStudent = values.tipo === 'ALUNO';
   return {
     nome: validateName(values.nome),
-    email: validateInstitutionalEmail(values.email),
+    email: validateRegisterEmail(values),
     matricula:
       isStudent || values.matricula.trim()
         ? validateRegistrationNumber(values.matricula)

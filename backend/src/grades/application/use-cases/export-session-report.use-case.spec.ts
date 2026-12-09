@@ -4,6 +4,8 @@ import {
   ReportFileFormat,
   type ReportDocument,
   type ReportFile,
+  type ReportTableSection,
+  type ReportTextSection,
 } from '@/report-files/domain/report-document';
 import type { ReportFileGenerator } from '@/report-files/domain/services/report-file-generator';
 import { ReportGenerationError } from '@/report-files/application/errors/report-generation.error';
@@ -34,7 +36,7 @@ const sessionGrade = (overrides: Partial<SessionGrade>): SessionGrade => ({
 
 const gradesFor = (
   sessions: Record<string, SessionGrade>,
-  exactGrades: Record<string, number> = {},
+  exactGrades: Record<string, number | undefined> = {},
 ): ProblemGradesWithSessionGrades => ({
   response: {
     sessoes: [],
@@ -147,30 +149,7 @@ describe('ExportSessionReportUseCase', () => {
 
   const generatedDocument = (): ReportDocument => reportGenerator.generate.mock.calls[0]![0];
 
-  const tableRows = () => {
-    const section = generatedDocument().sections[0]!;
-    if (section.kind !== 'table') throw new Error('Expected the session table section.');
-    return section.rows;
-  };
-
-  const exportWith = async (
-    studentData: SessionReportStudentData,
-    grade: SessionGrade,
-    exactGrade?: number,
-  ) => {
-    reportRepository.getSessionReportData.mockResolvedValue({
-      ...baseSessionReportData,
-      students: [studentData],
-    });
-    getProblemGrades.executeWithSessionGrades.mockResolvedValue(
-      gradesFor(
-        { [studentData.studentId]: grade },
-        exactGrade === undefined ? {} : { [studentData.studentId]: exactGrade },
-      ),
-    );
-    await exportReport();
-    return tableRows()[0]!;
-  };
+  const tableRows = () => (generatedDocument().sections[0] as ReportTableSection).rows;
 
   beforeEach(() => {
     sessionAccess = {
@@ -191,307 +170,399 @@ describe('ExportSessionReportUseCase', () => {
     );
   });
 
-  it('exports session report with complete data, correct identification, and sections', async () => {
-    const result = await exportReport();
+  describe('complete export', () => {
+    it('authorizes the tutor for the requested session', async () => {
+      await exportReport();
 
-    expect(sessionAccess.assertTutorCanAccessSessionById).toHaveBeenCalledWith('sess-1', 'tutor-1');
-    expect(reportRepository.getSessionReportData).toHaveBeenCalledWith('sess-1', 'room-1');
-    expect(getProblemGrades.executeWithSessionGrades).toHaveBeenCalledWith({
-      roomId: 'room-1',
-      problemId: 'prob-1',
-      tutorId: 'tutor-1',
+      expect(sessionAccess.assertTutorCanAccessSessionById.mock.calls).toEqual([
+        ['sess-1', 'tutor-1'],
+      ]);
     });
 
-    const document = generatedDocument();
-    expect(document.format).toBe(ReportFileFormat.PDF);
-    expect(document.title).toBe('Relatório da sessão — Abertura');
-    expect(document.fileName).toBe('relatorio-sessao-p1-s1');
-    expect(document.identification).toEqual([
-      { label: 'Turma', value: 'Turma A — Medicina 2026.2' },
-      { label: 'Problema', value: 'Problema 1 — Dor torácica aguda' },
-      { label: 'Sessão', value: 'Sessão 1 — Abertura' },
-      { label: 'Data', value: '14/10/2026' },
-    ]);
+    it('loads the report data from the room of the authorized session', async () => {
+      await exportReport();
 
-    expect(document.sections).toHaveLength(2);
-    const tableSection = document.sections[0]!;
-    expect(tableSection.kind).toBe('table');
-    expect(tableSection.title).toBe('Dados da sessão');
-    if (tableSection.kind === 'table') {
-      expect(tableSection.columns).toEqual([
-        { header: 'Aluno', type: ReportColumnType.TEXT },
-        { header: 'Matrícula', type: ReportColumnType.TEXT },
-        { header: 'Chamada', type: ReportColumnType.TEXT },
-        { header: 'Papel', type: ReportColumnType.TEXT },
-        { header: 'Marcações', type: ReportColumnType.TEXT },
-        { header: 'Situação da nota', type: ReportColumnType.TEXT },
-        { header: 'Nota', type: ReportColumnType.NUMBER, decimals: 1 },
+      expect(reportRepository.getSessionReportData.mock.calls).toEqual([['sess-1', 'room-1']]);
+    });
+
+    it('loads the official grades of the session problem', async () => {
+      await exportReport();
+
+      expect(getProblemGrades.executeWithSessionGrades.mock.calls).toEqual([
+        [{ roomId: 'room-1', problemId: 'prob-1', tutorId: 'tutor-1' }],
       ]);
-      expect(tableSection.rows).toEqual([
-        [
-          'Ana Souza',
+    });
+
+    it('returns the file produced by the report generator', async () => {
+      const result = await useCase.execute({
+        sessionId: 'sess-1',
+        format: ReportFileFormat.PDF,
+        tutorId: 'tutor-1',
+      });
+
+      expect(result).toBe(sampleReportFile);
+    });
+
+    it('describes the document with the session title plus identification', async () => {
+      await exportReport();
+
+      expect(generatedDocument()).toMatchObject({
+        format: ReportFileFormat.PDF,
+        title: 'Relatório da sessão — Abertura',
+        fileName: 'relatorio-sessao-p1-s1',
+        identification: [
+          { label: 'Turma', value: 'Turma A — Medicina 2026.2' },
+          { label: 'Problema', value: 'Problema 1 — Dor torácica aguda' },
+          { label: 'Sessão', value: 'Sessão 1 — Abertura' },
+          { label: 'Data', value: '14/10/2026' },
+        ],
+      });
+    });
+
+    it('produces exactly the data table plus the feedback section', async () => {
+      await exportReport();
+
+      expect(generatedDocument().sections).toHaveLength(2);
+    });
+
+    it('builds the session data table with one row per student', async () => {
+      await exportReport();
+
+      expect(generatedDocument().sections[0]).toEqual({
+        kind: 'table',
+        title: 'Dados da sessão',
+        columns: [
+          { header: 'Aluno', type: ReportColumnType.TEXT },
+          { header: 'Matrícula', type: ReportColumnType.TEXT },
+          { header: 'Chamada', type: ReportColumnType.TEXT },
+          { header: 'Papel', type: ReportColumnType.TEXT },
+          { header: 'Marcações', type: ReportColumnType.TEXT },
+          { header: 'Situação da nota', type: ReportColumnType.TEXT },
+          { header: 'Nota', type: ReportColumnType.NUMBER, decimals: 1 },
+        ],
+        rows: [
+          [
+            'Ana Souza',
+            '2026001',
+            'Presente',
+            'Coordenador',
+            'Participativa, Pontual',
+            'Nota enviada',
+            8.7,
+          ],
+          [
+            'Bruno Lima',
+            '2026002',
+            'Atrasado',
+            'Secretário da mesa',
+            'Atraso leve',
+            'Rascunho',
+            null,
+          ],
+          ['Carlos Dias', null, 'Não registrada', null, null, 'Não registrada', null],
+        ],
+      });
+    });
+
+    it('lists the general feedback before each student feedback', async () => {
+      await exportReport();
+
+      expect(generatedDocument().sections[1]).toEqual({
+        kind: 'text',
+        title: 'Feedbacks da sessão',
+        entries: [
+          {
+            label: 'Geral (Autor: Prof. Carlos)',
+            text: 'Sessão muito produtiva com participação ativa de todos.',
+          },
+          { label: 'Ana Souza (Autor: Prof. Carlos)', text: 'Ótima condução da discussão.' },
+          { label: 'Bruno Lima', text: null },
+          { label: 'Carlos Dias', text: null },
+        ],
+      });
+    });
+  });
+
+  describe('session grade source', () => {
+    const exportWith = async (
+      studentData: SessionReportStudentData,
+      grade: SessionGrade,
+      exactGrade?: number,
+    ) => {
+      reportRepository.getSessionReportData.mockResolvedValue({
+        ...baseSessionReportData,
+        students: [studentData],
+      });
+      getProblemGrades.executeWithSessionGrades.mockResolvedValue(
+        gradesFor({ [studentData.studentId]: grade }, { [studentData.studentId]: exactGrade }),
+      );
+      await exportReport();
+      return tableRows()[0]!;
+    };
+
+    it('uses the planning poker decision as the session grade with one decimal place', async () => {
+      const row = await exportWith(
+        student({}),
+        sessionGrade({
+          nota: 8.8,
+          situacao: 'AVALIADA',
+          modalidade: 'PARES',
+          pares: { nota: 8.8, situacao: 'AVALIADA', origem: 'PLANNING_POKER' },
+        }),
+        8.75,
+      );
+
+      expect(row.slice(5)).toEqual(['Nota enviada', 8.8]);
+    });
+
+    it('uses the peer form grade as the session grade', async () => {
+      const row = await exportWith(
+        student({}),
+        sessionGrade({
+          nota: 7.3,
+          situacao: 'AVALIADA',
+          modalidade: 'PARES',
+          pares: { nota: 7.3, situacao: 'AVALIADA', origem: 'FORMULARIO' },
+        }),
+        7.25,
+      );
+
+      expect(row.slice(5)).toEqual(['Nota enviada', 7.3]);
+    });
+
+    it('uses the self-assessment grade as the session grade', async () => {
+      const row = await exportWith(
+        student({}),
+        sessionGrade({ nota: 9.1, situacao: 'AVALIADA', modalidade: 'AUTOAVALIACAO' }),
+        9.125,
+      );
+
+      expect(row.slice(5)).toEqual(['Nota enviada', 9.1]);
+    });
+
+    it.each([
+      ['AUSENTE', 'ABSENT', 0, 'Ausente'],
+      ['JUSTIFICADA', 'EXCUSED', null, 'Falta justificada'],
+    ])(
+      'labels a %s student with the grade from the grades module',
+      async (situacao, attendanceStatus, nota, label) => {
+        const row = await exportWith(
+          student({ attendanceStatus }),
+          sessionGrade({ nota, situacao, modalidade: 'PARES' }),
+        );
+
+        expect(row.slice(5)).toEqual([label, nota]);
+      },
+    );
+
+    it('gives precedence to absence over a submitted evaluation', async () => {
+      const row = await exportWith(
+        student({
+          attendanceStatus: 'ABSENT',
+          evaluationStatus: EvaluationStatus.SUBMITTED,
+        }),
+        sessionGrade({ nota: 0, situacao: 'AUSENTE', modalidade: 'TUTOR' }),
+        0,
+      );
+
+      expect(row.slice(5)).toEqual(['Ausente', 0]);
+    });
+
+    it('keeps a peer modality pending even when a stale tutor draft exists', async () => {
+      const row = await exportWith(
+        student({ evaluationStatus: EvaluationStatus.DRAFT }),
+        sessionGrade({ modalidade: 'PARES' }),
+      );
+
+      expect(row.slice(5)).toEqual(['Não registrada', null]);
+    });
+
+    it('marks a student missing from the grades response as not recorded', async () => {
+      reportRepository.getSessionReportData.mockResolvedValue({
+        ...baseSessionReportData,
+        students: [student({ studentId: 'stud-unknown' })],
+      });
+
+      await exportReport();
+
+      expect(tableRows()[0]!.slice(5)).toEqual(['Não registrada', null]);
+    });
+  });
+
+  describe('display options', () => {
+    describe('hidden names without feedback', () => {
+      const exportAnonymousWithoutFeedback = () =>
+        exportReport({
+          format: ReportFileFormat.XLSX,
+          ocultarNome: true,
+          mostrarFeedBack: false,
+        });
+
+      it('hides student names and roles while keeping the rest of the row', async () => {
+        await exportAnonymousWithoutFeedback();
+
+        expect(tableRows()[0]).toEqual([
           '2026001',
           'Presente',
-          'Coordenador',
           'Participativa, Pontual',
           'Nota enviada',
           8.7,
-        ],
-        [
-          'Bruno Lima',
-          '2026002',
-          'Atrasado',
-          'Secretário da mesa',
-          'Atraso leve',
-          'Rascunho',
-          null,
-        ],
-        ['Carlos Dias', null, 'Não registrada', null, null, 'Não registrada', null],
-      ]);
-    }
+        ]);
+      });
 
-    const textSection = document.sections[1]!;
-    expect(textSection.kind).toBe('text');
-    expect(textSection.title).toBe('Feedbacks da sessão');
-    if (textSection.kind === 'text') {
-      expect(textSection.entries).toEqual([
-        {
-          label: 'Geral (Autor: Prof. Carlos)',
-          text: 'Sessão muito produtiva com participação ativa de todos.',
-        },
-        { label: 'Ana Souza (Autor: Prof. Carlos)', text: 'Ótima condução da discussão.' },
-        { label: 'Bruno Lima', text: null },
-        { label: 'Carlos Dias', text: null },
-      ]);
-    }
+      it('omits the feedback section when requested', async () => {
+        await exportAnonymousWithoutFeedback();
 
-    expect(result).toBe(sampleReportFile);
-  });
+        expect(generatedDocument().sections).toHaveLength(1);
+      });
 
-  it('uses the planning poker decision as the session grade with one decimal place', async () => {
-    const row = await exportWith(
-      student({}),
-      sessionGrade({
-        nota: 8.8,
-        situacao: 'AVALIADA',
-        modalidade: 'PARES',
-        pares: { nota: 8.8, situacao: 'AVALIADA', origem: 'PLANNING_POKER' },
-      }),
-      8.75,
-    );
+      it('omits the student and role columns even when the report has no students', async () => {
+        reportRepository.getSessionReportData.mockResolvedValue({
+          ...baseSessionReportData,
+          students: [],
+        });
 
-    expect(row.slice(5)).toEqual(['Nota enviada', 8.8]);
-  });
+        await exportReport({ format: ReportFileFormat.XLSX, ocultarNome: true });
 
-  it('uses the peer form grade as the session grade', async () => {
-    const row = await exportWith(
-      student({}),
-      sessionGrade({
-        nota: 7.3,
-        situacao: 'AVALIADA',
-        modalidade: 'PARES',
-        pares: { nota: 7.3, situacao: 'AVALIADA', origem: 'FORMULARIO' },
-      }),
-      7.25,
-    );
-
-    expect(row.slice(5)).toEqual(['Nota enviada', 7.3]);
-  });
-
-  it('uses the self-assessment grade as the session grade', async () => {
-    const row = await exportWith(
-      student({}),
-      sessionGrade({ nota: 9.1, situacao: 'AVALIADA', modalidade: 'AUTOAVALIACAO' }),
-      9.125,
-    );
-
-    expect(row.slice(5)).toEqual(['Nota enviada', 9.1]);
-  });
-
-  it.each([
-    ['AUSENTE', 0, 'Ausente'],
-    ['JUSTIFICADA', null, 'Falta justificada'],
-  ])('labels a %s student with the grade from the grades module', async (situacao, nota, label) => {
-    const row = await exportWith(
-      student({ attendanceStatus: situacao === 'AUSENTE' ? 'ABSENT' : 'EXCUSED' }),
-      sessionGrade({ nota, situacao, modalidade: 'PARES' }),
-    );
-
-    expect(row.slice(5)).toEqual([label, nota]);
-  });
-
-  it('gives precedence to absence over a submitted evaluation', async () => {
-    const row = await exportWith(
-      student({
-        attendanceStatus: 'ABSENT',
-        evaluationStatus: EvaluationStatus.SUBMITTED,
-      }),
-      sessionGrade({ nota: 0, situacao: 'AUSENTE', modalidade: 'TUTOR' }),
-      0,
-    );
-
-    expect(row.slice(5)).toEqual(['Ausente', 0]);
-  });
-
-  it('keeps a peer modality pending even when a stale tutor draft exists', async () => {
-    const row = await exportWith(
-      student({ evaluationStatus: EvaluationStatus.DRAFT }),
-      sessionGrade({ modalidade: 'PARES' }),
-    );
-
-    expect(row.slice(5)).toEqual(['Não registrada', null]);
-  });
-
-  it('marks a student missing from the grades response as not recorded', async () => {
-    reportRepository.getSessionReportData.mockResolvedValue({
-      ...baseSessionReportData,
-      students: [student({ studentId: 'stud-unknown' })],
+        expect(generatedDocument().sections[0]).toMatchObject({
+          kind: 'table',
+          columns: [
+            { header: 'Matrícula' },
+            { header: 'Chamada' },
+            { header: 'Marcações' },
+            { header: 'Situação da nota' },
+            { header: 'Nota' },
+          ],
+          rows: [],
+        });
+      });
     });
 
-    await exportReport();
+    it('uses the student registration instead of their name in visible feedback labels', async () => {
+      await exportReport({ ocultarNome: true });
 
-    expect(tableRows()[0]!.slice(5)).toEqual(['Não registrada', null]);
-  });
-
-  it('hides student names and omits the feedback section when requested', async () => {
-    await exportReport({
-      format: ReportFileFormat.XLSX,
-      ocultarNome: true,
-      mostrarFeedBack: false,
-    });
-
-    const rows = tableRows();
-    expect(rows[0]![0]).toBeNull();
-    expect(rows[0]![1]).toBe('2026001');
-    expect(rows[0]![6]).toBe(8.7);
-    expect(generatedDocument().sections).toHaveLength(1);
-  });
-
-  it('uses the student registration instead of their name in visible feedback labels', async () => {
-    await exportReport({ ocultarNome: true });
-
-    const feedbackSection = generatedDocument().sections[1]!;
-    expect(feedbackSection.kind).toBe('text');
-    if (feedbackSection.kind === 'text') {
+      const feedbackSection = generatedDocument().sections[1] as ReportTextSection;
+      expect(feedbackSection.kind).toBe('text');
       expect(feedbackSection.entries[1]?.label).toBe('2026001 (Autor: Prof. Carlos)');
       expect(feedbackSection.entries.map((entry) => entry.label)).not.toContain('Ana Souza');
-    }
-  });
-
-  it('normalizes empty or whitespace-only feedbacks to null and omits the author suffix', async () => {
-    reportRepository.getSessionReportData.mockResolvedValue({
-      ...baseSessionReportData,
-      generalFeedback: { text: '   ', authorName: 'Prof. Carlos' },
-      students: [
-        student({ feedback: { text: '', authorName: 'Prof. Carlos' } }),
-        student({
-          studentId: 'stud-2',
-          name: 'Bruno Lima',
-          feedback: { text: '   \n ', authorName: 'Prof. Carlos' },
-        }),
-      ],
     });
 
-    await exportReport();
+    it('normalizes blank feedbacks to null without the author suffix', async () => {
+      reportRepository.getSessionReportData.mockResolvedValue({
+        ...baseSessionReportData,
+        generalFeedback: { text: '   ', authorName: 'Prof. Carlos' },
+        students: [
+          student({ feedback: { text: '', authorName: 'Prof. Carlos' } }),
+          student({
+            studentId: 'stud-2',
+            name: 'Bruno Lima',
+            feedback: { text: '   \n ', authorName: 'Prof. Carlos' },
+          }),
+        ],
+      });
 
-    const feedbackSection = generatedDocument().sections[1]!;
-    expect(feedbackSection.kind).toBe('text');
-    if (feedbackSection.kind === 'text') {
-      expect(feedbackSection.entries).toEqual([
-        { label: 'Ana Souza', text: null },
-        { label: 'Bruno Lima', text: null },
-      ]);
-    }
-  });
+      await exportReport();
 
-  it('leaves the role score out of the report, even when the student has one', async () => {
-    reportRepository.getSessionReportData.mockResolvedValue({
-      ...baseSessionReportData,
-      students: [
-        student({
-          role: 'COORDINATOR',
-          roleScore: 10.0,
-          evaluationStatus: EvaluationStatus.SUBMITTED,
-          appliedBonus: 5.0,
-        }),
-        student({
-          studentId: 'stud-2',
-          role: 'BOARD_SECRETARY',
-          roleScore: 10.0,
-          evaluationStatus: EvaluationStatus.SUBMITTED,
-          appliedBonus: null,
-        }),
-        student({ studentId: 'stud-3', role: 'COORDINATOR', roleScore: 7.5 }),
-      ],
+      expect(generatedDocument().sections[1]).toMatchObject({
+        kind: 'text',
+        entries: [
+          { label: 'Ana Souza', text: null },
+          { label: 'Bruno Lima', text: null },
+        ],
+      });
     });
 
-    await exportReport();
+    it('leaves the role score out of the report even when the student has one', async () => {
+      reportRepository.getSessionReportData.mockResolvedValue({
+        ...baseSessionReportData,
+        students: [
+          student({
+            role: 'COORDINATOR',
+            roleScore: 10.0,
+            evaluationStatus: EvaluationStatus.SUBMITTED,
+            appliedBonus: 5.0,
+          }),
+          student({
+            studentId: 'stud-2',
+            role: 'BOARD_SECRETARY',
+            roleScore: 10.0,
+            evaluationStatus: EvaluationStatus.SUBMITTED,
+            appliedBonus: null,
+          }),
+          student({ studentId: 'stud-3', role: 'COORDINATOR', roleScore: 7.5 }),
+        ],
+      });
 
-    const columns = generatedDocument().sections[0]!;
-    expect(columns.kind === 'table' && columns.columns.map(({ header }) => header)).toEqual([
-      'Aluno',
-      'Matrícula',
-      'Chamada',
-      'Papel',
-      'Marcações',
-      'Situação da nota',
-      'Nota',
-    ]);
-    expect(tableRows().every((row) => row.length === 7)).toBe(true);
-    expect(tableRows().flat()).not.toContain(5.0);
-  });
+      await exportReport();
 
-  it('handles missing data gracefully without errors', async () => {
-    reportRepository.getSessionReportData.mockResolvedValue({
-      room: { id: 'room-1', name: 'Turma Vazia', courseCode: '', semester: '' },
-      problem: { id: 'prob-1', title: 'Problema Sem Ordem', orderIndex: null },
-      session: { id: 'sess-1', title: 'Sessão Sem Ordem', orderIndex: null, date: '' },
-      students: [],
-      generalFeedback: null,
+      expect(generatedDocument().sections[0]).toMatchObject({
+        kind: 'table',
+        columns: [
+          { header: 'Aluno' },
+          { header: 'Matrícula' },
+          { header: 'Chamada' },
+          { header: 'Papel' },
+          { header: 'Marcações' },
+          { header: 'Situação da nota' },
+          { header: 'Nota' },
+        ],
+      });
+      expect(tableRows().every((row) => row.length === 7)).toBe(true);
+      expect(tableRows().flat()).not.toContain(5.0);
     });
-    getProblemGrades.executeWithSessionGrades.mockResolvedValue(gradesFor({}));
-
-    await exportReport();
-
-    const document = generatedDocument();
-    expect(document.fileName).toBe('relatorio-sessao-Sessão Sem Ordem');
-    expect(document.identification[3]!.value).toBe('—');
-    expect(tableRows()).toHaveLength(0);
-    if (document.sections[1]!.kind === 'text') {
-      expect(document.sections[1]!.entries).toHaveLength(0);
-    }
   });
 
-  it('rejects with ForbiddenError when tutor has no access to room', async () => {
-    sessionAccess.assertTutorCanAccessSessionById.mockRejectedValue(
-      new ForbiddenError('Você não tem permissão para acessar ou modificar esta sala.'),
-    );
+  describe('missing data and failures', () => {
+    it('handles missing data gracefully without errors', async () => {
+      reportRepository.getSessionReportData.mockResolvedValue({
+        room: { id: 'room-1', name: 'Turma Vazia', courseCode: '', semester: '' },
+        problem: { id: 'prob-1', title: 'Problema Sem Ordem', orderIndex: null },
+        session: { id: 'sess-1', title: 'Sessão Sem Ordem', orderIndex: null, date: '' },
+        students: [],
+        generalFeedback: null,
+      });
+      getProblemGrades.executeWithSessionGrades.mockResolvedValue(gradesFor({}));
 
-    await expect(exportReport({ tutorId: 'unauthorized-tutor' })).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
+      await exportReport();
 
-    expect(reportRepository.getSessionReportData).not.toHaveBeenCalled();
-    expect(getProblemGrades.executeWithSessionGrades).not.toHaveBeenCalled();
-    expect(reportGenerator.generate).not.toHaveBeenCalled();
-  });
+      const document = generatedDocument();
+      expect(document.fileName).toBe('relatorio-sessao-Sessão Sem Ordem');
+      expect(document.identification[3]!.value).toBe('—');
+      expect(tableRows()).toHaveLength(0);
+      expect(document.sections[1]).toMatchObject({ kind: 'text', entries: [] });
+    });
 
-  it('rejects with NotFoundError when session does not exist', async () => {
-    sessionAccess.assertTutorCanAccessSessionById.mockRejectedValue(
-      new NotFoundError('Sessão não encontrada.'),
-    );
+    it('rejects with ForbiddenError when tutor has no access to room', async () => {
+      sessionAccess.assertTutorCanAccessSessionById.mockRejectedValue(
+        new ForbiddenError('Você não tem permissão para acessar ou modificar esta sala.'),
+      );
 
-    await expect(exportReport({ sessionId: 'nonexistent-session' })).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
+      await expect(exportReport({ tutorId: 'unauthorized-tutor' })).rejects.toBeInstanceOf(
+        ForbiddenError,
+      );
 
-    expect(reportRepository.getSessionReportData).not.toHaveBeenCalled();
-    expect(reportGenerator.generate).not.toHaveBeenCalled();
-  });
+      expect(reportRepository.getSessionReportData).not.toHaveBeenCalled();
+      expect(getProblemGrades.executeWithSessionGrades).not.toHaveBeenCalled();
+      expect(reportGenerator.generate).not.toHaveBeenCalled();
+    });
 
-  it('propagates ReportGenerationError when file generation fails', async () => {
-    reportGenerator.generate.mockRejectedValue(new ReportGenerationError());
+    it('rejects with NotFoundError when session does not exist', async () => {
+      sessionAccess.assertTutorCanAccessSessionById.mockRejectedValue(
+        new NotFoundError('Sessão não encontrada.'),
+      );
 
-    await expect(exportReport()).rejects.toBeInstanceOf(ReportGenerationError);
+      await expect(exportReport({ sessionId: 'nonexistent-session' })).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
+
+      expect(reportRepository.getSessionReportData).not.toHaveBeenCalled();
+      expect(reportGenerator.generate).not.toHaveBeenCalled();
+    });
+
+    it('propagates ReportGenerationError when file generation fails', async () => {
+      reportGenerator.generate.mockRejectedValue(new ReportGenerationError());
+
+      await expect(exportReport()).rejects.toBeInstanceOf(ReportGenerationError);
+    });
   });
 });

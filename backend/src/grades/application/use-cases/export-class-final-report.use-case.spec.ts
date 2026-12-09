@@ -46,7 +46,7 @@ describe('ExportClassFinalReportUseCase', () => {
   it('forwards ocultarNomes to document builder', async () => {
     await useCase.execute({ ...input, ocultarNomes: true });
     expect(generator.generate).toHaveBeenCalledTimes(1);
-    const [callArg] = generator.generate.mock.calls[0] ?? [];
+    const callArg = generator.generate.mock.calls[0]?.[0];
     const table = callArg?.sections[0] as ReportTableSection | undefined;
     expect(table?.columns.map((col) => col.header)).not.toContain('Aluno');
   });

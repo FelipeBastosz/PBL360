@@ -39,7 +39,7 @@ describe('useStudentPerformance', () => {
     );
     await waitFor(() => expect(result.current.performance?.aluno.nome).toBe('Ana'));
 
-    getPerformance.mockReturnValueOnce(new Promise(() => {}));
+    getPerformance.mockReturnValueOnce(new Promise(() => undefined));
     rerender({ studentId: 's2' });
 
     expect(result.current.performance).toBeNull();

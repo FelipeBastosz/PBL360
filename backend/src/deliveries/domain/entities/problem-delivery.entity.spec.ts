@@ -1,3 +1,8 @@
+import { getMetadataArgsStorage } from 'typeorm';
+import { Problem } from '@/problems/domain/entities/problem.entity';
+import { Room } from '@/rooms/domain/entities/room.entity';
+import { resolveRelationType } from '@/shared/testing/typeorm-metadata';
+import { User } from '@/users/domain/entities/user.entity';
 import { InvalidProblemDeliveryError } from '../errors/invalid-problem-delivery.error';
 import { isValidHttpsDeliveryUrl, MAX_DELIVERY_URL_LENGTH } from './delivery-url';
 import { ProblemDelivery } from './problem-delivery.entity';
@@ -80,5 +85,13 @@ describe('ProblemDelivery entity', () => {
     expect(() => ProblemDelivery.create({ ...BASE_PROPS, submittedBy: '', url: validUrl })).toThrow(
       InvalidProblemDeliveryError,
     );
+  });
+
+  it('resolves its TypeORM relation targets', () => {
+    const targets = getMetadataArgsStorage()
+      .relations.filter((relation) => relation.target === ProblemDelivery)
+      .map(resolveRelationType);
+
+    expect(targets).toEqual([Room, Problem, User]);
   });
 });

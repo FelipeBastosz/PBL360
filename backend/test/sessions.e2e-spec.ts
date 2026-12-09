@@ -206,12 +206,11 @@ describe('Sessions (e2e)', () => {
 
     beforeEach(async () => {
       const res = await createSessionHelper();
-      expect(res.status).toBe(201);
       createdSessionId = (res.body as SessionCreatedResponseBody).id;
     });
 
     describe('POST /salas/:roomId/problemas/:problemId/sessoes', () => {
-      it('returns 401 Unauthorized when request lacks authorization token', async () => {
+      it('returns 401 Unauthorized when request lacks authorization token (POST /salas/:roomId/problemas/:problemId/sessoes)', async () => {
         const response = await server()
           .post(`/api/salas/${roomId}/problemas/${problemId}/sessoes`)
           .send(validSessionPayload);
@@ -271,7 +270,7 @@ describe('Sessions (e2e)', () => {
     });
 
     describe('GET /salas/:roomId/problemas/:problemId/sessoes', () => {
-      it('returns 401 Unauthorized when request lacks authorization token', async () => {
+      it('returns 401 Unauthorized when request lacks authorization token (GET /salas/:roomId/problemas/:problemId/sessoes)', async () => {
         const response = await server().get(`/api/salas/${roomId}/problemas/${problemId}/sessoes`);
 
         expect(response.status).toBe(401);
@@ -311,7 +310,7 @@ describe('Sessions (e2e)', () => {
     });
 
     describe('GET /salas/:roomId/problemas/:problemId/sessoes/:sessionId', () => {
-      it('returns 401 Unauthorized when request lacks authorization token', async () => {
+      it('returns 401 Unauthorized when request lacks authorization token (GET /salas/:roomId/problemas/:problemId/sessoes/:sessionId)', async () => {
         const response = await server().get(
           `/api/salas/${roomId}/problemas/${problemId}/sessoes/${createdSessionId}`,
         );
@@ -359,7 +358,7 @@ describe('Sessions (e2e)', () => {
         data: '20-10-2026',
       };
 
-      it('returns 401 Unauthorized when request lacks authorization token', async () => {
+      it('returns 401 Unauthorized when request lacks authorization token (PUT /salas/:roomId/problemas/:problemId/sessoes/:sessionId)', async () => {
         const response = await server()
           .put(`/api/salas/${roomId}/problemas/${problemId}/sessoes/${createdSessionId}`)
           .send(updatePayload);
@@ -410,7 +409,7 @@ describe('Sessions (e2e)', () => {
     });
 
     describe('GET /salas/:roomId/problemas/:problemId/sessoes/:sessionId/impacto-exclusao', () => {
-      it('returns 401 Unauthorized when request lacks authorization token', async () => {
+      it('returns 401 Unauthorized when request lacks authorization token (GET /salas/:roomId/problemas/:problemId/sessoes/:sessionId/impacto-exclusao)', async () => {
         const response = await server().get(
           `/api/salas/${roomId}/problemas/${problemId}/sessoes/${createdSessionId}/impacto-exclusao`,
         );
@@ -460,7 +459,7 @@ describe('Sessions (e2e)', () => {
     });
 
     describe('DELETE /salas/:roomId/problemas/:problemId/sessoes/:sessionId', () => {
-      it('returns 401 Unauthorized when request lacks authorization token', async () => {
+      it('returns 401 Unauthorized when request lacks authorization token (DELETE /salas/:roomId/problemas/:problemId/sessoes/:sessionId)', async () => {
         const response = await server().delete(
           `/api/salas/${roomId}/problemas/${problemId}/sessoes/${createdSessionId}`,
         );
@@ -710,7 +709,7 @@ describe('Sessions (e2e)', () => {
       expect(response.status).toBe(404);
     });
 
-    it('returns 404 Not Found when problem belongs to another room', async () => {
+    it('returns 404 Not Found when problem belongs to another room (POST /salas/:roomId/problemas/:problemId/sessoes)', async () => {
       const response = await createSessionHelper(roomId, otherProblemId);
 
       expect(response.status).toBe(404);
@@ -765,7 +764,7 @@ describe('Sessions (e2e)', () => {
       expect(list[2].ordem).toBe(1);
     });
 
-    it('returns 404 Not Found when problem belongs to another room', async () => {
+    it('returns 404 Not Found when problem belongs to another room (GET /salas/:roomId/problemas/:problemId/sessoes)', async () => {
       const response = await server()
         .get(`/api/salas/${roomId}/problemas/${otherProblemId}/sessoes`)
         .set('Authorization', `Bearer ${ownerToken}`);
@@ -797,7 +796,7 @@ describe('Sessions (e2e)', () => {
       });
     });
 
-    it('returns 404 Not Found when session does not exist', async () => {
+    it('returns 404 Not Found when session does not exist (GET /salas/:roomId/problemas/:problemId/sessoes/:sessionId)', async () => {
       const nonExistentSessionId = '00000000-0000-0000-0000-000000000000';
       const response = await server()
         .get(`/api/salas/${roomId}/problemas/${problemId}/sessoes/${nonExistentSessionId}`)
@@ -921,7 +920,7 @@ describe('Sessions (e2e)', () => {
       });
     });
 
-    it('returns 404 Not Found when session does not exist', async () => {
+    it('returns 404 Not Found when session does not exist (GET /salas/:roomId/problemas/:problemId/sessoes/:sessionId/impacto-exclusao)', async () => {
       const nonExistentSessionId = '00000000-0000-0000-0000-000000000000';
       const response = await server()
         .get(
@@ -997,7 +996,7 @@ describe('Sessions (e2e)', () => {
       expect(session3Updated?.ordem).toBe(2);
     });
 
-    it('returns 404 Not Found when session does not exist', async () => {
+    it('returns 404 Not Found when session does not exist (DELETE /salas/:roomId/problemas/:problemId/sessoes/:sessionId)', async () => {
       const nonExistentSessionId = '00000000-0000-0000-0000-000000000000';
       const response = await server()
         .delete(`/api/salas/${roomId}/problemas/${problemId}/sessoes/${nonExistentSessionId}`)

@@ -29,145 +29,153 @@ describe('SessionAccessService', () => {
     );
   });
 
-  it('resolves session to problem and room before delegating room access', async () => {
-    findSession.mockResolvedValue(session);
-    findProblem.mockResolvedValue({ id: 'problem-1', roomId: 'room-1' });
+  describe('assertTutorCanAccessSession', () => {
+    it('checks room access of the room owning the session problem', async () => {
+      findSession.mockResolvedValue(session);
+      findProblem.mockResolvedValue({ id: 'problem-1', roomId: 'room-1' });
 
-    await expect(
-      service.assertTutorCanAccessSession('room-1', 'problem-1', 'session-1', 'tutor-1'),
-    ).resolves.toBe(session);
+      await expect(
+        service.assertTutorCanAccessSession('room-1', 'problem-1', 'session-1', 'tutor-1'),
+      ).resolves.toBe(session);
 
-    expect(findProblem).toHaveBeenCalledWith('problem-1');
-    expect(assertRoomAccess).toHaveBeenCalledWith('room-1', 'tutor-1');
-  });
+      expect(findProblem).toHaveBeenCalledWith('problem-1');
+      expect(assertRoomAccess).toHaveBeenCalledWith('room-1', 'tutor-1');
+    });
 
-  it('hides a session outside the requested problem', async () => {
-    findSession.mockResolvedValue({ ...session, problemId: 'other-problem' });
+    it('hides a session outside the requested problem', async () => {
+      findSession.mockResolvedValue({ ...session, problemId: 'other-problem' });
 
-    await expect(
-      service.assertTutorCanAccessSession('room-1', 'problem-1', 'session-1', 'tutor-1'),
-    ).rejects.toThrow(NotFoundError);
-    expect(findProblem).not.toHaveBeenCalled();
-    expect(assertRoomAccess).not.toHaveBeenCalled();
-  });
+      await expect(
+        service.assertTutorCanAccessSession('room-1', 'problem-1', 'session-1', 'tutor-1'),
+      ).rejects.toThrow(NotFoundError);
+      expect(findProblem).not.toHaveBeenCalled();
+      expect(assertRoomAccess).not.toHaveBeenCalled();
+    });
 
-  it('rejects access when the problem does not belong to the requested room', async () => {
-    findSession.mockResolvedValue(session);
-    findProblem.mockResolvedValue({ id: 'problem-1', roomId: 'other-room' });
+    it('rejects access when the problem does not belong to the requested room', async () => {
+      findSession.mockResolvedValue(session);
+      findProblem.mockResolvedValue({ id: 'problem-1', roomId: 'other-room' });
 
-    await expect(
-      service.assertTutorCanAccessSession('room-1', 'problem-1', 'session-1', 'tutor-1'),
-    ).rejects.toThrow(NotFoundError);
-    expect(assertRoomAccess).not.toHaveBeenCalled();
-  });
+      await expect(
+        service.assertTutorCanAccessSession('room-1', 'problem-1', 'session-1', 'tutor-1'),
+      ).rejects.toThrow(NotFoundError);
+      expect(assertRoomAccess).not.toHaveBeenCalled();
+    });
 
-  it('allows access via sessionId and tutorId when tutor has room access', async () => {
-    findSession.mockResolvedValue(session);
-    findProblem.mockResolvedValue({ id: 'problem-1', roomId: 'room-1' });
-    assertRoomAccess.mockResolvedValue(undefined);
+    it('allows a tutor with room access to reach the session by id only', async () => {
+      findSession.mockResolvedValue(session);
+      findProblem.mockResolvedValue({ id: 'problem-1', roomId: 'room-1' });
+      assertRoomAccess.mockResolvedValue(undefined);
 
-    await expect(service.assertTutorCanAccessSession('session-1', 'co-tutor-1')).resolves.toBe(
-      session,
-    );
-
-    expect(findSession).toHaveBeenCalledWith('session-1');
-    expect(findProblem).toHaveBeenCalledWith('problem-1');
-    expect(assertRoomAccess).toHaveBeenCalledWith('room-1', 'co-tutor-1');
-  });
-
-  it.each([
-    ['session is missing', null, { id: 'problem-1', roomId: 'room-1' }],
-    ['problem is missing', session, null],
-  ])(
-    'returns not found when %s for tutor session access',
-    async (_label, foundSession, problem) => {
-      findSession.mockResolvedValue(foundSession);
-      findProblem.mockResolvedValue(problem);
-
-      await expect(service.assertTutorCanAccessSession('session-1', 'tutor-1')).rejects.toThrow(
-        NotFoundError,
+      await expect(service.assertTutorCanAccessSession('session-1', 'co-tutor-1')).resolves.toBe(
+        session,
       );
-    },
-  );
 
-  it('rejects access via sessionId when tutor is not authorized in room', async () => {
-    findSession.mockResolvedValue(session);
-    findProblem.mockResolvedValue({ id: 'problem-1', roomId: 'room-1' });
-    assertRoomAccess.mockRejectedValue(new Error('Forbidden'));
+      expect(findSession).toHaveBeenCalledWith('session-1');
+      expect(findProblem).toHaveBeenCalledWith('problem-1');
+      expect(assertRoomAccess).toHaveBeenCalledWith('room-1', 'co-tutor-1');
+    });
 
-    await expect(service.assertTutorCanAccessSession('session-1', 'other-tutor')).rejects.toThrow(
-      'Forbidden',
+    it.each([
+      ['session is missing', null, { id: 'problem-1', roomId: 'room-1' }],
+      ['problem is missing', session, null],
+    ])(
+      'returns not found when %s for tutor session access',
+      async (_label, foundSession, problem) => {
+        findSession.mockResolvedValue(foundSession);
+        findProblem.mockResolvedValue(problem);
+
+        await expect(service.assertTutorCanAccessSession('session-1', 'tutor-1')).rejects.toThrow(
+          NotFoundError,
+        );
+      },
     );
+
+    it('rejects access via sessionId when tutor is not authorized in room', async () => {
+      findSession.mockResolvedValue(session);
+      findProblem.mockResolvedValue({ id: 'problem-1', roomId: 'room-1' });
+      assertRoomAccess.mockRejectedValue(new Error('Forbidden'));
+
+      await expect(service.assertTutorCanAccessSession('session-1', 'other-tutor')).rejects.toThrow(
+        'Forbidden',
+      );
+    });
   });
 
-  it('allows a room member to access the session and its problem', async () => {
-    const problem = { id: 'problem-1', roomId: 'room-1' };
-    findSession.mockResolvedValue(session);
-    findProblem.mockResolvedValue(problem);
-    assertMemberRoomAccess.mockResolvedValue(undefined);
+  describe('assertMemberCanAccessSession', () => {
+    it('returns the session context to a room member', async () => {
+      const problem = { id: 'problem-1', roomId: 'room-1' };
+      findSession.mockResolvedValue(session);
+      findProblem.mockResolvedValue(problem);
+      assertMemberRoomAccess.mockResolvedValue(undefined);
 
-    await expect(service.assertMemberCanAccessSession('session-1', studentMember)).resolves.toEqual(
-      {
+      await expect(
+        service.assertMemberCanAccessSession('session-1', studentMember),
+      ).resolves.toEqual({
         session,
         problem,
         roomId: 'room-1',
-      },
-    );
-    expect(assertMemberRoomAccess).toHaveBeenCalledWith('room-1', studentMember);
+      });
+      expect(assertMemberRoomAccess).toHaveBeenCalledWith('room-1', studentMember);
+    });
+
+    it.each([
+      ['session is missing', null, { id: 'problem-1', roomId: 'room-1' }],
+      ['problem is missing', session, null],
+    ])('hides access when %s', async (_description, foundSession, foundProblem) => {
+      findSession.mockResolvedValue(foundSession);
+      findProblem.mockResolvedValue(foundProblem);
+
+      await expect(
+        service.assertMemberCanAccessSession('session-1', studentMember),
+      ).rejects.toThrow(NotFoundError);
+      expect(assertMemberRoomAccess).not.toHaveBeenCalled();
+    });
   });
 
-  it.each([
-    ['session is missing', null, { id: 'problem-1', roomId: 'room-1' }],
-    ['problem is missing', session, null],
-  ])('hides access when %s', async (_description, foundSession, foundProblem) => {
-    findSession.mockResolvedValue(foundSession);
-    findProblem.mockResolvedValue(foundProblem);
+  describe('assertTutorCanAccessProblem', () => {
+    it('accepts tutor problem access when the problem belongs to the room', async () => {
+      assertRoomAccess.mockResolvedValue(undefined);
+      findProblem.mockResolvedValue({ id: 'problem-1', roomId: 'room-1' });
 
-    await expect(service.assertMemberCanAccessSession('session-1', studentMember)).rejects.toThrow(
-      NotFoundError,
-    );
-    expect(assertMemberRoomAccess).not.toHaveBeenCalled();
+      await expect(
+        service.assertTutorCanAccessProblem('room-1', 'problem-1', 'tutor-1'),
+      ).resolves.toBeUndefined();
+      expect(assertRoomAccess).toHaveBeenCalledWith('room-1', 'tutor-1');
+      expect(findProblem).toHaveBeenCalledWith('problem-1');
+    });
   });
 
-  it('verifies room access and problem ownership in assertTutorCanAccessProblem', async () => {
-    assertRoomAccess.mockResolvedValue(undefined);
-    findProblem.mockResolvedValue({ id: 'problem-1', roomId: 'room-1' });
+  describe('assertMemberCanAccessProblem', () => {
+    it('allows a room member to access a problem belonging to the room', async () => {
+      assertMemberRoomAccess.mockResolvedValue(undefined);
+      findProblem.mockResolvedValue({ id: 'problem-1', roomId: 'room-1' });
 
-    await expect(
-      service.assertTutorCanAccessProblem('room-1', 'problem-1', 'tutor-1'),
-    ).resolves.toBeUndefined();
-    expect(assertRoomAccess).toHaveBeenCalledWith('room-1', 'tutor-1');
-    expect(findProblem).toHaveBeenCalledWith('problem-1');
-  });
+      await expect(
+        service.assertMemberCanAccessProblem('room-1', 'problem-1', studentMember),
+      ).resolves.toBeUndefined();
 
-  it('allows a room member to access a problem belonging to the room', async () => {
-    assertMemberRoomAccess.mockResolvedValue(undefined);
-    findProblem.mockResolvedValue({ id: 'problem-1', roomId: 'room-1' });
+      expect(assertMemberRoomAccess).toHaveBeenCalledWith('room-1', studentMember);
+      expect(findProblem).toHaveBeenCalledWith('problem-1');
+    });
 
-    await expect(
-      service.assertMemberCanAccessProblem('room-1', 'problem-1', studentMember),
-    ).resolves.toBeUndefined();
+    it('rejects problem access before loading the problem when user is not a room member', async () => {
+      assertMemberRoomAccess.mockRejectedValue(new ForbiddenError('negado'));
 
-    expect(assertMemberRoomAccess).toHaveBeenCalledWith('room-1', studentMember);
-    expect(findProblem).toHaveBeenCalledWith('problem-1');
-  });
+      await expect(
+        service.assertMemberCanAccessProblem('room-1', 'problem-1', studentMember),
+      ).rejects.toBeInstanceOf(ForbiddenError);
 
-  it('rejects problem access before loading the problem when user is not a room member', async () => {
-    assertMemberRoomAccess.mockRejectedValue(new ForbiddenError('negado'));
+      expect(findProblem).not.toHaveBeenCalled();
+    });
 
-    await expect(
-      service.assertMemberCanAccessProblem('room-1', 'problem-1', studentMember),
-    ).rejects.toBeInstanceOf(ForbiddenError);
+    it('hides a problem that belongs to another room for member problem access', async () => {
+      assertMemberRoomAccess.mockResolvedValue(undefined);
+      findProblem.mockResolvedValue({ id: 'problem-1', roomId: 'other-room' });
 
-    expect(findProblem).not.toHaveBeenCalled();
-  });
-
-  it('hides a problem that belongs to another room for member problem access', async () => {
-    assertMemberRoomAccess.mockResolvedValue(undefined);
-    findProblem.mockResolvedValue({ id: 'problem-1', roomId: 'other-room' });
-
-    await expect(
-      service.assertMemberCanAccessProblem('room-1', 'problem-1', studentMember),
-    ).rejects.toThrow(new NotFoundError('Problema não encontrado.'));
+      await expect(
+        service.assertMemberCanAccessProblem('room-1', 'problem-1', studentMember),
+      ).rejects.toThrow(new NotFoundError('Problema não encontrado.'));
+    });
   });
 });

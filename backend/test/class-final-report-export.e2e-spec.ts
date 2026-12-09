@@ -1,3 +1,5 @@
+import { readRows, rowStartingWith, rowsStartingWithAny, valuesOf } from './helpers/sheet-rows';
+import { teardown } from './helpers/teardown';
 import { randomUUID } from 'node:crypto';
 import type { Response } from 'supertest';
 import type { INestApplication } from '@nestjs/common';
@@ -32,13 +34,15 @@ const binaryParser = (
 };
 
 const excelRowByLabel = (sheet: Worksheet, label: string, columns: number): unknown[] => {
-  let result: unknown[] = [];
-  sheet.eachRow((row) => {
-    if (row.getCell(1).value === label)
-      result = Array.from({ length: columns }, (_, i) => row.getCell(i + 1).value);
-  });
-  return result;
+  const rowNumber = (sheet.getColumn(1).values as unknown[]).lastIndexOf(label);
+  return Array.from({ length: columns }, (_, i) => sheet.getCell(rowNumber, i + 1).value);
 };
+
+const studentStatus = (student: { mediaGeral: number | null; isParcial: boolean }): string =>
+  student.mediaGeral === null ? 'Pendente' : student.isParcial ? 'Parcial' : 'Completa';
+
+const pageCountOf = (pdf: Buffer): number =>
+  Array.from(pdf.toString('latin1').matchAll(/\/Type \/Page\b/g)).length;
 
 describe('Class final report export (e2e)', () => {
   let app: INestApplication;
@@ -65,11 +69,7 @@ describe('Class final report export (e2e)', () => {
   afterEach(() => jest.restoreAllMocks());
 
   afterAll(async () => {
-    try {
-      if (dataSource?.isInitialized) await cleanDatabase(dataSource);
-    } finally {
-      await app?.close();
-    }
+    await teardown(app, dataSource);
   }, 30000);
 
   const readReport = async (): Promise<ClassFinalReportResponseDto> => {
@@ -99,14 +99,12 @@ describe('Class final report export (e2e)', () => {
     expect(report.alunos[0]?.notasProblemas.map((item) => item.notaFinal)).toEqual([8, 0, null]);
     expect(report.alunos[1]).toMatchObject({ mediaGeral: null, isParcial: true });
     for (const student of report.alunos) {
-      const status =
-        student.mediaGeral === null ? 'Pendente' : student.isParcial ? 'Parcial' : 'Completa';
       expect(excelRowByLabel(sheet, student.nome, 7)).toEqual([
         student.nome,
         student.matricula,
         ...student.notasProblemas.map((item) => item.notaFinal),
         student.mediaGeral,
-        status,
+        studentStatus(student),
       ]);
     }
     expect(excelRowByLabel(sheet, 'Turma', 2)[1]).toBe(report.sala.nome);
@@ -240,9 +238,7 @@ describe('Class final report export (e2e)', () => {
     expect(tables.flatMap((table) => table.columns.slice(2, -2))).toHaveLength(13);
     for (const table of tables)
       expect(table.rows[0]?.slice(0, 2)).toEqual(['Ana Souza', '00000001']);
-    expect(
-      ((response.body as Buffer).toString('latin1').match(/\/Type \/Page\b/g) ?? []).length,
-    ).toBeGreaterThan(1);
+    expect(pageCountOf(response.body as Buffer)).toBeGreaterThan(1);
     expect((await readWorkbook()).getWorksheet('Notas finais')!.columnCount).toBe(17);
   }, 60000);
 
@@ -275,16 +271,9 @@ describe('Class final report export (e2e)', () => {
     await workbook.xlsx.load(Uint8Array.from(response.body as Buffer).buffer);
     const sheet = workbook.getWorksheet('Notas finais')!;
 
-    let headerValues: unknown[] = [];
-    const rowValues: unknown[][] = [];
-    sheet.eachRow((row) => {
-      const firstCell = row.getCell(1).text;
-      if (firstCell === 'Matrícula') {
-        headerValues = (row.values as unknown[]).slice(1);
-      } else if (firstCell === '00000001' || firstCell === '00000003') {
-        rowValues.push((row.values as unknown[]).slice(1));
-      }
-    });
+    const rows = readRows(sheet);
+    const headerValues = valuesOf(rowStartingWith(rows, 'Matrícula'));
+    const rowValues = rowsStartingWithAny(rows, ['00000001', '00000003']).map((row) => row.values);
 
     expect(headerValues).not.toContain('Aluno');
     expect(headerValues[0]).toBe('Matrícula');

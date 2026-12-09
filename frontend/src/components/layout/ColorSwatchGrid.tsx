@@ -3,7 +3,7 @@ import { CheckIcon } from '@heroicons/react/24/outline';
 import type { SystemColorPreset } from '@/types/preferences';
 import { cn } from '@/utils/cn';
 import { getNextGridIndex } from '@/utils/gridNavigation';
-import { getColorDisplayName, SYSTEM_COLOR_PALETTE } from '@/utils/themePalette';
+import { getColorDisplayName, normalizeHexColor, SYSTEM_COLOR_PALETTE } from '@/utils/themePalette';
 
 const SWATCH_COLUMNS = 5;
 
@@ -48,15 +48,20 @@ function ColorSwatchButton({
   );
 }
 
+type ColorSwatchGridProps = {
+  selectedHex: string;
+  onSelect: (hex: string) => void;
+  className?: string;
+};
+
 export function ColorSwatchGrid({
   selectedHex,
   onSelect,
-}: {
-  selectedHex: string;
-  onSelect: (hex: string) => void;
-}) {
+  className = 'mt-4',
+}: ColorSwatchGridProps) {
   const buttonsRef = useRef<Array<HTMLButtonElement | null>>([]);
-  const activeName = getColorDisplayName(selectedHex);
+  const normalizedSelected = normalizeHexColor(selectedHex);
+  const activeName = getColorDisplayName(normalizedSelected);
 
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const nextIndex = getNextGridIndex(
@@ -71,7 +76,7 @@ export function ColorSwatchGrid({
   }
 
   return (
-    <div className="mt-4">
+    <div className={className}>
       <div className="flex items-baseline justify-between gap-2">
         <p id="appearance-suggested-colors-label" className="text-xs font-semibold text-muted">
           Cores sugeridas
@@ -87,7 +92,7 @@ export function ColorSwatchGrid({
           <ColorSwatchButton
             key={preset.id}
             preset={preset}
-            isSelected={selectedHex === preset.hex}
+            isSelected={normalizedSelected === preset.hex}
             buttonRef={(el) => {
               buttonsRef.current[index] = el;
             }}

@@ -6,9 +6,12 @@ import {
   DARK_ELEVATED_HEX,
   DEFAULT_SYSTEM_COLOR,
   DEFAULT_THEME,
+  DEFAULT_USER_PREFERENCES,
   deriveBrandTokens,
   getColorDisplayName,
   LIGHT_SURFACE_HEX,
+  MAX_FAVORITE_COLORS,
+  normalizeFavoriteColors,
   normalizeHexColor,
   normalizeThemePreference,
   normalizeUserPreferences,
@@ -55,6 +58,63 @@ describe('normalization and fallbacks', () => {
     expect(normalizeUserPreferences({ tema: 'ESCURO', cor: '#9333ea' })).toEqual({
       tema: 'ESCURO',
       cor: '#9333EA',
+      coresFavoritas: [],
+    });
+    expect(DEFAULT_USER_PREFERENCES).toEqual({
+      tema: 'CLARO',
+      cor: DEFAULT_SYSTEM_COLOR,
+      coresFavoritas: [],
+    });
+  });
+
+  it('normalizes coresFavoritas: uppercases, deduplicates preserving order, drops invalid items, and caps at 10', () => {
+    expect(MAX_FAVORITE_COLORS).toBe(10);
+    expect(normalizeFavoriteColors(undefined)).toEqual([]);
+    expect(normalizeFavoriteColors(null)).toEqual([]);
+    expect(normalizeFavoriteColors('#123456')).toEqual([]);
+
+    const raw = [
+      '  #0f766e  ',
+      '#166534',
+      '#0F766E',
+      'invalid',
+      '#123',
+      42,
+      '#111111',
+      '#222222',
+      '#333333',
+      '#444444',
+      '#555555',
+      '#666666',
+      '#777777',
+      '#888888',
+      '#999999',
+      '#AAAAAA',
+    ];
+
+    expect(normalizeFavoriteColors(raw)).toEqual([
+      '#0F766E',
+      '#166534',
+      '#111111',
+      '#222222',
+      '#333333',
+      '#444444',
+      '#555555',
+      '#666666',
+      '#777777',
+      '#888888',
+    ]);
+
+    expect(
+      normalizeUserPreferences({
+        tema: 'CLARO',
+        cor: '#000077',
+        coresFavoritas: ['#abcdef', '#ABCDEF', 'bad', '#ffff00'],
+      }),
+    ).toEqual({
+      tema: 'CLARO',
+      cor: '#000077',
+      coresFavoritas: ['#ABCDEF', '#FFFF00'],
     });
   });
 
@@ -99,13 +159,59 @@ describe('deriveBrandTokens', () => {
 
   it('handles custom light hex colors safely in both themes', () => {
     const lightTokens = deriveBrandTokens('#FACC15', 'CLARO');
+    expect(lightTokens.primary).toBe('#FACC15');
+    expect(lightTokens.onPrimary).toBe('#0F172A');
+    expect(lightTokens.primaryBorder).not.toBe('transparent');
     expect(getContrastRatio(lightTokens.accent, LIGHT_SURFACE_HEX)).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio(lightTokens.stripe, LIGHT_SURFACE_HEX)).toBeGreaterThanOrEqual(3);
     expect(getContrastRatio(lightTokens.primary, lightTokens.onPrimary)).toBeGreaterThanOrEqual(
       4.5,
     );
 
     const darkTokens = deriveBrandTokens('#FACC15', 'ESCURO');
+    expect(darkTokens.primary).toBe('#FACC15');
+    expect(darkTokens.onPrimary).toBe('#0F172A');
     expect(getContrastRatio(darkTokens.accent, DARK_CARD_HEX)).toBeGreaterThanOrEqual(5.5);
+  });
+
+  it('keeps #FFFFFF, #FFFF00, and light pastels readable with visible borders, stripes, and soft states in light mode', () => {
+    for (const hex of ['#FFFFFF', '#FFFF00', '#FEF08A', '#E0F2FE']) {
+      const tokens = deriveBrandTokens(hex, 'CLARO');
+      expect(tokens.primary).toBe(hex);
+      expect(tokens.onPrimary).toBe('#0F172A');
+      expect(getContrastRatio(tokens.primary, tokens.onPrimary)).toBeGreaterThanOrEqual(4.5);
+      expect(tokens.primaryBorder).not.toBe('transparent');
+      expect(tokens.primaryBorder).not.toBe('#FFFFFF');
+      expect(getContrastRatio(tokens.stripe, LIGHT_SURFACE_HEX)).toBeGreaterThanOrEqual(3);
+      expect(getContrastRatio(tokens.accent, LIGHT_SURFACE_HEX)).toBeGreaterThanOrEqual(4.5);
+      expect(tokens.soft).not.toBe('#FFFFFF');
+      expect(tokens.softHover).not.toBe('#FFFFFF');
+      expect(tokens.softHover).not.toBe(tokens.soft);
+      expect(tokens.primaryHover).not.toBe(hex);
+    }
+  });
+
+  it('keeps #000000, very dark chromatic tones, and #FFFFFF distinguishable in dark mode', () => {
+    const blackTokens = deriveBrandTokens('#000000', 'ESCURO');
+    expect(blackTokens.primary).toBe('#27272A');
+    expect(blackTokens.primaryBorder).toBe('#52525B');
+    expect(blackTokens.onPrimary).toBe('#FFFFFF');
+    expect(getContrastRatio(blackTokens.accent, DARK_CARD_HEX)).toBeGreaterThanOrEqual(5.5);
+    expect(getContrastRatio(blackTokens.stripe, DARK_CARD_HEX)).toBeGreaterThanOrEqual(5.5);
+
+    const darkNavyTokens = deriveBrandTokens('#0A0E17', 'ESCURO');
+    expect(darkNavyTokens.primary).toBe('#0A0E17');
+    expect(darkNavyTokens.onPrimary).toBe('#FFFFFF');
+    expect(darkNavyTokens.primaryBorder).not.toBe('transparent');
+    expect(darkNavyTokens.primaryHover).not.toBe('#0A0E17');
+    expect(getContrastRatio(darkNavyTokens.accent, DARK_CARD_HEX)).toBeGreaterThanOrEqual(5.5);
+    expect(getContrastRatio(darkNavyTokens.stripe, DARK_CARD_HEX)).toBeGreaterThanOrEqual(5.5);
+
+    const whiteInDarkTokens = deriveBrandTokens('#FFFFFF', 'ESCURO');
+    expect(whiteInDarkTokens.primary).toBe('#FFFFFF');
+    expect(whiteInDarkTokens.onPrimary).toBe('#0F172A');
+    expect(whiteInDarkTokens.primaryHover).not.toBe('#FFFFFF');
+    expect(getContrastRatio(whiteInDarkTokens.accent, DARK_CARD_HEX)).toBeGreaterThanOrEqual(5.5);
   });
 });
 

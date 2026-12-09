@@ -88,7 +88,7 @@ describe('poker views', () => {
     expect(view.reveal?.missing).toBe(0);
   });
 
-  it('gives the student their own vote and seat', () => {
+  it('gives the student their own vote with their seat', () => {
     const input = { round: aRound(PokerRoundStatus.VOTING), votes, students, anonymous: true };
 
     const view = buildStudentRoundView(input, 'bruno');

@@ -7,19 +7,11 @@ type ChatContactItemProps = {
   contact: ChatContact;
   isSelected: boolean;
   isUnread: boolean;
-  canSeePhoto: boolean;
   onSelect: (contactId: string) => void;
 };
 
-export function ChatContactItem({
-  contact,
-  isSelected,
-  isUnread,
-  canSeePhoto,
-  onSelect,
-}: ChatContactItemProps) {
+export function ChatContactItem({ contact, isSelected, isUnread, onSelect }: ChatContactItemProps) {
   const lastMessage = contact.conversation?.ultimaMensagem;
-  const avatarUser = { ...contact, possuiFoto: canSeePhoto && contact.possuiFoto };
 
   return (
     <li>
@@ -32,7 +24,7 @@ export function ChatContactItem({
           isSelected && 'bg-brand-soft hover:bg-brand-soft-hover',
         )}
       >
-        <UserAvatar user={avatarUser} className="size-11" />
+        <UserAvatar user={contact} className="size-11" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-baseline gap-2">
             <span className="flex-1 truncate text-sm font-semibold text-ink">{contact.nome}</span>

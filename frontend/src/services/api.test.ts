@@ -6,10 +6,13 @@ import { sessionStore } from './sessionStore';
 
 const originalAdapter = api.defaults.adapter;
 
-function respondWith(status: number, data: unknown): AxiosAdapter {
+function succeedWith(status: number, data: unknown): AxiosAdapter {
+  return async (config) => ({ status, data, statusText: '', headers: {}, config }) as AxiosResponse;
+}
+
+function failWith(status: number, data: unknown): AxiosAdapter {
   return async (config) => {
     const response = { status, data, statusText: '', headers: {}, config } as AxiosResponse;
-    if (status < 400) return response;
     throw new AxiosError('Request failed', 'ERR_BAD_REQUEST', config, null, response);
   };
 }
@@ -42,7 +45,7 @@ afterEach(() => {
 describe('api client', () => {
   it('sends the stored token as a bearer header', async () => {
     saveSession();
-    const adapter = vi.fn(respondWith(200, {}));
+    const adapter = vi.fn(succeedWith(200, {}));
     api.defaults.adapter = adapter;
 
     await api.get('/salas');
@@ -51,7 +54,7 @@ describe('api client', () => {
   });
 
   it('sends no authorization header without a session', async () => {
-    const adapter = vi.fn(respondWith(200, {}));
+    const adapter = vi.fn(succeedWith(200, {}));
     api.defaults.adapter = adapter;
 
     await api.get('/salas');
@@ -60,7 +63,7 @@ describe('api client', () => {
   });
 
   it('rejects with an ApiError carrying the API message', async () => {
-    api.defaults.adapter = respondWith(409, {
+    api.defaults.adapter = failWith(409, {
       statusCode: 409,
       message: 'Já existe uma conta cadastrada com este e-mail.',
     });
@@ -75,7 +78,7 @@ describe('api client', () => {
     saveSession();
     const onUnauthorized = vi.fn();
     const unsubscribe = setUnauthorizedHandler(onUnauthorized);
-    api.defaults.adapter = respondWith(401, { statusCode: 401, message: 'Token expirado.' });
+    api.defaults.adapter = failWith(401, { statusCode: 401, message: 'Token expirado.' });
 
     await expect(api.get('/salas')).rejects.toBeInstanceOf(ApiError);
 
@@ -86,7 +89,7 @@ describe('api client', () => {
   it('does not treat a failed login as an expired session', async () => {
     const onUnauthorized = vi.fn();
     const unsubscribe = setUnauthorizedHandler(onUnauthorized);
-    api.defaults.adapter = respondWith(401, {
+    api.defaults.adapter = failWith(401, {
       statusCode: 401,
       message: 'E-mail ou senha inválidos.',
     });
@@ -94,6 +97,63 @@ describe('api client', () => {
     await expect(api.post('/autenticacao/login', {})).rejects.toBeInstanceOf(ApiError);
 
     expect(onUnauthorized).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it('does not log out when changing password fails due to wrong current password', async () => {
+    saveSession();
+    const onUnauthorized = vi.fn();
+    const unsubscribe = setUnauthorizedHandler(onUnauthorized);
+    api.defaults.adapter = failWith(401, {
+      statusCode: 401,
+      message: 'A senha atual informada está incorreta.',
+    });
+
+    await expect(api.patch('/usuarios/minha-senha', {})).rejects.toMatchObject({
+      status: 401,
+      messages: ['A senha atual informada está incorreta.'],
+    });
+
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it('logs out when PATCH /usuarios/minha-senha fails with 401 due to expired or invalid JWT', async () => {
+    saveSession();
+    const onUnauthorized = vi.fn();
+    const unsubscribe = setUnauthorizedHandler(onUnauthorized);
+    api.defaults.adapter = failWith(401, { statusCode: 401, message: 'Token expirado.' });
+
+    await expect(api.patch('/usuarios/minha-senha', {})).rejects.toBeInstanceOf(ApiError);
+
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+    unsubscribe();
+  });
+
+  it('logs out when PATCH /usuarios/minha-senha returns 401 with null or empty payload', async () => {
+    saveSession();
+    const onUnauthorized = vi.fn();
+    const unsubscribe = setUnauthorizedHandler(onUnauthorized);
+    api.defaults.adapter = failWith(401, null);
+
+    await expect(api.patch('/usuarios/minha-senha', {})).rejects.toBeInstanceOf(ApiError);
+
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+    unsubscribe();
+  });
+
+  it('logs out when another authenticated route returns 401 mentioning senha atual', async () => {
+    saveSession();
+    const onUnauthorized = vi.fn();
+    const unsubscribe = setUnauthorizedHandler(onUnauthorized);
+    api.defaults.adapter = failWith(401, {
+      statusCode: 401,
+      message: 'A senha atual não autoriza acesso a esta rota.',
+    });
+
+    await expect(api.patch('/salas/sala-1', {})).rejects.toBeInstanceOf(ApiError);
+
+    expect(onUnauthorized).toHaveBeenCalledOnce();
     unsubscribe();
   });
 });

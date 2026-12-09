@@ -1,6 +1,7 @@
 import { Message } from '../../domain/entities/message.entity';
 import { PgMessageRepository } from './pg-message.repository';
 
+import { stub } from '@/shared/testing/stub';
 describe('PgMessageRepository', () => {
   const row = (id: string, sentAt = '2026-01-01T00:00:00Z') => ({
     id,
@@ -14,7 +15,7 @@ describe('PgMessageRepository', () => {
     const findOne = jest.fn();
     const getRepository = jest.fn().mockReturnValue({ findOne });
     const query = jest.fn();
-    const repository = new PgMessageRepository({ getRepository, query } as never);
+    const repository = new PgMessageRepository(stub({ getRepository, query }));
     return { repository, findOne, getRepository, query };
   };
 

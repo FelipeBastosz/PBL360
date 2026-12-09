@@ -29,28 +29,38 @@ describe('SessionGeneralEvaluationModal', () => {
     vi.clearAllMocks();
   });
 
-  it('renders modal with title, description, counter and textarea', () => {
-    render(
-      <SessionGeneralEvaluationModal
-        isOpen={true}
-        onClose={vi.fn()}
-        sessionId="sess-1"
-        existingEvaluation={null}
-        onSaved={vi.fn()}
-      />,
-    );
+  describe('without an existing evaluation', () => {
+    const renderEmpty = () =>
+      render(
+        <SessionGeneralEvaluationModal
+          isOpen={true}
+          onClose={vi.fn()}
+          sessionId="sess-1"
+          existingEvaluation={null}
+          onSaved={vi.fn()}
+        />,
+      );
 
-    expect(screen.getByRole('heading', { name: 'Feedback Geral da Sessão' })).toBeInTheDocument();
-    expect(
-      screen.getByText('Consolidado de feedback para todos os alunos na sessão'),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText(/Comentário Geral/)).toBeInTheDocument();
-    expect(screen.getByText('0 / 2000')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Salvar' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+    it('renders the modal heading with its description', () => {
+      renderEmpty();
+
+      expect(screen.getByRole('heading', { name: 'Feedback Geral da Sessão' })).toBeInTheDocument();
+      expect(
+        screen.getByText('Consolidado de feedback para todos os alunos na sessão'),
+      ).toBeInTheDocument();
+    });
+
+    it('renders the empty comment form with its actions', () => {
+      renderEmpty();
+
+      expect(screen.getByLabelText(/Comentário Geral/)).toBeInTheDocument();
+      expect(screen.getByText('0 / 2000')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Salvar' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+    });
   });
 
-  it('prefills existing evaluation and displays last edited timestamp', () => {
+  it('prefills the existing evaluation with its last edit timestamp', () => {
     render(
       <SessionGeneralEvaluationModal
         isOpen={true}
@@ -67,7 +77,7 @@ describe('SessionGeneralEvaluationModal', () => {
     expect(screen.queryByRole('button', { name: /Excluir/i })).not.toBeInTheDocument();
   });
 
-  it('allows clearing existing evaluation to 0 characters and calls onSaved with null', async () => {
+  it('removes the evaluation when saving it cleared to 0 characters', async () => {
     const user = userEvent.setup();
     const onSaved = vi.fn();
     const onClose = vi.fn();
@@ -88,18 +98,19 @@ describe('SessionGeneralEvaluationModal', () => {
     expect(screen.getByText('0 / 2000')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
 
-    await waitFor(() => {
-      expect(sessionService.saveGeneralEvaluation).toHaveBeenCalledWith('sess-1', { texto: '' });
-      expect(onSaved).toHaveBeenCalledWith(null);
-      expect(onClose).toHaveBeenCalled();
-    });
-    expect(mockNotify).toHaveBeenCalledWith({
-      tone: 'success',
-      message: 'Feedback geral removido com sucesso!',
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect({
+      saved: vi.mocked(sessionService.saveGeneralEvaluation).mock.calls,
+      onSaved: onSaved.mock.calls,
+      notified: mockNotify.mock.calls,
+    }).toEqual({
+      saved: [['sess-1', { texto: '' }]],
+      onSaved: [[null]],
+      notified: [[{ tone: 'success', message: 'Feedback geral removido com sucesso!' }]],
     });
   });
 
-  it('submits valid text and calls onSaved and onClose', async () => {
+  it('saves the typed text through the API before closing', async () => {
     const user = userEvent.setup();
     const onSaved = vi.fn();
     const onClose = vi.fn();
@@ -122,15 +133,11 @@ describe('SessionGeneralEvaluationModal', () => {
     await user.type(textarea, 'Novo parecer da turma.');
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
 
-    await waitFor(() => {
-      expect(sessionService.saveGeneralEvaluation).toHaveBeenCalledWith('sess-1', {
-        texto: 'Novo parecer da turma.',
-      });
-      expect(onSaved).toHaveBeenCalledWith(
-        expect.objectContaining({ texto: 'Novo parecer da turma.' }),
-      );
-      expect(onClose).toHaveBeenCalled();
-    });
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(vi.mocked(sessionService.saveGeneralEvaluation).mock.calls).toEqual([
+      ['sess-1', { texto: 'Novo parecer da turma.' }],
+    ]);
+    expect(onSaved.mock.calls).toEqual([[{ ...mockEvaluation, texto: 'Novo parecer da turma.' }]]);
   });
 
   it('displays API error on submission failure', async () => {

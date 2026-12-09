@@ -10,7 +10,7 @@ describe('useEscapeKey', () => {
 
     await userEvent.keyboard('{Escape}');
 
-    expect(onClose).toHaveBeenCalledOnce();
+    expect(onClose.mock.calls).toEqual([[]]);
   });
 
   it('ignores other keys', async () => {
@@ -19,17 +19,17 @@ describe('useEscapeKey', () => {
 
     await userEvent.keyboard('{Enter}a');
 
-    expect(onClose).not.toHaveBeenCalled();
+    expect(onClose.mock.calls).toEqual([]);
   });
 
-  it('does nothing while closed or disabled', async () => {
+  it('does nothing while the modal is closed or the hook is disabled', async () => {
     const onClose = vi.fn();
     renderHook(() => useEscapeKey(false, onClose));
     renderHook(() => useEscapeKey(true, onClose, true));
 
     await userEvent.keyboard('{Escape}');
 
-    expect(onClose).not.toHaveBeenCalled();
+    expect(onClose.mock.calls).toEqual([]);
   });
 
   it('stops listening once unmounted', async () => {
@@ -39,6 +39,6 @@ describe('useEscapeKey', () => {
 
     await userEvent.keyboard('{Escape}');
 
-    expect(onClose).not.toHaveBeenCalled();
+    expect(onClose.mock.calls).toEqual([]);
   });
 });

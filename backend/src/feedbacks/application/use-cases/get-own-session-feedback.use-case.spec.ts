@@ -2,6 +2,7 @@ import type { SessionAccessService } from '@/sessions/application/services/sessi
 import { Feedback } from '../../domain/entities/feedback.entity';
 import { GetOwnSessionFeedbackUseCase } from './get-own-session-feedback.use-case';
 
+import { stub } from '@/shared/testing/stub';
 describe('GetOwnSessionFeedbackUseCase', () => {
   const sessionAccess = { assertMemberCanAccessSession: jest.fn() };
   const feedbacks = {
@@ -15,7 +16,7 @@ describe('GetOwnSessionFeedbackUseCase', () => {
     sessionAccess.assertMemberCanAccessSession.mockResolvedValue({});
     useCase = new GetOwnSessionFeedbackUseCase(
       sessionAccess as unknown as SessionAccessService,
-      feedbacks as never,
+      stub(feedbacks),
     );
   });
 

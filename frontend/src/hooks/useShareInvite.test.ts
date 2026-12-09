@@ -32,12 +32,16 @@ describe('useShareInvite', () => {
 
     await result.current(invite);
 
-    expect(share).toHaveBeenCalledWith({
-      title: 'Convite para turma',
-      text: 'Entre na turma MI Programação - TP01 no PBL360 com o código aB7kP2x9.',
-      url: buildRoomInviteUrl('aB7kP2x9'),
-    });
-    expect(notify).not.toHaveBeenCalled();
+    expect(share.mock.calls).toEqual([
+      [
+        {
+          title: 'Convite para turma',
+          text: 'Entre na turma MI Programação - TP01 no PBL360 com o código aB7kP2x9.',
+          url: buildRoomInviteUrl('aB7kP2x9'),
+        },
+      ],
+    ]);
+    expect(notify.mock.calls).toEqual([]);
   });
 
   it('stays quiet when the person closes the share sheet', async () => {
@@ -46,16 +50,23 @@ describe('useShareInvite', () => {
 
     await result.current(invite);
 
-    expect(notify).not.toHaveBeenCalled();
+    expect(notify.mock.calls).toEqual([]);
   });
 
-  it('copies the link and confirms it where sharing is not supported', async () => {
+  it('copies the link where sharing is not supported', async () => {
     const { result } = renderHook(() => useShareInvite());
 
     await result.current(invite);
 
-    expect(writeText).toHaveBeenCalledWith(buildRoomInviteUrl('aB7kP2x9'));
-    expect(notify).toHaveBeenCalledWith({ tone: 'success', message: 'Link da turma copiado.' });
+    expect(writeText.mock.calls).toEqual([[buildRoomInviteUrl('aB7kP2x9')]]);
+  });
+
+  it('confirms the copied link with a success toast', async () => {
+    const { result } = renderHook(() => useShareInvite());
+
+    await result.current(invite);
+
+    expect(notify.mock.calls).toEqual([[{ tone: 'success', message: 'Link da turma copiado.' }]]);
   });
 
   it('tells the person when the link could not be shared', async () => {
@@ -64,9 +75,8 @@ describe('useShareInvite', () => {
 
     await result.current(invite);
 
-    expect(notify).toHaveBeenCalledWith({
-      tone: 'error',
-      message: 'Não foi possível compartilhar o link da turma.',
-    });
+    expect(notify.mock.calls).toEqual([
+      [{ tone: 'error', message: 'Não foi possível compartilhar o link da turma.' }],
+    ]);
   });
 });

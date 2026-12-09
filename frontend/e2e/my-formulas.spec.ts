@@ -72,6 +72,6 @@ test.describe('E2E Full-Stack: fórmulas pessoais do professor', () => {
 async function addCriterion(page: Page, name: string, weight: string) {
   await page.getByRole('button', { name: '+Adicionar critério' }).click();
   await page.getByLabel('Nome do critério').fill(name);
-  await page.getByLabel('Peso (1 a 10)').fill(weight);
+  await page.getByLabel('Peso (0 a 10)').fill(weight);
   await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
 }

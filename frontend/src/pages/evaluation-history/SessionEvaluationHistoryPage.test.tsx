@@ -141,6 +141,18 @@ const pokerDetail = {
   },
 };
 
+const peerOnlyStudent: StudentEvaluationHistoryItem = {
+  alunoId: 'aluno-4',
+  nome: 'Diego Alves',
+  matricula: '26121199',
+  notaAluno: null,
+  notaAlunoOriginal: null,
+  notaTutor: null,
+  notaPares: 8.5,
+  avaliacoesPares: 3,
+  situacaoAjuste: 'SEM_AJUSTE',
+};
+
 function renderPage() {
   return render(
     <AuthContext.Provider
@@ -174,196 +186,206 @@ describe('SessionEvaluationHistoryPage', () => {
     });
   });
 
-  it('shows every score with a single decimal place and a comma', async () => {
-    vi.mocked(evaluationHistoryService.list).mockResolvedValue({
-      alunos: [{ ...students[0], notaAluno: 8.25, notaTutor: 7.333 }],
+  describe('score cards', () => {
+    it('shows every score rounded to one decimal place in pt-BR format', async () => {
+      vi.mocked(evaluationHistoryService.list).mockResolvedValue({
+        alunos: [{ ...students[0], notaAluno: 8.25, notaTutor: 7.333 }],
+      });
+      renderPage();
+
+      await screen.findByRole('heading', { name: 'Elisa Nunes' });
+      const elisa = cardOf('Elisa Nunes');
+      expect(within(elisa).getByText('8,3')).toBeInTheDocument();
+      expect(within(elisa).getByText('7,3')).toBeInTheDocument();
+      expect(elisa).not.toHaveTextContent(/\d[.,]\d{2}/);
     });
-    renderPage();
 
-    await screen.findByRole('heading', { name: 'Elisa Nunes' });
-    const elisa = cardOf('Elisa Nunes');
-    expect(within(elisa).getByText('8,3')).toBeInTheDocument();
-    expect(within(elisa).getByText('7,3')).toBeInTheDocument();
-    expect(elisa).not.toHaveTextContent(/\d[.,]\d{2}/);
+    it('compares the student score with the tutor score when there is no adjustment', async () => {
+      renderPage();
+
+      await screen.findByRole('heading', { name: 'Elisa Nunes' });
+      const elisa = cardOf('Elisa Nunes');
+      expect(within(elisa).getByText('Sem ajuste do tutor')).toBeInTheDocument();
+      expect(within(elisa).getByText('8,0')).toBeInTheDocument();
+      expect(within(elisa).getByText('7,0')).toBeInTheDocument();
+      expect(evaluationHistoryService.list).toHaveBeenCalledWith('sess-1');
+    });
+
+    it('compares the original student score with the adjusted score', async () => {
+      renderPage();
+
+      await screen.findByRole('heading', { name: 'Carla Rocha' });
+      const carla = cardOf('Carla Rocha');
+      expect(within(carla).getByText('Ajustada com justificativa')).toBeInTheDocument();
+      expect(within(carla).getByText('9,5')).toBeInTheDocument();
+      expect(within(carla).getByText('8,5')).toBeInTheDocument();
+    });
+
+    it('marks the student evaluation as pending when there is no score', async () => {
+      renderPage();
+
+      await screen.findByRole('heading', { name: 'Bruno Mendes' });
+      expect(within(cardOf('Bruno Mendes')).getByText('Avaliação pendente')).toBeInTheDocument();
+      expect(within(cardOf('Bruno Mendes')).getByText('Aluno')).toBeInTheDocument();
+    });
+
+    it('displays "Pares" when peer evaluation is submitted without self-assessment', async () => {
+      vi.mocked(evaluationHistoryService.list).mockResolvedValue({
+        alunos: [
+          {
+            alunoId: 'aluno-4',
+            nome: 'Diego Alves',
+            matricula: '26121199',
+            notaAluno: null,
+            notaAlunoOriginal: null,
+            notaTutor: null,
+            notaPares: 8.5,
+            avaliacoesPares: 3,
+            situacaoAjuste: 'SEM_AJUSTE',
+          },
+        ],
+      });
+      renderPage();
+
+      await screen.findByRole('heading', { name: 'Diego Alves' });
+      const diego = cardOf('Diego Alves');
+      expect(within(diego).getByText('Pares')).toBeInTheDocument();
+      expect(within(diego).getByText('8,5')).toBeInTheDocument();
+    });
   });
 
-  it('compares the student score with the tutor adjustment', async () => {
-    renderPage();
+  describe('grade adjustment', () => {
+    it('opens the adjustment sheet only when the student has a submitted or peer score', async () => {
+      renderPage();
+      await screen.findByRole('heading', { name: 'Elisa Nunes' });
 
-    await screen.findByRole('heading', { name: 'Elisa Nunes' });
-    const elisa = cardOf('Elisa Nunes');
-    expect(within(elisa).getByText('Sem ajuste do tutor')).toBeInTheDocument();
-    expect(within(elisa).getByText('8,0')).toBeInTheDocument();
-    expect(within(elisa).getByText('7,0')).toBeInTheDocument();
+      expect(
+        within(cardOf('Bruno Mendes')).queryByRole('button', {
+          name: 'Ajustar nota de Bruno Mendes',
+        }),
+      ).not.toBeInTheDocument();
 
-    const carla = cardOf('Carla Rocha');
-    expect(within(carla).getByText('Ajustada com justificativa')).toBeInTheDocument();
-    expect(within(carla).getByText('9,5')).toBeInTheDocument();
-    expect(within(carla).getByText('8,5')).toBeInTheDocument();
+      await userEvent.click(cardOf('Bruno Mendes'));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    expect(within(cardOf('Bruno Mendes')).getByText('Avaliação pendente')).toBeInTheDocument();
-    expect(within(cardOf('Bruno Mendes')).getByText('Aluno')).toBeInTheDocument();
-    expect(evaluationHistoryService.list).toHaveBeenCalledWith('sess-1');
-  });
+      await userEvent.click(screen.getByRole('button', { name: 'Ajustar nota de Elisa Nunes' }));
 
-  it('displays "Pares" when peer evaluation is submitted without self-assessment', async () => {
-    vi.mocked(evaluationHistoryService.list).mockResolvedValue({
-      alunos: [
-        {
-          alunoId: 'aluno-4',
-          nome: 'Diego Alves',
-          matricula: '26121199',
-          notaAluno: null,
-          notaAlunoOriginal: null,
-          notaTutor: null,
-          notaPares: 8.5,
-          avaliacoesPares: 3,
-          situacaoAjuste: 'SEM_AJUSTE',
+      expect(screen.getByRole('dialog', { name: 'Elisa Nunes' })).toBeInTheDocument();
+    });
+
+    it('does not allow opening the adjustment modal while peer grade is not yet available', async () => {
+      vi.mocked(evaluationHistoryService.list).mockResolvedValue({
+        alunos: [
+          {
+            alunoId: 'aluno-4',
+            nome: 'Diego Alves',
+            matricula: '26121199',
+            notaAluno: null,
+            notaAlunoOriginal: null,
+            notaTutor: null,
+            notaPares: null,
+            avaliacoesPares: 2,
+            situacaoAjuste: 'SEM_AJUSTE',
+          },
+        ],
+      });
+      renderPage();
+      await screen.findByRole('heading', { name: 'Diego Alves' });
+
+      expect(
+        within(cardOf('Diego Alves')).queryByRole('button', {
+          name: 'Ajustar nota de Diego Alves',
+        }),
+      ).not.toBeInTheDocument();
+
+      await userEvent.click(cardOf('Diego Alves'));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('updates the card with the saved tutor adjustment', async () => {
+      vi.mocked(evaluationService.adjustSelfAssessment).mockResolvedValue({
+        alunoId: 'aluno-1',
+        notaOriginal: 8,
+        notaVigente: 6.5,
+        ajuste: {
+          valorAnterior: 8,
+          valorNovo: 6.5,
+          justificativa: 'Revisado após conversa com o aluno.',
+          autor: { id: 'tutor-1', nome: 'Professor Silva' },
+          ajustadoEm: '2026-10-15T12:00:00Z',
         },
-      ],
-    });
-    renderPage();
+      });
+      renderPage();
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Ajustar nota de Elisa Nunes' }),
+      );
 
-    await screen.findByRole('heading', { name: 'Diego Alves' });
-    const diego = cardOf('Diego Alves');
-    expect(within(diego).getByText('Pares')).toBeInTheDocument();
-    expect(within(diego).getByText('8,5')).toBeInTheDocument();
-  });
+      const grade = screen.getByLabelText('Nova nota');
+      await userEvent.clear(grade);
+      await userEvent.type(grade, '6.5');
+      await userEvent.type(
+        screen.getByLabelText('Justificativa do ajuste'),
+        'Revisado após conversa com o aluno.',
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar ajuste' }));
 
-  it('opens the adjustment sheet only when the student has a submitted or peer score', async () => {
-    renderPage();
-    await screen.findByRole('heading', { name: 'Elisa Nunes' });
-
-    expect(
-      within(cardOf('Bruno Mendes')).queryByRole('button', {
-        name: 'Ajustar nota de Bruno Mendes',
-      }),
-    ).not.toBeInTheDocument();
-
-    await userEvent.click(cardOf('Bruno Mendes'));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('button', { name: 'Ajustar nota de Elisa Nunes' }));
-
-    expect(screen.getByRole('dialog', { name: 'Elisa Nunes' })).toBeInTheDocument();
-  });
-
-  it('does not allow opening the adjustment modal while peer grade is not yet available', async () => {
-    vi.mocked(evaluationHistoryService.list).mockResolvedValue({
-      alunos: [
-        {
-          alunoId: 'aluno-4',
-          nome: 'Diego Alves',
-          matricula: '26121199',
-          notaAluno: null,
-          notaAlunoOriginal: null,
-          notaTutor: null,
-          notaPares: null,
-          avaliacoesPares: 2,
-          situacaoAjuste: 'SEM_AJUSTE',
-        },
-      ],
-    });
-    renderPage();
-    await screen.findByRole('heading', { name: 'Diego Alves' });
-
-    expect(
-      within(cardOf('Diego Alves')).queryByRole('button', { name: 'Ajustar nota de Diego Alves' }),
-    ).not.toBeInTheDocument();
-
-    await userEvent.click(cardOf('Diego Alves'));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  it('saves the adjustment and shows the new tutor score on the card', async () => {
-    vi.mocked(evaluationService.adjustSelfAssessment).mockResolvedValue({
-      alunoId: 'aluno-1',
-      notaOriginal: 8,
-      notaVigente: 6.5,
-      ajuste: {
-        valorAnterior: 8,
-        valorNovo: 6.5,
+      expect(evaluationService.adjustSelfAssessment).toHaveBeenCalledWith('sess-1', 'aluno-1', {
+        novaNota: 6.5,
         justificativa: 'Revisado após conversa com o aluno.',
-        autor: { id: 'tutor-1', nome: 'Professor Silva' },
-        ajustadoEm: '2026-10-15T12:00:00Z',
-      },
+        tipo: 'AUTOAVALIACAO',
+      });
+      expect(await within(cardOf('Elisa Nunes')).findByText('6,5')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    renderPage();
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Ajustar nota de Elisa Nunes' }),
-    );
 
-    const grade = screen.getByLabelText('Nova nota');
-    await userEvent.clear(grade);
-    await userEvent.type(grade, '6.5');
-    await userEvent.type(
-      screen.getByLabelText('Justificativa do ajuste'),
-      'Revisado após conversa com o aluno.',
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar ajuste' }));
+    it('hides the peer warning banner when adjusting a peer score', async () => {
+      vi.mocked(evaluationHistoryService.list).mockResolvedValue({ alunos: [peerOnlyStudent] });
+      renderPage();
 
-    expect(evaluationService.adjustSelfAssessment).toHaveBeenCalledWith('sess-1', 'aluno-1', {
-      novaNota: 6.5,
-      justificativa: 'Revisado após conversa com o aluno.',
-      tipo: 'AUTOAVALIACAO',
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Ajustar nota de Diego Alves' }),
+      );
+
+      expect(screen.getByRole('dialog', { name: 'Diego Alves' })).toBeInTheDocument();
+      expect(screen.queryByText(/sobrescreverá a média dos pares/i)).not.toBeInTheDocument();
     });
-    expect(await within(cardOf('Elisa Nunes')).findByText('6,5')).toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
 
-  it('opens modal without peer warning banner and saves adjustment for peer assessment', async () => {
-    vi.mocked(evaluationHistoryService.list).mockResolvedValue({
-      alunos: [
-        {
-          alunoId: 'aluno-4',
-          nome: 'Diego Alves',
-          matricula: '26121199',
-          notaAluno: null,
-          notaAlunoOriginal: null,
-          notaTutor: null,
-          notaPares: 8.5,
-          avaliacoesPares: 3,
-          situacaoAjuste: 'SEM_AJUSTE',
+    it('saves the adjustment of a peer score as a peer adjustment', async () => {
+      vi.mocked(evaluationHistoryService.list).mockResolvedValue({ alunos: [peerOnlyStudent] });
+      vi.mocked(evaluationService.adjustSelfAssessment).mockResolvedValue({
+        alunoId: 'aluno-4',
+        notaOriginal: 8.5,
+        notaVigente: 9.0,
+        ajuste: {
+          valorAnterior: 8.5,
+          valorNovo: 9.0,
+          justificativa: 'Nota revisada pelo tutor.',
+          autor: { id: 'tutor-1', nome: 'Professor Silva' },
+          ajustadoEm: '2026-10-15T12:00:00Z',
         },
-      ],
-    });
-    vi.mocked(evaluationService.adjustSelfAssessment).mockResolvedValue({
-      alunoId: 'aluno-4',
-      notaOriginal: 8.5,
-      notaVigente: 9.0,
-      ajuste: {
-        valorAnterior: 8.5,
-        valorNovo: 9.0,
+      });
+      renderPage();
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Ajustar nota de Diego Alves' }),
+      );
+
+      const grade = screen.getByLabelText('Nova nota');
+      await userEvent.clear(grade);
+      await userEvent.type(grade, '9.0');
+      await userEvent.type(
+        screen.getByLabelText('Justificativa do ajuste'),
+        'Nota revisada pelo tutor.',
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar ajuste' }));
+
+      expect(evaluationService.adjustSelfAssessment).toHaveBeenCalledWith('sess-1', 'aluno-4', {
+        novaNota: 9.0,
         justificativa: 'Nota revisada pelo tutor.',
-        autor: { id: 'tutor-1', nome: 'Professor Silva' },
-        ajustadoEm: '2026-10-15T12:00:00Z',
-      },
+        tipo: 'PARES',
+      });
+      await userEvent.click(screen.getByRole('button', { name: 'Ajustar nota de Diego Alves' }));
+      expect(screen.queryByText(/sobrescreverá a média dos pares/i)).not.toBeInTheDocument();
     });
-
-    renderPage();
-    await screen.findByRole('heading', { name: 'Diego Alves' });
-
-    await userEvent.click(screen.getByRole('button', { name: 'Ajustar nota de Diego Alves' }));
-
-    expect(screen.queryByText(/sobrescreverá a média dos pares/i)).not.toBeInTheDocument();
-
-    const grade = screen.getByLabelText('Nova nota');
-    await userEvent.clear(grade);
-    await userEvent.type(grade, '9.0');
-    await userEvent.type(
-      screen.getByLabelText('Justificativa do ajuste'),
-      'Nota revisada pelo tutor.',
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar ajuste' }));
-
-    expect(evaluationService.adjustSelfAssessment).toHaveBeenCalledWith('sess-1', 'aluno-4', {
-      novaNota: 9.0,
-      justificativa: 'Nota revisada pelo tutor.',
-      tipo: 'PARES',
-    });
-
-    await userEvent.click(screen.getByRole('button', { name: 'Ajustar nota de Diego Alves' }));
-    expect(screen.queryByText(/sobrescreverá a média dos pares/i)).not.toBeInTheDocument();
   });
 
   it('shows an error when the history cannot be loaded', async () => {
@@ -399,12 +421,22 @@ describe('SessionEvaluationHistoryPage', () => {
       expect(within(fabio).getByText('Poker')).toBeInTheDocument();
       expect(within(fabio).getByText('7,5')).toBeInTheDocument();
       expect(within(fabio).queryByText('Avaliação pendente')).not.toBeInTheDocument();
+    });
 
+    it('compares the original poker grade with the adjusted grade', async () => {
+      renderPage();
+
+      await screen.findByRole('heading', { name: 'Gabi Torres' });
       const gabi = cardOf('Gabi Torres');
       expect(within(gabi).getByText('Ajustada com justificativa')).toBeInTheDocument();
       expect(within(gabi).getByText('6,0')).toBeInTheDocument();
       expect(within(gabi).getByText('8,0')).toBeInTheDocument();
+    });
 
+    it('keeps a student without poker grade pending with no adjustment button', async () => {
+      renderPage();
+
+      await screen.findByRole('heading', { name: 'Hugo Lima' });
       const hugo = cardOf('Hugo Lima');
       expect(within(hugo).getByText('Avaliação pendente')).toBeInTheDocument();
       expect(
@@ -412,7 +444,7 @@ describe('SessionEvaluationHistoryPage', () => {
       ).not.toBeInTheDocument();
     });
 
-    it('opens the modal with the current poker grade and the round details', async () => {
+    it('opens the modal showing the current poker grade with the round details', async () => {
       renderPage();
 
       await userEvent.click(
@@ -426,7 +458,7 @@ describe('SessionEvaluationHistoryPage', () => {
       expect(evaluationHistoryService.detail).toHaveBeenCalledWith('sess-1', 'aluno-5');
     });
 
-    it('sends the adjustment as a peer adjustment and updates the card', async () => {
+    it('updates the card after sending the poker adjustment as a peer adjustment', async () => {
       vi.mocked(evaluationService.adjustSelfAssessment).mockResolvedValue({
         alunoId: 'aluno-5',
         notaOriginal: 7.5,
@@ -489,44 +521,74 @@ describe('SessionEvaluationHistoryPage', () => {
   });
 
   describe('student observations accordion', () => {
-    it('loads observations on demand only when opening modal and displays read-only accordion with header count', async () => {
-      vi.mocked(observationService.listStudentObservations).mockResolvedValue({
-        observacoes: [
-          {
-            id: 'obs-1',
-            marcacoes: [{ id: 't1', nome: 'Celular fora de contexto' }],
-            texto: null,
-            criadaEm: '2026-10-15T10:00:00Z',
-          },
-          {
-            id: 'obs-2',
-            marcacoes: [{ id: 't2', nome: 'Contribuição relevante' }],
-            texto: null,
-            criadaEm: '2026-10-15T10:05:00Z',
-          },
-        ],
-        contagem: { t1: 2, t2: 1 },
-      });
+    const observationsResponse = {
+      observacoes: [
+        {
+          id: 'obs-1',
+          marcacoes: [{ id: 't1', nome: 'Celular fora de contexto' }],
+          texto: null,
+          criadaEm: '2026-10-15T10:00:00Z',
+        },
+        {
+          id: 'obs-2',
+          marcacoes: [{ id: 't2', nome: 'Contribuição relevante' }],
+          texto: null,
+          criadaEm: '2026-10-15T10:05:00Z',
+        },
+      ],
+      contagem: { t1: 2, t2: 1 },
+    };
 
+    it('does not load observations before the modal opens', async () => {
       renderPage();
       await screen.findByRole('heading', { name: 'Elisa Nunes' });
 
-      expect(observationService.listStudentObservations).not.toHaveBeenCalled();
-      expect(observationService.listTags).not.toHaveBeenCalled();
+      expect(vi.mocked(observationService.listStudentObservations).mock.calls).toEqual([]);
+      expect(vi.mocked(observationService.listTags).mock.calls).toEqual([]);
+    });
 
-      await userEvent.click(screen.getByRole('button', { name: 'Ajustar nota de Elisa Nunes' }));
+    it('loads the student observations once when the modal opens', async () => {
+      vi.mocked(observationService.listStudentObservations).mockResolvedValue(observationsResponse);
+      renderPage();
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Ajustar nota de Elisa Nunes' }),
+      );
+
+      expect(screen.getByRole('dialog', { name: 'Elisa Nunes' })).toBeInTheDocument();
+      expect(vi.mocked(observationService.listStudentObservations).mock.calls).toEqual([
+        ['sess-1', 'aluno-1'],
+      ]);
+      expect(vi.mocked(observationService.listTags).mock.calls).toEqual([]);
+    });
+
+    it('shows the total tag count in the accordion header', async () => {
+      vi.mocked(observationService.listStudentObservations).mockResolvedValue(observationsResponse);
+      renderPage();
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Ajustar nota de Elisa Nunes' }),
+      );
 
       const dialog = screen.getByRole('dialog', { name: 'Elisa Nunes' });
-      expect(observationService.listStudentObservations).toHaveBeenCalledTimes(1);
-      expect(observationService.listStudentObservations).toHaveBeenCalledWith('sess-1', 'aluno-1');
-      expect(observationService.listTags).not.toHaveBeenCalled();
-
       const accordionBtn = await within(dialog).findByRole('button', {
         name: /Observações da sessão/i,
       });
       expect(within(accordionBtn).getByLabelText('3 marcações')).toHaveTextContent('3');
+    });
 
-      await userEvent.click(accordionBtn);
+    it('lists the observations read-only when the accordion expands', async () => {
+      vi.mocked(observationService.listStudentObservations).mockResolvedValue(observationsResponse);
+      renderPage();
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Ajustar nota de Elisa Nunes' }),
+      );
+      const dialog = screen.getByRole('dialog', { name: 'Elisa Nunes' });
+      await userEvent.click(
+        await within(dialog).findByRole('button', { name: /Observações da sessão/i }),
+      );
+
       expect(within(dialog).getByText('Celular fora de contexto')).toBeInTheDocument();
       expect(within(dialog).getByText('Contribuição relevante')).toBeInTheDocument();
       expect(

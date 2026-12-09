@@ -50,16 +50,16 @@ describe('Default session tables', () => {
       ),
     ).toHaveLength(2);
   });
-  it('preserves explicit choices, including an explicitly selected system table', () => {
+  it('preserves an explicitly chosen table even when it is a system table', () => {
     const manual = { ...session('first', '2026-11-10', 1), usesDefaultTable: false };
     expect(planDefaultSessionTables([manual, session('second', '2026-11-11', 2)], false)).toEqual(
       [],
     );
   });
-  it('preserves assignments when the problem has any evaluation, including drafts', () => {
+  it('preserves assignments when the problem has any evaluation even a draft', () => {
     expect(planDefaultSessionTables([session('first', '2026-11-10', 1)], true)).toEqual([]);
   });
-  it('uses session order to break date ties and ignores array order', () => {
+  it('breaks date ties by session order regardless of array order', () => {
     const first = session('first', '2026-11-10', 1, SYSTEM_TABLE_IDS.firstSession);
     const second = session('second', '2026-11-10', 2);
     expect(planDefaultSessionTables([second, first], false)).toEqual([]);

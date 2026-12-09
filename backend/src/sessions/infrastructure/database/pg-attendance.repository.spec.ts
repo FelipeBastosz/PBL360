@@ -1,6 +1,7 @@
 import { QueryFailedError } from 'typeorm';
 import { PgAttendanceRepository } from './pg-attendance.repository';
 
+import { stub } from '@/shared/testing/stub';
 describe('PgAttendanceRepository', () => {
   it('lists enrolled students and maps string seat numbers', async () => {
     const query = jest
@@ -22,7 +23,7 @@ describe('PgAttendanceRepository', () => {
           recordedAt: new Date(),
         },
       ]);
-    const repository = new PgAttendanceRepository({ query } as never);
+    const repository = new PgAttendanceRepository(stub({ query }));
 
     await expect(repository.findEnrolledStudents('room-1')).resolves.toEqual([
       { id: 'student-1', name: 'Ana' },
@@ -47,7 +48,7 @@ describe('PgAttendanceRepository', () => {
         },
       ])
       .mockResolvedValueOnce([]);
-    const repository = new PgAttendanceRepository({ query } as never);
+    const repository = new PgAttendanceRepository(stub({ query }));
 
     await expect(
       repository.findPreviousRollCall('room-1', { id: 'session-2', date: '2026-01-02' }),
@@ -66,32 +67,31 @@ describe('PgAttendanceRepository', () => {
     const transaction = jest.fn((work: (manager: { query: jest.Mock }) => unknown) =>
       work({ query: managerQuery }),
     );
-    const repository = new PgAttendanceRepository({ manager: { transaction } } as never);
+    const repository = new PgAttendanceRepository(stub({ manager: { transaction } }));
     const entries = [
       { studentId: 'student-1', status: 'PRESENT', justification: null, seatNumber: 1 },
     ];
 
-    await repository.saveBatch('session-1', 'teacher-1', entries as never);
+    await repository.saveBatch('session-1', 'teacher-1', stub(entries));
     expect(transaction).toHaveBeenCalledTimes(1);
     expect(managerQuery).toHaveBeenCalledTimes(2);
-    expect(managerQuery).toHaveBeenNthCalledWith(2, expect.any(String), [
-      'session-1',
-      'teacher-1',
-      ['student-1'],
-      ['PRESENT'],
-      [null],
-      [1],
-    ]);
+    expect(managerQuery).toHaveBeenNthCalledWith(
+      2,
+      expect.stringMatching(/\b(SELECT|INSERT|UPDATE|DELETE|WITH)\b/i),
+      ['session-1', 'teacher-1', ['student-1'], ['PRESENT'], [null], [1]],
+    );
 
     const duplicateSeat = new QueryFailedError('insert', [], {
       code: '23505',
       constraint: 'uq_attendances_session_seat',
     });
-    const failedRepository = new PgAttendanceRepository({
-      manager: { transaction: jest.fn().mockRejectedValue(duplicateSeat) },
-    } as never);
+    const failedRepository = new PgAttendanceRepository(
+      stub({
+        manager: { transaction: jest.fn().mockRejectedValue(duplicateSeat) },
+      }),
+    );
     await expect(
-      failedRepository.saveBatch('session-1', 'teacher-1', entries as never),
+      failedRepository.saveBatch('session-1', 'teacher-1', stub(entries)),
     ).rejects.toThrow('Dois alunos não podem ocupar o mesmo lugar na mesa.');
   });
 });

@@ -9,7 +9,6 @@ import {
 import { Link, useParams } from 'react-router-dom';
 import {
   ChatBubbleBottomCenterTextIcon,
-  ChevronRightIcon,
   UserCircleIcon,
   UsersIcon,
 } from '@heroicons/react/24/outline';
@@ -17,6 +16,7 @@ import { useAsyncAction } from '@/hooks/useAsyncAction';
 import { ROUTES } from '@/routes/paths';
 import { evaluationService } from '@/services/evaluation.service';
 import type { StudentEvaluationSummaryResponse } from '@/types/evaluation';
+import { cn } from '@/utils/cn';
 import { formatDeadline } from '@/utils/date';
 import { NonParticipantEmptyState } from './components/NonParticipantEmptyState';
 
@@ -49,7 +49,6 @@ function EvaluationCard({ title, badge, reason, deadline, Icon, path }: Evaluati
         </div>
         {reason && <span className="text-xs leading-relaxed text-muted">{reason}</span>}
       </span>
-      <ChevronRightIcon className="size-5 shrink-0 text-muted/60" aria-hidden />
     </>
   );
 
@@ -57,7 +56,7 @@ function EvaluationCard({ title, badge, reason, deadline, Icon, path }: Evaluati
     return (
       <li
         aria-disabled="true"
-        className="flex cursor-not-allowed items-center gap-4 rounded-2xl border border-border-subtle bg-elevated p-4 shadow-sm opacity-70"
+        className="flex h-full cursor-not-allowed items-center gap-4 rounded-2xl border border-border-subtle bg-elevated p-4 shadow-sm opacity-70"
       >
         {content}
       </li>
@@ -65,10 +64,10 @@ function EvaluationCard({ title, badge, reason, deadline, Icon, path }: Evaluati
   }
 
   return (
-    <li>
+    <li className="h-full">
       <Link
         to={path}
-        className="flex items-center gap-4 rounded-2xl border border-border-subtle bg-elevated p-4 shadow-sm transition-colors hover:bg-subtle active:bg-subtle"
+        className="flex h-full items-center gap-4 rounded-2xl border border-border-subtle bg-elevated p-4 shadow-sm transition-colors hover:bg-subtle active:bg-subtle"
       >
         {content}
       </Link>
@@ -114,7 +113,7 @@ function EvaluationCardsList({
   feedbackPath,
 }: EvaluationCardsListProps) {
   return (
-    <ul className="flex flex-col gap-3">
+    <ul className="grid gap-3 lg:grid-cols-3 [&>*]:min-w-0">
       <EvaluationCard
         title="Autoavaliação"
         badge={resolveSelfBadge(summary ?? undefined, isRollCallDone)}
@@ -195,9 +194,14 @@ function getEvaluationPaths(
 type StudentEvaluationCenterProps = {
   children?: ReactNode;
   feedbackHref?: string;
+  className?: string;
 };
 
-export function StudentEvaluationCenter({ children, feedbackHref }: StudentEvaluationCenterProps) {
+export function StudentEvaluationCenter({
+  children,
+  feedbackHref,
+  className,
+}: StudentEvaluationCenterProps) {
   const { sessionId = '' } = useParams<{ sessionId: string }>();
   const { summary, isRollCallDone } = useStudentEvaluationCenterData(sessionId);
 
@@ -206,7 +210,10 @@ export function StudentEvaluationCenter({ children, feedbackHref }: StudentEvalu
   const { selfPath, peerPath } = getEvaluationPaths(sessionId, summary, didNotParticipate);
 
   return (
-    <section aria-labelledby="student-evaluations-title" className="flex flex-col gap-3">
+    <section
+      aria-labelledby="student-evaluations-title"
+      className={cn('flex flex-col gap-3', className)}
+    >
       <h2 id="student-evaluations-title" className="text-lg font-semibold text-brand-accent">
         Central de Avaliações
       </h2>

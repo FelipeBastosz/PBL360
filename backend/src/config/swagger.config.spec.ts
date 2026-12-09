@@ -2,6 +2,7 @@ import { SwaggerModule } from '@nestjs/swagger';
 import type { INestApplication } from '@nestjs/common';
 import { setupSwagger } from './swagger.config';
 
+import { stub } from '@/shared/testing/stub';
 describe('setupSwagger', () => {
   afterEach(() => jest.restoreAllMocks());
 
@@ -9,7 +10,7 @@ describe('setupSwagger', () => {
     const document = { openapi: '3.0.0' };
     const createDocument = jest
       .spyOn(SwaggerModule, 'createDocument')
-      .mockReturnValue(document as never);
+      .mockReturnValue(stub(document));
     const setup = jest.spyOn(SwaggerModule, 'setup').mockImplementation();
     const app = {} as INestApplication;
 

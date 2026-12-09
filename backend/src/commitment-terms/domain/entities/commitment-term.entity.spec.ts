@@ -18,9 +18,9 @@ describe('CommitmentTerm', () => {
   });
 
   it('declares a database generated timestamp default', () => {
-    const createdAt = getMetadataArgsStorage().columns.find(
-      ({ target, propertyName }) => target === CommitmentTerm && propertyName === 'createdAt',
-    );
+    const createdAt = getMetadataArgsStorage()
+      .columns.filter(({ target }) => target === CommitmentTerm)
+      .find(({ propertyName }) => propertyName === 'createdAt');
 
     expect(typeof createdAt?.options.default).toBe('function');
     expect(
