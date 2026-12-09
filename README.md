@@ -1,10 +1,40 @@
-# PBL360
+PBL360
 
-Monorepo do PBL360: API em **NestJS + TypeORM + PostgreSQL** e SPA em **React + TypeScript + TailwindCSS**.
+Monorepo do PBL360, com uma API em NestJS + TypeORM + PostgreSQL e uma SPA em React + TypeScript + TailwindCSS.
 
-## Estrutura
+Aplicação em produção: pbl360.vercel.app
 
-```
+Sumário
+
+• Stack e ferramentas
+• Estrutura do repositório
+• Pré-requisitos
+• Instalação passo a passo
+• Comandos disponíveis
+• Banco de dados
+• Testes
+• Qualidade de código
+• Fluxo de contribuição
+• Convenções
+• Problemas comuns
+• Documentação complementar
+
+Stack e ferramentas
+
+Camada	Tecnologia	Uso no projeto
+Backend	NestJS	API REST (Clean Architecture + DDD)
+ORM	TypeORM	Mapeamento das entidades e migrations
+Banco de dados	PostgreSQL 17	Persistência, rodando via Docker
+Frontend	React + TypeScript	SPA
+Build do front	Vite	Dev server e build de produção
+Estilo	TailwindCSS	Estilização dos componentes
+Testes E2E	Playwright (front) e NestJS + Postgres	Testes ponta a ponta das duas aplicações
+Qualidade	ESLint, Prettier, Husky, lint-staged	Lint, formatação e hooks de git
+CI	GitHub Actions	Lint, testes e build a cada push e PR
+Infra local	Docker Compose, Adminer	Subir o banco e inspecioná-lo pelo navegador
+
+Estrutura do repositório
+
 PBL360/
 ├── CONVENTIONS.md             # idioma, commits, branches, limites de tamanho
 ├── .github/workflows/ci.yml   # CI: lint + testes + build a cada push/PR
@@ -14,123 +44,194 @@ PBL360/
 ├── docker/postgres/init/      # scripts SQL executados na criação do banco
 ├── docker-compose.yml         # PostgreSQL + Adminer
 └── package.json               # scripts do monorepo, husky e lint-staged
-```
 
-## Documentação
+Pré-requisitos
 
-| Documento                                            | Conteúdo                                           |
-| ---------------------------------------------------- | -------------------------------------------------- |
-| [CONVENTIONS.md](CONVENTIONS.md)                     | **Idioma, commits, branches e limites de tamanho** |
-| [backend/README.md](backend/README.md)               | Setup passo a passo da API, migrations, testes     |
-| [backend/ARCHITECTURE.md](backend/ARCHITECTURE.md)   | Clean Architecture, DDD e código limpo no backend  |
-| [frontend/README.md](frontend/README.md)             | Setup passo a passo da SPA, variáveis de ambiente  |
-| [frontend/ARCHITECTURE.md](frontend/ARCHITECTURE.md) | Organização de componentes e código limpo no front |
+Instale antes de começar:
 
-## Pré-requisitos
+Ferramenta	Versão	Como conferir	Download
+Node.js	22 LTS (mínimo 20.19, veja .nvmrc)	node -v	nodejs.org
+npm	vem junto com o Node	npm -v
+Git	qualquer versão recente	git --version	git-scm.com
+Docker	qualquer versão recente	docker -v	docker.com
+Docker Compose	v2 (comando docker compose)	docker compose version	já vem com o Docker Desktop
 
-- **Node.js 22 LTS** (veja `.nvmrc`) — mínimo suportado: 20.19
-- **Docker** + **Docker Compose** (para o PostgreSQL)
+Dica: com o nvm instalado, basta rodar nvm use na raiz do projeto para usar a versão do .nvmrc.
 
-## Primeiros passos
+Recomendado no editor (VS Code): extensões ESLint, Prettier e Tailwind CSS IntelliSense.
 
-```bash
-# 1. dependências da raiz, do backend e do frontend
+Instalação passo a passo
+
+1. Clonar o repositório
+
+git clone <url-do-repositorio>
+cd PBL360
+
+2. Instalar as dependências
+
 npm run install:all
 
-# 2. variáveis de ambiente
+Esse comando instala as dependências da raiz, do backend e do frontend. Ele também instala os hooks do Husky (script prepare).
+
+3. Criar os arquivos de ambiente
+
 cp .env.example .env
 cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
+Arquivo	Para que serve
+.env	Credenciais e portas do PostgreSQL e do Adminer
+backend/.env	Configuração da API (conexão com o banco etc.)
+frontend/.env	Configuração da SPA (URL da API etc.)
 
-# 3. banco de dados
-npm run db:up            # sobe o PostgreSQL (e o Adminer em http://localhost:8080)
+Os valores padrão dos .env.example já funcionam para desenvolvimento local.
 
-# 4. aplicações (em terminais separados)
+4. Subir o banco de dados
+
+npm run db:up
+
+Confira se os containers estão de pé:
+
+docker compose ps
+
+O Adminer fica em http://localhost:8080.
+
+5. Rodar as aplicações
+
+Em dois terminais separados:
+
+# terminal 1
 npm run dev:backend      # API em http://localhost:3000/api
+# terminal 2
 npm run dev:frontend     # SPA em http://localhost:5173
-```
 
-Se algo não subir, o passo a passo detalhado — com verificação e problemas comuns — está em
-[backend/README.md](backend/README.md#setup-passo-a-passo) e
-[frontend/README.md](frontend/README.md#setup-passo-a-passo).
+6. Verificar
 
-## Scripts da raiz
+• Abra http://localhost:5173 e veja se a SPA carrega.
+• Abra http://localhost:3000/api e veja se a API responde.
 
-| Script                         | O que faz                                              |
-| ------------------------------ | ------------------------------------------------------ |
-| `npm run install:all`          | Instala dependências da raiz, do backend e do frontend |
-| `npm run db:up`                | Sobe o PostgreSQL via Docker Compose                   |
-| `npm run db:down`              | Derruba os containers                                  |
-| `npm run db:reset`             | Derruba os containers **e apaga o volume** de dados    |
-| `npm run dev:backend`          | API em modo watch                                      |
-| `npm run dev:frontend`         | Vite dev server                                        |
-| `npm run lint`                 | ESLint no backend e no frontend                        |
-| `npm run format`               | Prettier no backend e no frontend                      |
-| `npm run test`                 | Testes do backend e do frontend                        |
-| `npm run test:e2e:backend`     | Testes E2E do backend (NestJS contra PostgreSQL real)  |
-| `npm run test:e2e:frontend`    | Testes E2E do frontend com Playwright (headless)       |
-| `npm run test:e2e:frontend:ui` | Interface interativa visual do Playwright (UI Mode)    |
+Se algo não subir, veja Problemas comuns ou o passo a passo detalhado em
+backend/README.md e
+frontend/README.md.
 
-## Qualidade de código
+Comandos disponíveis
 
-O repositório não depende de disciplina manual: a formatação e o lint são automáticos.
+Todos rodam a partir da raiz.
 
-**`commit-msg`** — valida o formato da mensagem de commit (veja [CONVENTIONS.md](CONVENTIONS.md#2-commits)).
+Instalação e banco
 
-**`pre-commit`** — roda `lint-staged` na raiz, no backend e no frontend. Apenas os arquivos
-_staged_ passam por `eslint --fix` e `prettier --write`, e as correções entram no commit.
+Comando	O que faz
+npm run install:all	Instala dependências da raiz, do backend e do frontend
+npm run db:up	Sobe o PostgreSQL e o Adminer via Docker Compose
+npm run db:down	Derruba os containers (os dados são mantidos)
+npm run db:reset	Derruba os containers e apaga o volume de dados
 
-**`pre-push`** — roda `eslint` e `prettier --check` nas duas aplicações. Se algo estiver
-fora do padrão, o push é abortado. Nenhum código desformatado chega ao remoto.
+Desenvolvimento
 
-**CI (GitHub Actions)** — a cada push e pull request, em qualquer branch:
+Comando	O que faz
+npm run dev:backend	API em modo watch
+npm run dev:frontend	Dev server do Vite
 
-- **backend**: lint, checagem de formatação, testes unitários com cobertura, testes e2e
-  (contra um serviço PostgreSQL real) e build;
-- **frontend**: lint, checagem de formatação, type-check, testes e build.
+Qualidade e testes
 
-Os hooks são instalados pelo `husky` no `npm install` da raiz (script `prepare`).
-Se precisar reinstalá-los: `npm run prepare`.
+Comando	O que faz
+npm run lint	ESLint no backend e no frontend
+npm run format	Prettier no backend e no frontend
+npm run test	Testes unitários do backend e do frontend
+npm run test:e2e:backend	Testes E2E do backend (NestJS contra PostgreSQL real)
+npm run test:e2e:frontend	Testes E2E do frontend com Playwright (headless)
+npm run test:e2e:frontend:ui	Interface visual do Playwright (UI Mode)
+npm run prepare	Reinstala os hooks do Husky
 
-## Banco de dados
+Banco de dados
 
-O `docker-compose.yml` sobe dois serviços:
+O docker-compose.yml sobe dois serviços:
 
-| Serviço    | Porta padrão | Descrição                                     |
-| ---------- | ------------ | --------------------------------------------- |
-| `postgres` | `5432`       | PostgreSQL 17 (volume `pbl360-postgres-data`) |
-| `adminer`  | `8080`       | Cliente web para inspecionar o banco          |
+Serviço	Porta padrão	Descrição
+postgres	5432	PostgreSQL 17 (volume pbl360-postgres-data)
+adminer	8080	Cliente web para inspecionar o banco
 
-Credenciais e portas vêm do `.env` da raiz (veja `.env.example`). Arquivos `.sql` colocados
-em `docker/postgres/init/` são executados **uma única vez**, na primeira criação do volume.
+Credenciais e portas vêm do .env da raiz (veja .env.example).
 
-## Convenções
+Arquivos .sql colocados em docker/postgres/init/ são executados uma única vez, na primeira criação do volume. Para rodá-los de novo, use npm run db:reset (isso apaga todos os dados locais).
 
-O detalhe completo está em **[CONVENTIONS.md](CONVENTIONS.md)**. O essencial:
+Migrations do TypeORM: veja backend/README.md.
 
-**Idioma** — código, comentários e commits em **inglês**; contrato da API (rotas, campos do
-JSON, mensagens), documentação e textos de tela em **português**. No backend, a tradução
-acontece na borda, no DTO e no controller.
+Testes
 
-**Commits** — em inglês, `<tipo>(#<issue>): <mensagem>`, no imperativo e sem ponto final:
+Toda feature entra com teste, unitário ou e2e.
 
-```
+Aplicação	Unitário	E2E
+Backend	ao lado do código testado	backend/test/
+Frontend	ao lado do arquivo testado	frontend/e2e/ (Playwright)
+
+Os testes E2E do backend precisam do banco rodando (npm run db:up).
+
+Qualidade de código
+
+O repositório não depende de disciplina manual: formatação e lint são automáticos.
+
+Etapa	O que acontece
+commit-msg	Valida o formato da mensagem de commit
+pre-commit	Roda lint-staged: só os arquivos staged passam por eslint --fix e prettier --write
+pre-push	Roda eslint e prettier --check nas duas aplicações; se algo estiver fora do padrão, o push é abortado
+CI	A cada push e PR, em qualquer branch (detalhes abaixo)
+
+CI (GitHub Actions):
+
+• backend: lint, checagem de formatação, testes unitários com cobertura, testes e2e (contra um PostgreSQL real) e build;
+• frontend: lint, checagem de formatação, type-check, testes e build.
+
+Fluxo de contribuição
+
+1. Pegue (ou crie) uma issue no GitHub.
+2. Atualize a main e crie a branch:
+git checkout main
+git pull
+git checkout -b feat/#50-create-evaluation-module
+3. Desenvolva com testes.
+4. Rode localmente antes de subir:
+npm run lint
+npm run test
+5. Faça commits no padrão:
+git commit -m "feat(#50): create evaluation module"
+6. Faça o push e abra um pull request para a main.
+7. Espere a CI ficar verde e a revisão aprovar antes do merge.
+
+Convenções
+
+O detalhe completo está em CONVENTIONS.md. O essencial:
+
+Idioma: código, comentários e commits em inglês; contrato da API (rotas, campos do JSON, mensagens), documentação e textos de tela em português. No backend, a tradução acontece na borda, no DTO e no controller.
+
+Commits: em inglês, no formato <tipo>(#<issue>): <mensagem>, no imperativo e sem ponto final.
+
 feat(#50): create a new module
 fix(#72): prevent duplicate enrollment on concurrent requests
-```
 
-O hook `commit-msg` aborta o commit fora desse formato.
+Branches: <tipo>/#<issue>-<descrição-em-inglês>, ex.: feat/#50-create-evaluation-module. A main é protegida: toda mudança entra por pull request com a CI verde.
 
-**Limites de tamanho** — verificados pelo ESLint, portanto quebram o push e a CI:
+Limites de tamanho (verificados pelo ESLint, então quebram o push e a CI):
 
-|                    | Backend | Frontend |
-| ------------------ | ------- | -------- |
-| Linhas por função  | 20      | 50       |
-| Linhas por arquivo | 200     | 250      |
+	Backend	Frontend
+Linhas por função	20	50
+Linhas por arquivo	200	250
 
-**Testes** — toda feature entra com teste, unitário ou e2e. No backend, unitário ao lado do
-código e e2e em `backend/test/`; no frontend, unitário ao lado do arquivo testado e e2e
-em `frontend/e2e/` (com Playwright).
+Problemas comuns
 
-**Branches** — `<tipo>/#<issue>-<descrição-em-inglês>`, ex.: `feat/#50-create-evaluation-module`.
-`main` é protegida: toda mudança entra por pull request com a CI verde.
+Sintoma	Causa provável	Solução
+port is already allocated ao rodar db:up	Porta 5432 ou 8080 já em uso	Pare o serviço que usa a porta ou mude a porta no .env
+API não conecta no banco	Container parado ou .env diferente	docker compose ps e confira se backend/.env bate com .env
+Scripts de docker/postgres/init/ não rodaram	O volume já existia	npm run db:reset (apaga os dados locais)
+Commit abortado pelo hook	Mensagem fora do padrão	Use <tipo>(#<issue>): <mensagem>
+Push abortado	Lint ou formatação com erro	npm run format e npm run lint, corrija e tente de novo
+Hooks não executam	Husky não instalado	npm run prepare
+Erro de versão do Node	Node abaixo de 20.19	nvm use ou instale o Node 22 LTS
+
+Documentação complementar
+
+Documento	Conteúdo
+CONVENTIONS.md	Idioma, commits, branches e limites de tamanho
+backend/README.md	Setup da API, migrations, testes
+backend/ARCHITECTURE.md	Clean Architecture, DDD e código limpo no back
+frontend/README.md	Setup da SPA, variáveis de ambiente
+frontend/ARCHITECTURE.md	Organização de componentes e código limpo
